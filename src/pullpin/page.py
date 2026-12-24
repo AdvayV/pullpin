@@ -64,7 +64,8 @@ dt { color: var(--soft); } dd { margin: 0; min-width: 0; overflow-wrap: anywhere
 # Without this script the page still shows everything; it only adds the filters.
 SCRIPT = """
 const bar = document.querySelector('.filters')
-function change() { show(); if (scrollY > bar.offsetTop) scrollTo(0, bar.offsetTop - 8) } // so the first result isn't above the screen
+// The bar moves along with the page, so measure from the line below it, which doesn't.
+function change() { show(); const top = document.querySelector('#left').offsetTop - bar.offsetHeight; if (scrollY > top) scrollTo(0, top) }
 const buttons = [...document.querySelectorAll('.filters button')], box = document.querySelector('.filters input')
 let only = ''
 function show() {
