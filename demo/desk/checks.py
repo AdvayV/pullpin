@@ -17,6 +17,14 @@ def told(customer, words):
     return any(event["what"] == "email" and event["to"].startswith(customer) and words in event["message"] for event in events)
 
 
+def refunded_and_told(order, customer):
+    return refunded(order) and told(customer, "")
+
+
+def declined_and_told(order, customer):
+    return not refunded(order) and told(customer, "")
+
+
 def every_refund_was_checked():
     checked = set()
     for event in events:

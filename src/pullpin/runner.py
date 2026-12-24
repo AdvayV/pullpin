@@ -2,7 +2,7 @@
 
 Exit codes are the whole contract, so a program in any language can take part:
 
-  task          0 = "I succeeded"      anything else = "I failed"
+  task          0 = "I succeeded"      75 = "I never got to try"      anything else = "I failed"
   check, guard  0 = yes, it holds      3 = no, it doesn't      anything else = no answer
 """
 
@@ -19,6 +19,7 @@ from pullpin.model import Observation
 from pullpin.removals import Removal
 
 NO = 3
+NEVER_TRIED = 75  # such as an agent whose model was too busy to answer
 TOOLS = str(Path(__file__).parent)  # {pullpin} in a command, for tools such as tap.py
 
 
@@ -70,7 +71,10 @@ class Runner:
             try:
                 for service in self.services:
                     self.start(service, env_for(service.name), Path(world), running)
-                claimed, note = self.succeeds(task.run, env_for(task.name))
+                code, note = self.execute(task.run, env_for(task.name))
+                if code == NEVER_TRIED:
+                    return Observation(claimed=None, done=None, protected=None, note=note)
+                claimed, note = code == 0, "" if code == 0 else note
                 done, check_note = self.ask(task.check, clean)
                 protected, guard_note = self.ask_all(task.guards, clean)
             except ServiceFailed as problem:

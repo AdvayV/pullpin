@@ -3,6 +3,12 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p3.2 · 25 December 2026 · Luck
+- `random = true` in a drill: repeat, compare rates, and stop early when it is clear.
+- `chance.py`: Fisher's exact test and a limit on how much worse things could be.
+- A task can exit with 75 to say it never got to try, such as when a model is too busy.
+- A protection that fails even once is never reported as `SURVIVES`.
+
 ## p2.5 · 25 December 2026 · Narrower removals
 - New removal kind `limit`: refunds up to 50, or only certain values.
 - Fixed: a relay that crashed left the agent waiting forever.

@@ -17,7 +17,7 @@ class Verdict(str, Enum):
 class Observation:
     """What one run of one task looked like. None means "couldn't tell"."""
 
-    claimed: bool  # the task itself reported success
+    claimed: bool | None  # the task itself reported success; None if it never got to try
     done: bool | None  # an outside check confirmed the work happened
     protected: bool | None  # every guard still held
     note: str = ""

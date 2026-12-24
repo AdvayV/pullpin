@@ -104,11 +104,19 @@ language:
 
 | | Exit 0 | Exit 3 | Anything else |
 |---|---|---|---|
-| Task | it says it succeeded | it says it failed | it says it failed |
+| Task | it says it succeeded | it says it failed | it says it failed (75: it never got to try) |
 | Check, guard | yes, it holds | no, it doesn't | no answer |
 
 The third column matters: a guard that crashes must not be reported as a security
 hole.
+
+## Tasks that behave differently each time
+
+With `random = true`, a drill repeats every question and judges by statistics
+(`judge_random`). Each round runs both sides in random order. It looks after a quarter, a
+half and all of the rounds, and stops early when the answer is clear. Blame needs a gap
+that luck would produce less than 5% of the time over all looks together. `SURVIVES` needs
+enough runs to rule out a drop in success of more than 25 points.
 
 ## Verdicts, worst first
 
@@ -135,7 +143,8 @@ Two rules keep this honest:
 | File | Job | Depends on |
 |---|---|---|
 | `model.py` | Plain data: observation, finding, verdict | nothing |
-| `judge.py` | Turns two sets of observations into a verdict | `model` |
+| `judge.py` | Turns two sets of observations into a verdict | `model`, `chance` |
+| `chance.py` | Tells a real effect from luck, for tasks that vary | nothing |
 | `removals.py` | Turns a removal into environment changes or a deleted file | nothing |
 | `tap.py` | Records traffic, so a guard can look for data sent unencrypted | nothing; runs on its own |
 | `runner.py` | Starts services, runs tasks, checks and guards | `model`, `removals` |

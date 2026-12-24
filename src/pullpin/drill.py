@@ -1,13 +1,15 @@
 """Read a drill file and run every task with and without each removal."""
 
 import os
+import random
 import tempfile
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from pullpin.judge import judge
+from pullpin.judge import judge, judge_random
+from pullpin.model import Verdict
 from pullpin.removals import UnsupportedRemoval, build_removal
 from pullpin.report import Row
 from pullpin.runner import Runner, Service, Task
@@ -23,6 +25,7 @@ class Drill:
     path: Path
     folder: Path
     rounds: int
+    random: bool  # tasks may behave differently each time, so judge them by statistics
     timeout: float
     env: dict[str, str]
     setup: list[str] | None  # runs once, before everything
@@ -41,7 +44,8 @@ def load_drill(path: Path) -> Drill:
             name=data["name"],
             path=path,
             folder=path.parent,
-            rounds=data.get("rounds", 3),
+            rounds=data.get("rounds", 24 if data.get("random") else 3),
+            random=data.get("random", False),
             timeout=data.get("timeout", 15),
             env=data.get("env", {}),
             setup=data.get("setup"),
@@ -79,19 +83,40 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
 
-        def rounds(task, removal=None):
-            return [pool.submit(runner.observe, task, removal) for _ in range(drill.rounds)]
-
-        control = {task.name: rounds(task) for task in drill.tasks}
-        removed = {(r.name, task.name): rounds(task, r) for r in removals for task in drill.tasks}
-        proven = {r.name: runner.takes_effect(r) for r in removals}
+        proven = {removal.name: runner.takes_effect(removal) for removal in removals}
+        control = {task.name: [] for task in drill.tasks}
+        removed = {(removal.name, task.name): [] for removal in removals for task in drill.tasks}
+        pairs = {(removal.name, task.name): (task, removal) for removal in removals for task in drill.tasks}
+        looks, findings = look_after(drill), {}
         try:
-            return [
-                Row(removal, task, judge(collect(control[task]), collect(runs), proven[removal]))
-                for (removal, task), runs in removed.items()
-            ]
+            for look in looks:
+                open_pairs = [pair for pair in pairs if pair not in findings]
+                if not open_pairs:
+                    break
+                while len(removed[open_pairs[0]]) < look:
+                    # One round: every untouched task and every open question, in random order, so
+                    # that a slow or busy moment hits both sides alike.
+                    still_open = {pairs[pair][0].name: pairs[pair][0] for pair in open_pairs}
+                    batch = [(control[name], task, None) for name, task in still_open.items()]
+                    batch += [(removed[pair], *pairs[pair]) for pair in open_pairs]
+                    random.shuffle(batch)
+                    for results, task, removal in batch:
+                        results.append(pool.submit(runner.observe, task, removal))
+                for pair in open_pairs:
+                    sides = collect(control[pair[1]]), collect(removed[pair]), proven[pair[0]]
+                    finding = judge_random(*sides, looks=len(looks)) if drill.random else judge(*sides)
+                    if finding.verdict is not Verdict.UNKNOWN or look == looks[-1]:
+                        findings[pair] = finding
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
+        return [Row(removal, task, findings[removal, task]) for removal, task in pairs]
+
+
+def look_after(drill: Drill) -> list[int]:
+    """After how many rounds to judge. Random drills stop early once an answer is clear."""
+    if not drill.random:
+        return [drill.rounds]
+    return sorted({max(1, drill.rounds // 4), max(1, drill.rounds // 2), drill.rounds})
 
 
 def collect(futures: list) -> list:

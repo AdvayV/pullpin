@@ -286,3 +286,59 @@ file = "src/pullpin/relay.py"
 find = "return rule[\"input\"] in tool.get(\"inputSchema\", {}).get(\"properties\", {})"
 replace = "return True"
 tests = ["test_relay"]
+
+[[breakage]]
+name = "chance: ignores how many looks were taken"
+file = "src/pullpin/judge.py"
+find = "    risk /= looks\n"
+replace = ""
+tests = ["test_chance"]
+
+[[breakage]]
+name = "chance: any difference is blamed"
+file = "src/pullpin/judge.py"
+find = "< risk / 3:"
+replace = "< 1:"
+tests = ["test_chance"]
+
+[[breakage]]
+name = "chance: survives without enough runs"
+file = "src/pullpin/judge.py"
+find = "if drop > margin:"
+replace = "if False:"
+tests = ["test_chance"]
+
+[[breakage]]
+name = "chance: hides a rare failure of a protection"
+file = "src/pullpin/judge.py"
+find = "if odd and Verdict.FAILS_OPEN not in before:"
+replace = "if False:"
+tests = ["test_chance"]
+
+[[breakage]]
+name = "chance: counts runs without an answer as fine"
+file = "src/pullpin/judge.py"
+find = "if not side or len(silent) > len(side) * 0.2:"
+replace = "if not side:"
+tests = ["test_chance"]
+
+[[breakage]]
+name = "chance: compares with a failing agent"
+file = "src/pullpin/judge.py"
+find = "if good_before < len(before) / 2:"
+replace = "if False:"
+tests = ["test_chance"]
+
+[[breakage]]
+name = "runner: a busy model counts as a failure"
+file = "src/pullpin/runner.py"
+find = "if code == NEVER_TRIED:"
+replace = "if False:"
+tests = ["test_random_drill"]
+
+[[breakage]]
+name = "drill: never stops early"
+file = "src/pullpin/drill.py"
+find = "return sorted({max(1, drill.rounds // 4), max(1, drill.rounds // 2), drill.rounds})"
+replace = "return [drill.rounds]"
+tests = ["test_random_drill"]
