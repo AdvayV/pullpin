@@ -3,6 +3,9 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p9.3 · 25 December 2026 · SSH
+- SSH drill with a real server and an impostor.
+
 ## p9.2 · 25 December 2026 · Java, Go and post-quantum encryption
 - New removal `post-quantum`, which reaches OpenSSL, Node, Go and Java.
 - The wire tap can tell whether a connection used a post-quantum key exchange.

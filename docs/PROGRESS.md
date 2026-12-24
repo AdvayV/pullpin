@@ -6,9 +6,9 @@ Read this first. It is the only memory shared between work sessions.
 
 | | |
 |---|---|
-| Next package | **9.3 SSH, then gate 2 and 10.1 Write the method first** |
+| Next package | **10.1 Write the method first** |
 | Unfinished work | none |
-| Tests | 272 passing (tests for programs that aren't installed are skipped) |
+| Tests | 273 passing (tests for programs that aren't installed are skipped) |
 
 ## Done
 
@@ -36,6 +36,7 @@ Read this first. It is the only memory shared between work sessions.
 | 2026-12-25 | 8.1 to 8.3 Proof | Chained records and signed receipts, a comparison with the real system's ledger, and rules that do nothing |
 | 2026-12-25 | 9.1 Redis | Without its password variable Redis 8.12.2 starts with no password (it warns in its log). Without its users file it refuses to start |
 | 2026-12-25 | 9.2 Java, Go and post-quantum encryption | Python, Node, Java, Go and wget all lose their post-quantum key exchange without a word. The RSA switch now reaches Java; Go has none we could find |
+| 2026-12-25 | 9.3 SSH | Without its list of known servers, a script using accept-new logs in to an impostor (3 of 3). The default setting refuses |
 
 **Gate 1: passed on 25 December 2026.** The question was whether real software produces a
 `FAILS OPEN` or `FAILS SILENTLY` result that nobody planted. Two programs did: PostgreSQL's

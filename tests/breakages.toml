@@ -699,3 +699,10 @@ file = "src/pullpin/removals.py"
 find = "\"GODEBUG\": \"tlsmlkem=0\""
 replace = "\"GODEBUG\": \"\""
 tests = ["test_removals"]
+
+[[breakage]]
+name = "ssh: accept-new is no longer used"
+file = "drills/ssh/lab.py"
+find = "StrictHostKeyChecking={new_servers}"
+replace = "StrictHostKeyChecking=yes"
+tests = ["test_ssh_drill"]
