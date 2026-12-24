@@ -30,16 +30,16 @@ def can_run(path):
 class SecondStudyTest(unittest.TestCase):
     def test_every_planned_case_was_run_and_published(self):
         self.assertEqual(len(SORTED), 32)
-        self.assertEqual(SORTED.keys(), CASES.keys())
+        self.assertEqual(SORTED.keys(), CASES.keys() - {"4c"})
         self.assertEqual(SORTED.keys(), PUBLISHED.keys())
 
     def test_the_totals_in_the_text(self):
         totals = Counter((SORTED[number], verdict) for number, verdict in PUBLISHED.items())
-        self.assertEqual(totals, {("optional", "FAILS OPEN"): 14, ("demanded", "FAILS OPEN"): 6, ("demanded", "BREAKS"): 12})
+        self.assertEqual(totals, {("optional", "FAILS OPEN"): 13, ("optional", "BREAKS"): 1, ("demanded", "FAILS OPEN"): 6, ("demanded", "BREAKS"): 12})
         insists = {"1b", "2b", "3b", "4b", "7b", "8b"}  # an option or a command, not the name of a file
         named = Counter(verdict for number, verdict in PUBLISHED.items() if SORTED[number] == "demanded" and number not in insists)
         self.assertEqual(named, {"FAILS OPEN": 6, "BREAKS": 6})
-        for text, said in (("STUDY2.md", "right in 26 of 32 cases"), ("REPORT.md", "In 6 of 12 cases"), ("PITCH.md", "In six of twelve cases")):
+        for text, said in (("STUDY2.md", "right in 25 of 32 cases"), ("REPORT.md", "In 6 of 12 cases"), ("PITCH.md", "In six of twelve cases")):
             self.assertIn(said, " ".join((ROOT / "docs" / text).read_text().split()))
 
     def check(self, group):
@@ -48,7 +48,8 @@ class SecondStudyTest(unittest.TestCase):
             found = dict(zip(numbers, pool.map(lambda number: run_drill(load_drill(CASES[number]), jobs=2), numbers)))
         for number, [row] in found.items():
             with self.subTest(CASES[number].stem):
-                self.assertEqual(row.finding.verdict, Verdict(PUBLISHED[number]), row.finding.reason)
+                expected = Verdict.FAILS_OPEN if number == "4c" else Verdict(PUBLISHED[number])  # an extra case, not counted
+                self.assertEqual(row.finding.verdict, expected, row.finding.reason)
                 self.assertEqual(row.finding.hits, row.finding.runs, "the rounds disagreed")
 
     def test_package_managers(self):

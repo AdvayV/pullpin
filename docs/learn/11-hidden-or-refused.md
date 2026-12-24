@@ -54,7 +54,7 @@ A vague step lets the agent decide what counts as doing it. A named tool can be 
 
 - It is one model, three sets of instructions and one small shop. Other agents may differ.
   We later tried three other workplaces, and hiding was **not** dangerous there, unless the
-  instructions were vague: see [the third study](../STUDY3.md).
+  instructions never mentioned the check: see [the third study](../STUDY3.md).
 - 24 clean runs can't rule out something that happens 1 time in 20.
 - "Goes wrong" in the email row mixes two things: in 3 of the 6 runs the agent claimed
   the job was done although the customer was never told.

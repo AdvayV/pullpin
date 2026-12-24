@@ -8,10 +8,10 @@ All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision
 
 - **What to read**: [the report](REPORT.md), then [the pitch](PITCH.md), then the short notes in
   [learn/](learn).
-- **What we found**: 4 of 16 ordinary cases lost a protection and reported success. Optional
-  things were lost quietly 14 times out of 14, files named exactly 6 times out of 12. An AI
-  agent went ahead without its hidden safety check in 23 of 30 runs when its instructions were
-  vague, and in 0 of 30 when they named the fact to check.
+- **What we found**: in 4 of 16 cases a program lost a protection and reported success. Optional
+  things were lost quietly 13 times out of 14, files named exactly 6 times out of 12. An AI agent
+  went ahead without its hidden safety check in 23 of 30 runs if its instructions never mentioned
+  the check, and in 0 of 60 if they did.
 - **What to be careful with**: one Mac, one AI model, cases chosen by us. The gateway has never
   run on Cloudflare's network. No Linux or Windows.
 - **Our own mistakes** are written down too, the worst in
@@ -53,11 +53,11 @@ All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision
 | 2026-12-25 | 9.2 Java, Go and post-quantum encryption | Python, Node, Java, Go and wget all lose their post-quantum key exchange without a word. The RSA switch now reaches Java; Go has none we could find |
 | 2026-12-25 | 9.3 SSH | Without its list of known servers, a script using accept-new logs in to an impostor (3 of 3). The default setting refuses |
 | 2026-12-25 | 10.1 Method | `docs/STUDY.md`: 20 cases with predictions, committed before running any of them |
-| 2026-12-25 | 10.2 and 10.3 Study and report | 21 cases: 4 of 16 that count failed open. Every quiet loss was of something optional. 16 of 20 predictions right. Found and fixed a flaw in guards that run the program again. See `docs/REPORT.md` |
+| 2026-12-25 | 10.2 and 10.3 Study and report | 21 cases: 4 of 16 that count failed open. 15 predictions right, 4 wrong (corrected in 10.10). Found and fixed a flaw in guards that run the program again. See `docs/REPORT.md` |
 | 2026-12-25 | 10.4 Atlas page | `docs/atlas.html`: every result on one page, with filters and search. One file, works offline. Hosting it is the user's decision |
 | 2026-12-25 | 10.5 Pitch | Nine slides and a five-minute script (`docs/PITCH.md`), with the source of every number. A test compares them with the Atlas. All 105 planted mistakes are caught, now with a healthy control |
-| 2026-12-25 | 10.7 Second study | 32 new cases, sorted and predicted first. Optional things were lost quietly 14 of 14 times. Files named exactly: 6 of 12 (sshd, Git, npm, Java, OpenSSL, sqlite3). Options that insist: 0 of 6. The rule is a rough guide, right in 26 of 32. See `docs/STUDY2.md` |
-| 2026-12-25 | 10.8 Third study: AI agents | The support desk finding didn't carry over to three new workplaces (0 of 30). The wording did: with vague instructions the agent went ahead without its hidden check in 23 of 30. See `docs/STUDY3.md` |
+| 2026-12-25 | 10.7 Second study | 32 new cases, sorted and predicted first. Optional things were lost quietly 13 of 14 times (corrected in 10.10). Files named exactly: 6 of 12 (sshd, Git, npm, Java, OpenSSL, sqlite3). Options that insist: 0 of 6. The rule is a rough guide, right in 25 of 32. See `docs/STUDY2.md` |
+| 2026-12-25 | 10.8 Third study: AI agents | An agent can't miss a check that nobody told it about: it went ahead in 23 of 30 runs if the instructions never mentioned the hidden check, and in 0 of 60 if they did (corrected in 10.10, part 3). See `docs/STUDY3.md` |
 | 2026-12-25 | 10.9 Review of our own code | Found and fixed: the gateway let a stranger in when an agent's key was missing from the settings, ignored misspelled settings, and treated two failed rechecks as "no change". Pullpin accepted removing a variable that was never set. See `docs/learn/25-our-own-front-door.md` |
 
 **Gate 1: passed on 25 December 2026.** The question was whether real software produces a

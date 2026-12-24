@@ -3,6 +3,14 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.11 · 25 December 2026 · Corrected claims
+- The report, both studies, the README and the pitch say what was shown, and no more. The list of
+  corrections is in `docs/REPORT.md`.
+- Go refuses a changed package by default. Our lab had switched that check off.
+- Study 3, part 3: an AI agent doesn't miss a hidden check that its instructions mention, however
+  loosely. It was the naming, not the clear wording.
+- `drills/study2/confirm.py` confirms every quiet result a second way.
+
 ## p10.10 · 25 December 2026 · Review by four subagents, part 1: engine and gateway
 - 14 attacks on the gateway that worked are now tests, and blocked: `edge/test/attacks.test.ts`.
 - **The format of the gateway's records changed**: the hash now covers the stored text, so

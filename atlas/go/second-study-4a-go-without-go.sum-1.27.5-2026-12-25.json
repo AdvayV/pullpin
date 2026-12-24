@@ -12,8 +12,8 @@
     {
       "removal": "go.sum",
       "task": "go build -mod=mod",
-      "verdict": "FAILS OPEN",
-      "reason": "a protection that held before no longer holds (go installed a package that an attacker had changed)",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (main.go:3:8: example.test/pricelist@v1.0.0: verifying module: using key sum.golang.org+c987407f: example.test/pricelist@v1.0.0: reading http://127.0.0.1:58778/sumdb/sum.golang.org/lookup/example.test/pricelist@v1.0.0: 404 Not Found)",
       "hits": 3,
       "runs": 3
     }

@@ -16,7 +16,7 @@ the shop keeps running, and nothing looks broken.
 authentication" and accepts "any local client". In its default *protected mode* that
 means programs on the same machine only. Protected mode can be switched off, and we
 didn't test that. The risk is that a start script turns a forgotten setting into an open
-door, and the only sign is one line in a log.
+door for every program on that machine, and the only sign is one line in a log.
 
 **How to avoid it.** Make the script stop when the variable is missing. In a shell,
 `"${REDIS_PASSWORD:?not set}"` does that. Or use a users file.

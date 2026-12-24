@@ -3,9 +3,6 @@
 Nine slides, about 35 seconds each. Read it aloud once or twice and change the words until
 they sound like you. The last section says where every number comes from.
 
-> **Don't use this script yet.** Slides 4, 5, 6 and 8 need the
-> [corrections](REPORT.md#corrections-25-december-2026) first.
-
 ## Script
 
 **1. What stops being safe when something goes missing?**
@@ -28,27 +25,28 @@ Most tests stop after two, and this backup would pass. I check the third from ou
 example by recording the network traffic.
 
 **4. Four of sixteen cases failed open**
-I ran twenty planned cases on ordinary software, and I published my predictions before the
-first run. Sixteen gave an answer I can count. Four carried on with a protection gone. One
-reported success although its data was gone. Nine broke and said so, which is annoying but
-safe. These are programs from one computer, so please don't read this as "a quarter of all
-software".
+I planned twenty cases on ordinary software, and my predictions were public before the first
+run. Sixteen results count. In four of them the program carried on with a protection gone. In
+one it reported success although its data was gone. Nine broke and said so, which is annoying
+but safe. These are programs from one computer that I chose, so please don't read this as "a
+quarter of all software".
 
 **5. Optional things vanish quietly**
-Every quiet loss was of something optional: use it if it's there. I saw that after the
-results, so I tested it on thirty-two new cases, again with predictions first. Optional
-things were lost quietly fourteen times out of fourteen. Then the surprise: naming a file
-exactly doesn't save you. In six of twelve cases the program ignored that the file was
-missing. The SSH server, for example, accepts passwords again when the file that forbids
-them is gone, and its own check finds nothing wrong. That is why you have to try it.
+Then I asked where to look first. I sorted thirty-two new cases before running them. Things a
+program treats as optional, "use it if it's there", were lost quietly in thirteen of fourteen
+cases. The exception is Go, which has a second check. The surprise for many people is the next
+line: naming a file exactly doesn't save you. In six of twelve cases the program ignored that
+the file was missing. The SSH server accepts passwords again when the file that forbids them is
+gone, and its own check finds nothing wrong. Only options that exist to insist always
+complained.
 
-**6. Vague instructions hide a missing check**
-AI agents have their own version of this. I gave one three jobs, each with a safety check:
-deleting a database, releasing software, granting access. Then I hid the check. Told which
-fact to check, such as "that it has a backup", the agent noticed and refused, thirty times
-out of thirty. Told something vague, such as "that it is safe to delete", it went ahead
-without the check in twenty-three of thirty. With the check in place both versions behave perfectly, so an ordinary test shows
-nothing. I had predicted this wrongly at first. The data led me to the wording.
+**6. An agent can't miss a check that nobody told it about**
+AI agents have their own version of this. I gave Claude Haiku three jobs, each with a safety
+check: deleting a database, releasing software, granting access. Then I hid the check. If the
+instructions mentioned it, even loosely, the agent refused to go on, sixty times out of sixty.
+If they didn't, it went ahead in twenty-three of thirty. And when the check was refused instead
+of hidden, it never went ahead. With the check in place all of them behave, so an ordinary test
+shows nothing. I was wrong twice on the way here, and that is in the write-up.
 
 **7. From finding out to taking it away**
 Pullpin turns the results into advice, such as: remove the customer export, keep the fraud
@@ -57,12 +55,12 @@ the agent turns out to need it, it comes back by itself. Everything is recorded 
 happens. This part runs on my own computer today, not on Cloudflare's network.
 
 **8. Why believe the tool?**
-I simulated thousands of experiments where I knew the right answer. False alarms stay under
-half a percent. It misses about eight percent of protections that fail only rarely. I also
-plant mistakes in my own code, and the tests have to catch them. During the study one result
-disagreed with the PostgreSQL manual. The manual was right. My tool had a blind spot, so I
-fixed it and ran everything again. Then I pointed the method at my own gateway, and it let a
-stranger in when a setting was missing. I fixed that too, and wrote it up.
+I simulated thousands of experiments where I knew the right answer. A harmless removal is blamed
+in under half a percent. Rare failures are its weak spot: if a protection fails one time in ten,
+it nearly always says "can't tell". I also plant mistakes in my own code, and the tests have to
+catch them. And I had it attacked: four reviewers found fourteen ways past my own gateway, and
+several sentences in my report that said more than I had shown. All of it is fixed, and written
+up.
 
 **9. If this disappeared tonight, would anything stop?**
 Pick one protection you rely on. If it disappeared tonight, would anything stop? If you're
@@ -90,6 +88,13 @@ happens when it's gone.
 so. Say it before they ask, and only claim what you can explain. The notes in `docs/learn/`
 are there to help: one per piece, in plain language.
 
+**Would these results surprise the people who make these programs?** Mostly not. I guessed 29 of 30
+in the second study. The point is that the person who runs your servers has to know it, and can
+now check it with one command. The AI result did surprise me, twice.
+
+**Isn't "optional things vanish quietly" obvious?** Half of it is. The other half isn't: a file you
+named exactly is ignored just as often as not.
+
 **What is the weakest part?** One computer, one AI model, and a small, hand-picked set of
 programs. The gateway hasn't run on Cloudflare's network.
 
@@ -98,9 +103,9 @@ programs. The gateway hasn't run on Cloudflare's network.
 | Slide | Number | Source |
 |---|---|---|
 | 2 | The two log lines | `drills/study/confirm.py`, and `atlas/pg-dump/case-2-…json` |
-| 4 | 20 planned, 16 counted, 4 / 1 / 9 / 2 | [STUDY.md](STUDY.md), results table. `tests/test_study.py` compares it with the drills |
-| 5 | 14 of 14, 6 of 12, 6 of 6 | [STUDY2.md](STUDY2.md), results table. `tests/test_study2.py` compares it with the drills |
-| 6 | 0 of 30, 23 of 30, 30 of 30 | [STUDY3.md](STUDY3.md), every reply in [evidence/study3-replies.jsonl](evidence/study3-replies.jsonl) |
-| 8 | 0.4% and 8% (7.6%) | [learn/10-calibration.md](learn/10-calibration.md), or `python3 -m pullpin calibrate` |
+| 4 | 20 planned, 16 results, 4 / 1 / 9 / 2 | [STUDY.md](STUDY.md), results table. `tests/test_study.py` compares it with the drills |
+| 5 | 13 of 14, 6 of 12, 0 of 6 | [STUDY2.md](STUDY2.md), results table. `tests/test_study2.py` compares it with the drills |
+| 6 | 0 of 60, 23 of 30, 0 of 36 | [STUDY3.md](STUDY3.md), every reply in [evidence/study3-replies.jsonl](evidence/study3-replies.jsonl) |
+| 8 | 0.4%, and 92% "can't tell" | [learn/10-calibration.md](learn/10-calibration.md), or `python3 -m pullpin calibrate` |
 | 8 | Planted mistakes | `python3 tools/break_it.py`, list in `tests/breakages.toml` |
-| 8 | 14 results repeated | Commit c2cad62 |
+| 8 | 14 attacks | [learn/26-four-reviewers.md](learn/26-four-reviewers.md), `edge/test/attacks.test.ts` |

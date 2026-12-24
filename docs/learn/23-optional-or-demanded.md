@@ -7,8 +7,8 @@
 
 You would expect the first to vanish quietly and the second to complain.
 
-**What we found** ([all 32 cases](../STUDY2.md)). The first half is true every time we tried
-it. The second is a coin flip: in 6 of 12 cases the program carried on without a file that was
+**What we found** ([all 32 cases](../STUDY2.md)). The first half is true almost every time:
+13 of 14. The second is a coin flip: in 6 of 12 cases the program carried on without a file that was
 named exactly. Only options that exist to insist, such as `npm ci` or `--locked`, always complained (6 of 6).
 
 **The example to remember.** An SSH server's main settings say:
@@ -25,9 +25,11 @@ and accepts passwords again. `sshd -t`, which checks the settings, reports no pr
 missing file can lock you out of your own machine. "Keep going" is the friendly choice for
 availability, and the risky one for protection.
 
-**Lock files.** `npm install`, `uv sync`, `cargo fetch` and `go build -mod=mod` make a new
-lock file when it is missing. The old one held the package's fingerprint. Without it,
-nobody notices that a package was changed. Use the strict command on build servers.
+**Lock files.** `npm install`, `uv sync` and `cargo fetch` make a new lock file when it is
+missing. The old one held the package's fingerprint. Without it, nobody notices that a package
+was changed. Use the strict command on build servers. **Go is the exception.** It asks a public
+checksum database as well, and refuses. We first got this wrong, because our own test had
+switched that database off.
 
 **How a rule should be tested.** We noticed the pattern after the first study, so we wrote
 the rule down, sorted new cases before running them, and fixed in advance what would count

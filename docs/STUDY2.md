@@ -82,25 +82,31 @@ rounds agreed.
 
 | | Quiet | Loud |
 |---|---|---|
-| **Optional** (14) | 14 | 0 |
+| **Optional** (14) | 13 | 1 |
 | **Demanded** (18) | 6 | 12 |
 
-**The rule is a rough guide.** It is right in 26 of 32 cases (81%), below the 9 in 10 we set
-for "holds" and above the 3 in 4 we set for "wrong". If the sorting meant nothing, a split at
-least this strong would come up about once in 12,000 tries. That treats the cases as
-independent, which pairs of the same program are not, so take it as a rough figure.
+**The rule is a rough guide.** It is right in 25 of 32 cases (78%), below the 9 in 10 we set
+for "holds" and above the 3 in 4 we set for "wrong".
 
 The two halves are very different:
 
-- **Optional things were always lost quietly**: 14 of 14.
+- **Optional things were almost always lost quietly**: 13 of 14. The exception is Go (4a). It
+  asks a public checksum database when `go.sum` is missing. For a module that it is told to skip
+  there, as people do for private ones, the changed package gets in (4c, an extra case).
 - **Naming a file exactly was no better than a coin flip.** "Demanded" covers two things. In
   6 cases an option or command insists (`npm ci`, `--locked`, a rule without `<IfModule>`):
   all 6 were loud. In 12 cases a person named an exact file: 6 were loud, and in 6 the
   program ignored the missing file, did the work and reported success. SQLite printed
-  "cannot open" and carried on. We made this split after seeing the results.
+  "cannot open" and carried on. We made this split after seeing the results. Case 18 was also
+  moved to another program (see the changes below). Without it, it is 5 of 11.
 
-My guesses, which used what I knew about each program, were right in all 30 cases where I
-made one. That shows the exceptions can be known. It doesn't mean they are *widely* known.
+**How surprising is it?** Not very, for someone who knows these programs. My guesses were right
+in 29 of the 30 cases where I made one, and the miss was Go. We also chose the cases. So we
+don't give a probability: it would suggest a test that this wasn't. What the study adds is that
+all of it is now measured, and can be repeated.
+
+Every quiet result was confirmed a second way by `drills/study2/confirm.py`: the settings really
+in force, a server's own log, or what was stored afterwards.
 
 | # | Program | Sorted as | Verdict | The rule was |
 |---|---|---|---|---|
@@ -110,7 +116,7 @@ made one. That shows the exceptions can be known. It doesn't mean they are *wide
 | 2b | uv | demanded | `BREAKS` | right |
 | 3a | Cargo | optional | `FAILS OPEN` | right |
 | 3b | Cargo | demanded | `BREAKS` | right |
-| 4a | Go | optional | `FAILS OPEN` | right |
+| 4a | Go | optional | `BREAKS` | **wrong** |
 | 4b | Go | demanded | `BREAKS` | right |
 | 5a | sshd | optional | `FAILS OPEN` | right |
 | 5b | sshd | demanded | `FAILS OPEN` | **wrong** |
@@ -160,3 +166,12 @@ Each does so on purpose, in public code, so these are not new security holes. We
    fingerprint. What it accepts stays the same.
 4. Cases 10a, 13a, 13b, 17 and 18 first came out as `UNKNOWN` because of mistakes in our lab.
    They were fixed and run again before anything was recorded.
+5. **Case 4a was wrong at first.** Our lab ran Go with `GOSUMDB=off`, which switches off a check
+   that is on by default, and this page didn't say so. A reviewer noticed. With the default
+   setting Go refuses. The old set-up is now the extra case 4c, with `GONOSUMDB` naming the one
+   module. The lab's package server offers Go the checksum database and answers "not found", as
+   the real one does for a module it has never seen, so nothing leaves the computer.
+6. The second confirmation, which the rules ask for, was added after the results were first
+   published.
+7. Cases 16a and 16b used npm 10.9.9. Newer versions of npm no longer run a package's own
+   scripts unless you allow it.

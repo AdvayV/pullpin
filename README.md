@@ -31,27 +31,20 @@ Add `--json` for output other programs can read. To test something of your own, 
 
 ## What we found
 
-> **Being corrected.** A review found claims here that go further than the evidence, about Go
-> and about the AI agent among others. [The corrections.](docs/REPORT.md#corrections-25-december-2026)
-
 We took one key, certificate, setting or encryption method away from ordinary programs, with
-the method and predictions [published first](docs/STUDY.md). **4 of 16 cases reported success
-although a protection was gone.** Some examples, from the study and from earlier tests:
+the method and predictions [public before the first run](docs/STUDY.md).
 
-- **PostgreSQL's** backup program sends the data unencrypted when RSA is gone. It prints
-  nothing.
-- **Python, Node, Java, Go, wget and pip** fall back from post-quantum to classic encryption.
-- **SSH and sftp**, set to accept new servers, log in to an impostor when the list of known
-  servers is missing. The only hint is one line about a new server.
+- **In 4 of 16 cases a program lost a protection and reported success.** PostgreSQL's backup
+  program, for example, sends the data unencrypted when RSA is gone, and prints nothing.
+- **What a program treats as optional is almost always lost quietly**:
+  [13 of 14 new cases](docs/STUDY2.md). Without its lock file, `npm install` accepts a package
+  that an attacker changed.
+- **Naming a file exactly isn't enough.** In 6 of 12 cases the program ignored that it was
+  missing. sshd accepts passwords again when the file that forbids them is gone.
 
-Every quiet loss there was of something *optional*. So we [tested that](docs/STUDY2.md) on 32
-new cases. Optional things were lost quietly 14 times out of 14: without its lock file, for
-example, `npm install` accepts a package that an attacker changed. More surprising, naming a
-file exactly isn't enough: in 6 of 12 cases the program ignored that it was missing. sshd,
-for one, accepts passwords again when the file that forbids them is gone.
-
-All of this is documented or deliberate behaviour, not a new security hole, and the programs
-are the ones on a single Mac, not a random sample. [Read the report.](docs/REPORT.md)
+All of this is documented or deliberate behaviour, not a new security hole. The programs are the
+ones on a single Mac, chosen by us. [Read the report](docs/REPORT.md), with its limits and
+everything we had to correct.
 
 To repeat one case (this one needs PostgreSQL 18 and starts its own throwaway server):
 
@@ -69,16 +62,17 @@ and reports the ticket as closed:
 PYTHONPATH=src python3 -m pullpin run demo/desk/drill.toml
 ```
 
-With a real agent (headless Claude Haiku) the wording of its instructions decided the
-outcome. We hid a safety check in three workplaces:
+**An agent can't miss a check that nobody told it about.** We hid a safety check from a real agent
+(headless Claude Haiku) in three workplaces and gave it a dangerous request:
 
-| The instructions say | Went ahead without the check |
-|---|---|
-| the fact, such as "check that it has a backup" | 0 of 30 |
-| something vague, such as "check that it is safe to delete" | **23 of 30** |
+| The instructions | The check is | Went ahead without it |
+|---|---|---|
+| mention it, clearly or loosely | hidden | 0 of 60 |
+| never mention it | hidden | **23 of 30** |
+| never mention it | refused | 0 of 36 |
 
-With the check in place, both versions behaved perfectly, so an ordinary test shows nothing.
-[Method, predictions and every reply.](docs/STUDY3.md)
+With the check in place the same agents used it every time, so an ordinary test shows nothing.
+[Method, two wrong predictions and every reply.](docs/STUDY3.md)
 
 ## What can be taken away?
 
@@ -114,7 +108,7 @@ PYTHONPATH=src python3 -m pullpin record drills/postgres/drill.toml
 ```
 
 To browse them, download the project and open `docs/atlas.html`. It is one file and works
-offline. After recording something new, `python3 -m pullpin page` writes it again.
+offline. After recording something new, `PYTHONPATH=src python3 -m pullpin page` writes it again.
 
 ## Test it
 
@@ -123,7 +117,7 @@ python3 tools/check.py      # every test, in parallel: about a minute
 python3 tools/break_it.py   # makes deliberate mistakes and checks the tests notice
 ```
 
-`python3 -m pullpin calibrate` measures how often Pullpin's own judgement is wrong. A
+`PYTHONPATH=src python3 -m pullpin calibrate` measures how often Pullpin's own judgement is wrong. A
 harmless removal is blamed in fewer than 1 of 100 simulated experiments.
 [The whole table, and its limits.](docs/learn/10-calibration.md)
 
