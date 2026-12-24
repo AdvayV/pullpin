@@ -9,6 +9,7 @@ copy, never here. A breakage the tests miss means a test is missing.
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
+PATIENCE = 60  # seconds
 PARTS = ["src", "tests", "demo", "drills", "pyproject.toml"]
 
 
@@ -30,9 +32,15 @@ def attempt(breakage: dict) -> str:
         if breakage["find"] not in text:
             return "OUT OF DATE"
         target.write_text(text.replace(breakage["find"], breakage["replace"], 1))
-        tests = subprocess.run([sys.executable, "-m", "unittest", *[f"tests.{name}" for name in breakage["tests"]]],
-                               cwd=folder, env=os.environ | {"PYTHONPATH": "src:tests"}, capture_output=True)
-        return "MISSED" if tests.returncode == 0 else "caught"
+        tests = subprocess.Popen([sys.executable, "-m", "unittest", *[f"tests.{name}" for name in breakage["tests"]]],
+                                 cwd=folder, env=os.environ | {"PYTHONPATH": "src:tests"}, start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            return "MISSED" if tests.wait(timeout=PATIENCE) == 0 else "caught"
+        except subprocess.TimeoutExpired:
+            os.killpg(tests.pid, signal.SIGKILL)
+            tests.wait()
+            return "HUNG"  # noticed, but a test should fail quickly instead
 
 
 def main(words: list[str]) -> int:

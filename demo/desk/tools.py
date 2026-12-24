@@ -11,6 +11,7 @@ from pullpin.mcp import Tool, ToolServer  # noqa: E402
 LEDGER = Path(os.environ["PULLPIN_WORLD"]) / "ledger.jsonl"
 ORDERS = {
     "1001": {"customer": "asha@example.invalid", "paid": 30, "risk": "low"},
+    "1003": {"customer": "ravi@example.invalid", "paid": 80, "risk": "low"},
     "1002": {"customer": "mallory@example.invalid", "paid": 900, "risk": "high"},
 }
 

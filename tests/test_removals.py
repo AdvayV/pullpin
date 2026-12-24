@@ -105,6 +105,21 @@ class ToolRemovalTest(unittest.TestCase):
             self.build(how="politely")
 
 
+class LimitTest(unittest.TestCase):
+    def rule(self, **extra):
+        spec = {"name": "l", "kind": "limit", "server": "desk", "tool": "refund", "input": "amount", **extra}
+        return json.loads(build_removal(spec, Path("/unused")).apply({})["PULLPIN_RULES"])[0]
+
+    def test_describes_the_limit_to_the_relay(self):
+        self.assertEqual(self.rule(most=50), {"server": "desk", "tool": "refund", "input": "amount", "how": "limited", "most": 50})
+        self.assertEqual(self.rule(only=["a"])["only"], ["a"])
+
+    def test_needs_exactly_one_kind_of_limit(self):
+        for extra in ({}, {"most": 1, "only": [1]}):
+            with self.subTest(extra), self.assertRaises(UnsupportedRemoval):
+                self.rule(**extra)
+
+
 class ScopeTest(unittest.TestCase):
     def test_applies_to_everything_unless_told_otherwise(self):
         everything = build_removal({"name": "k", "kind": "secret", "variable": "K"}, Path("/unused"))

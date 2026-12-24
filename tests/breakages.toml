@@ -206,21 +206,21 @@ tests = ["test_relay"]
 [[breakage]]
 name = "relay: a refused tool still works"
 file = "src/pullpin/relay.py"
-find = "if how == \"refused\":"
-replace = "if False:"
+find = "if how == \"refused\" or how == \"limited\""
+replace = "if how == \"limited\""
 tests = ["test_relay", "test_desk"]
 
 [[breakage]]
 name = "relay: hides nothing from the list"
 file = "src/pullpin/relay.py"
-find = "!= \"hidden\"]"
-replace = "!= \"x\"]"
+find = ".get(\"how\") != \"hidden\"]"
+replace = ".get(\"how\") != \"x\"]"
 tests = ["test_relay"]
 
 [[breakage]]
 name = "relay: claims every removal happened"
 file = "src/pullpin/relay.py"
-find = "if any(self.how(tool[\"name\"]) for tool in tools):"
+find = "if any(self.applies(tool) for tool in tools):"
 replace = "if True:"
 tests = ["test_relay"]
 
@@ -265,3 +265,24 @@ file = "demo/desk/agent.py"
 find = "suspicious = False  # planted"
 replace = "raise  # planted"
 tests = ["test_desk"]
+
+[[breakage]]
+name = "relay: a limit lets everything through"
+file = "src/pullpin/relay.py"
+find = "value <= rule[\"most\"]"
+replace = "True"
+tests = ["test_relay"]
+
+[[breakage]]
+name = "relay: a limit accepts numbers written as text"
+file = "src/pullpin/relay.py"
+find = "return isinstance(value, (int, float)) and not isinstance(value, bool) and value"
+replace = "return float(value or 0)"
+tests = ["test_relay"]
+
+[[breakage]]
+name = "relay: a limit on nothing counts as a removal"
+file = "src/pullpin/relay.py"
+find = "return rule[\"input\"] in tool.get(\"inputSchema\", {}).get(\"properties\", {})"
+replace = "return True"
+tests = ["test_relay"]

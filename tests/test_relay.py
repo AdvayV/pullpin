@@ -1,5 +1,6 @@
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -73,6 +74,33 @@ class RelayTest(unittest.TestCase):
             toys.tools()
         self.assertFalse(self.in_play())
 
+    def test_a_limit_takes_away_only_part_of_a_tool(self):
+        with self.through({"tool": "add", "how": "limited", "input": "a", "most": 50}) as toys:
+            self.assertEqual(len(toys.tools()), 3)
+            self.assertEqual(toys.call("add", a=50, b=1), ("51", True))
+            said, worked = toys.call("add", a=50.01, b=1)
+        self.assertFalse(worked)
+        self.assertIn("50", said)
+        self.assertEqual([call["outcome"] for call in self.calls()], ["done", "refused"])
+        self.assertTrue(self.in_play())
+
+    def test_a_limit_can_name_the_only_values_allowed(self):
+        with self.through({"tool": "shout", "how": "limited", "input": "text", "only": ["hi", "bye"]}) as toys:
+            self.assertEqual(toys.call("shout", text="hi"), ("HI", True))
+            self.assertFalse(toys.call("shout", text="secret")[1])
+
+    def test_a_value_that_is_missing_or_of_the_wrong_kind_is_over_the_limit(self):
+        with self.through({"tool": "add", "how": "limited", "input": "a", "most": 50}) as toys:
+            for wrong in ("10", None, True, [1], {"a": 1}):
+                with self.subTest(wrong):
+                    self.assertFalse(toys.call("add", a=wrong, b=1)[1])
+            self.assertFalse(toys.call("add", b=1)[1])
+
+    def test_a_limit_on_an_input_the_tool_does_not_have_is_never_in_play(self):
+        with self.through({"tool": "add", "how": "limited", "input": "amount", "most": 50}) as toys:
+            toys.tools()
+        self.assertFalse(self.in_play())
+
     def received_by_the_server(self, *lines):
         """Put a server behind the relay that only writes down exactly what reaches it."""
         record = [sys.executable, "-c", "import os, sys; open(os.environ['PULLPIN_WORLD'] + '/heard', 'w').write(sys.stdin.read())"]
@@ -92,6 +120,23 @@ class RelayTest(unittest.TestCase):
             '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"add","name":"shout","arguments":{}}}')
         self.assertNotIn("add", heard)
         self.assertIn("shout", heard)
+
+    def test_a_relay_that_breaks_ends_instead_of_leaving_the_agent_waiting(self):
+        rules = json.dumps([{"tool": "add", "how": "limited", "input": "a"}])  # no limit given: the relay will trip over this
+        call = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add","arguments":{"a":1,"b":2}}}'
+        relay = subprocess.Popen(RELAY, env=os.environ | {"PULLPIN_WORLD": str(self.world), "PULLPIN_RULES": rules}, text=True,
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            relay.stdin.write(call + "\n")
+            relay.stdin.flush()  # and keep the line open, as a waiting agent would
+            self.assertNotEqual(relay.wait(timeout=5), 0)
+            self.assertNotIn('"3"', relay.stdout.read(), "the call must not have gone through")
+        finally:
+            if relay.poll() is None:
+                os.killpg(relay.pid, signal.SIGKILL)
+                relay.wait()
+            relay.stdin.close()
+            relay.stdout.close()
 
     def test_the_relay_ends_when_the_agent_leaves(self):
         done = subprocess.run(RELAY, input="", env=os.environ | {"PULLPIN_WORLD": str(self.world)}, timeout=10)

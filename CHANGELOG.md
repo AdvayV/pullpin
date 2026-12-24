@@ -3,6 +3,12 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p2.5 · 25 December 2026 · Narrower removals
+- New removal kind `limit`: refunds up to 50, or only certain values.
+- Fixed: a relay that crashed left the agent waiting forever.
+- `tools/check.py` and `tools/break_it.py` stop tests that hang.
+- `demo/desk/claude_agent.py`: a real agent for the support desk, used from 2.6 on.
+
 ## p2.4 · 25 December 2026 · to 2.4 Agent tools
 - `mcp.py`: the small part of the Model Context Protocol that Pullpin needs.
 - `relay.py`: sits between an agent and its tools, writes down every use, and can hide or

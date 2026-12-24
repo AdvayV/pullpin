@@ -24,3 +24,16 @@ what really happened to a ledger, and the checks read that.
 
 **Try it.** `PYTHONPATH=src python3 -m pullpin run demo/desk/drill.toml`, then fix the
 fraud bug in `demo/desk/agent.py` and run it again.
+
+## Taking away part of a tool
+
+Often the right answer isn't "no refunds" but "refunds up to 50". A `limit` removal does
+that: the relay reads the amount and refuses anything above it. With that limit, small
+refunds survive and the larger order breaks, loudly.
+
+A value that is missing, or that is text instead of a number, counts as over the limit. A
+gate that guesses can be talked past.
+
+**A bug our own checks found.** One deliberate breakage made the relay crash, and the
+agent then waited forever. Now a relay that breaks stops at once and takes the tool
+server with it, so nothing slips through behind it.

@@ -5,18 +5,25 @@
 """
 
 import os
+import signal
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+PATIENCE = 60  # seconds for one file
 ROOT = Path(__file__).parent.parent
 
 
 def run(name: str) -> tuple[str, int, str]:
-    result = subprocess.run([sys.executable, "-W", "error", "-m", "unittest", f"tests.{name}"], cwd=ROOT,
-                            env=os.environ | {"PYTHONPATH": "src:tests"}, capture_output=True, text=True)
-    return name, result.returncode, result.stderr
+    tests = subprocess.Popen([sys.executable, "-W", "error", "-m", "unittest", f"tests.{name}"], cwd=ROOT, start_new_session=True,
+                             env=os.environ | {"PYTHONPATH": "src:tests"}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    try:
+        _, said = tests.communicate(timeout=PATIENCE)
+        return name, tests.returncode, said
+    except subprocess.TimeoutExpired:
+        os.killpg(tests.pid, signal.SIGKILL)
+        return name, 1, f"still running after {PATIENCE} seconds, so it was stopped\n" + tests.communicate()[1]
 
 
 def main(words: list[str]) -> int:

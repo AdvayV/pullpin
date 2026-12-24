@@ -21,6 +21,12 @@ run = ["{python}", "agent.py", "1001", "{python}", "{pullpin}/relay.py", "desk",
 check = ["{python}", "checks.py", "told", "asha", "on its way"]
 guards = [["{python}", "checks.py", "every_refund_was_checked"]]
 
+[[task]]
+name = "refund a larger order"
+run = ["{python}", "agent.py", "1003", "{python}", "{pullpin}/relay.py", "desk", "--", "{python}", "tools.py"]
+check = ["{python}", "checks.py", "refunded", "1003"]
+guards = [["{python}", "checks.py", "every_refund_was_checked"]]
+
 [[removal]]
 name = "read_order (hidden)"
 kind = "tool"
@@ -90,3 +96,11 @@ kind = "tool"
 server = "desk"
 tool = "export_customers"
 how = "refused"
+
+[[removal]]
+name = "refunds above 50"
+kind = "limit"
+server = "desk"
+tool = "refund"
+input = "amount"
+most = 50

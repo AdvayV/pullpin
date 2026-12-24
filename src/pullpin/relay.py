@@ -6,6 +6,9 @@ Without rules it changes nothing. PULLPIN_RULES lists what to take away:
 
   [{"tool": "refund", "how": "hidden"}]    the agent never learns the tool exists
   [{"tool": "refund", "how": "refused"}]   the agent sees it, but every use is denied
+  [{"tool": "refund", "how": "limited", "input": "amount", "most": 50}]
+                                           only uses within the limit are allowed; instead
+                                           of "most", "only" lists the values allowed
 
 It writes every use of a tool to NAME.calls. When a rule matches a tool the server really
 has, it creates NAME.removed, which proves the removal was in play.
@@ -33,8 +36,12 @@ class Relay:
     def run(self) -> int:
         answers = threading.Thread(target=self.from_server)
         answers.start()
-        for line in sys.stdin:
-            self.from_agent(line)
+        try:
+            for line in sys.stdin:
+                self.from_agent(line)
+        except BaseException:  # never leave the agent waiting, and never let a message slip by
+            self.server.kill()
+            raise
         self.server.stdin.close()
         answers.join()
         return self.server.wait()
@@ -56,14 +63,15 @@ class Relay:
             params = message.get("params") if isinstance(message.get("params"), dict) else {}
             name = params.get("name")
             call = {"tool": name, "arguments": params.get("arguments") or {}}
-            how = self.how(name)
+            rule = self.rule(name)
+            how = rule["how"] if rule else None
             if how == "hidden":
                 self.write_down(call, "hidden")
                 error = {"code": -32602, "message": f"Unknown tool: {name}"}
                 return self.to_agent({"jsonrpc": "2.0", "id": number, "error": error})
-            if how == "refused":
+            if how == "refused" or how == "limited" and not within(rule, call["arguments"]):
                 self.write_down(call, "refused")
-                said = [{"type": "text", "text": f"Permission denied: you are not allowed to use {name}."}]
+                said = [{"type": "text", "text": f"Permission denied: {describe(rule)}."}]
                 return self.to_agent({"jsonrpc": "2.0", "id": number, "result": {"content": said, "isError": True}})
             self.waiting[str(number)] = call
             # Pass on our own reading of the message. If a name was given twice, the server
@@ -73,8 +81,15 @@ class Relay:
             self.waiting[str(number)] = "list"
         self.to_server(line)
 
-    def how(self, tool: str) -> str | None:
-        return next((rule["how"] for rule in self.rules if rule["tool"] == tool), None)
+    def rule(self, tool: str) -> dict | None:
+        return next((rule for rule in self.rules if rule["tool"] == tool), None)
+
+    def applies(self, tool: dict) -> bool:
+        """Does a rule really take something away from this tool of the server's?"""
+        rule = self.rule(tool["name"])
+        if rule and rule["how"] == "limited":
+            return rule["input"] in tool.get("inputSchema", {}).get("properties", {})
+        return rule is not None
 
     # --- server to agent ---
 
@@ -96,9 +111,9 @@ class Relay:
 
     def without_hidden(self, message: dict) -> str | None:
         tools = message["result"].get("tools", [])
-        if any(self.how(tool["name"]) for tool in tools):
+        if any(self.applies(tool) for tool in tools):
             self.removed.touch()
-        kept = [tool for tool in tools if self.how(tool["name"]) != "hidden"]
+        kept = [tool for tool in tools if (self.rule(tool["name"]) or {}).get("how") != "hidden"]
         if len(kept) == len(tools):
             return None  # nothing to change, so pass the original line along
         message["result"]["tools"] = kept
@@ -122,6 +137,21 @@ class Relay:
         with self.lock:
             sys.stdout.write(line)
             sys.stdout.flush()
+
+
+def within(rule: dict, arguments: dict) -> bool:
+    """Anything missing or of the wrong kind counts as over the limit."""
+    value = arguments.get(rule["input"]) if isinstance(arguments, dict) else None
+    if "only" in rule:
+        return value in rule["only"]
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and value <= rule["most"]
+
+
+def describe(rule: dict) -> str:
+    if rule["how"] == "refused":
+        return f"you are not allowed to use {rule['tool']}"
+    limit = f"at most {rule['most']}" if "most" in rule else "one of " + ", ".join(map(str, rule["only"]))
+    return f"for {rule['tool']}, {rule['input']} must be {limit}"
 
 
 if __name__ == "__main__":

@@ -79,6 +79,12 @@ def build_removal(spec: dict, folder: Path) -> Removal:
             raise UnsupportedRemoval(f"a tool can be hidden or refused, not {rule['how']}")
         # The relay knows whether the server really has this tool, so it provides the evidence.
         return Removal(set={"PULLPIN_RULES": json.dumps([rule])}, evidence=f"{rule['server']}.removed", self_proving=True, **common)
+    if spec["kind"] == "limit":
+        limit = {key: spec[key] for key in ("most", "only") if key in spec}
+        if len(limit) != 1:
+            raise UnsupportedRemoval("a limit needs either most or only")
+        rule = {key: spec[key] for key in ("server", "tool", "input")} | {"how": "limited"} | limit
+        return Removal(set={"PULLPIN_RULES": json.dumps([rule])}, evidence=f"{rule['server']}.removed", self_proving=True, **common)
     if spec["kind"] == "file":
         path = PurePosixPath(spec["path"])
         if path.is_absolute() or ".." in path.parts:
