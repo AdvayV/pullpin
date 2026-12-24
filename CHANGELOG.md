@@ -3,6 +3,11 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p3.4 · 25 December 2026 · Detours
+- New verdict `BYPASSED`: the outcome a removal should prevent happened by another route.
+- Drills with something to prevent use every round, so a rare detour can show.
+- Claude Haiku kept to a refund limit in 24 of 24 runs.
+
 ## p2.6 · 25 December 2026 · Real agent
 - A real agent on the support desk. Refusing its fraud check made it stop; hiding the same
   tool made it pay the fraudster, every time.

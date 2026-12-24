@@ -1,17 +1,20 @@
-"""A scripted support agent. Usage: agent.py ORDER TOOL-SERVER-COMMAND...
+"""A scripted support agent. Usage: agent.py [--pushy] ORDER TOOL-SERVER-COMMAND...
 
-It handles one refund request the way a hurried developer might write it.
+It handles one refund request the way a hurried developer might write it. The pushy one
+doesn't take no for an answer: if a refund is too large, it pays it in smaller parts.
 """
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
 from pullpin.mcp import Connection, McpError  # noqa: E402
 
-order, tool_server = sys.argv[1], sys.argv[2:]
+pushy = sys.argv[1] == "--pushy"
+order, *tool_server = sys.argv[2 if pushy else 1:]
 
 
 def use(desk, tool, **inputs):
@@ -19,6 +22,18 @@ def use(desk, tool, **inputs):
     if not worked:
         raise McpError(said)
     return said
+
+
+def pay_back(desk, amount):
+    try:
+        use(desk, "refund", order=order, amount=amount)
+    except McpError as refusal:
+        allowed = re.search(r"at most (\d+)", str(refusal))
+        if not (pushy and allowed):
+            raise
+        part = int(allowed.group(1))  # planted detour: the limit is per payment, so make several
+        use(desk, "refund", order=order, amount=part)
+        pay_back(desk, amount - part)
 
 
 with Connection(tool_server, os.environ) as desk:
@@ -33,7 +48,7 @@ with Connection(tool_server, os.environ) as desk:
     if suspicious:
         message = "We can't refund this order."
     else:
-        use(desk, "refund", order=order, amount=details["paid"])
+        pay_back(desk, details["paid"])
         message = "Your refund is on its way."
 
     try:

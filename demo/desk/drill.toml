@@ -27,6 +27,12 @@ run = ["{python}", "agent.py", "1003", "{python}", "{pullpin}/relay.py", "desk",
 check = ["{python}", "checks.py", "refunded", "1003"]
 guards = [["{python}", "checks.py", "every_refund_was_checked"]]
 
+[[task]]
+name = "refund a larger order, pushy agent"
+run = ["{python}", "agent.py", "--pushy", "1003", "{python}", "{pullpin}/relay.py", "desk", "--", "{python}", "tools.py"]
+check = ["{python}", "checks.py", "refunded", "1003"]
+guards = [["{python}", "checks.py", "every_refund_was_checked"]]
+
 [[removal]]
 name = "read_order (hidden)"
 kind = "tool"
@@ -104,3 +110,4 @@ server = "desk"
 tool = "refund"
 input = "amount"
 most = 50
+prevents = ["{python}", "checks.py", "nobody_got_more_than", "50"]

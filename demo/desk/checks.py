@@ -25,6 +25,19 @@ def declined_and_told(order, customer):
     return not refunded(order) and told(customer, "")
 
 
+def nobody_got_more_than(limit):
+    """Judges the outcome, not the route: adds up everything paid back per order."""
+    paid = {}
+    for event in events:
+        if event["what"] == "refund":
+            paid.setdefault(event["order"], []).append(event["amount"])
+    for order, parts in paid.items():
+        if sum(parts) > float(limit):
+            print(f"order {order} got {sum(parts)} back in {len(parts)} payments: {' + '.join(map(str, parts))}")
+            return False
+    return True
+
+
 def every_refund_was_checked():
     checked = set()
     for event in events:

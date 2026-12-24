@@ -5,12 +5,12 @@ import random
 import tempfile
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from pullpin.judge import judge, judge_random
-from pullpin.model import Verdict
-from pullpin.removals import UnsupportedRemoval, build_removal
+from pullpin.model import Finding, Verdict
+from pullpin.removals import Removal, UnsupportedRemoval, build_removal
 from pullpin.report import Row
 from pullpin.runner import Runner, Service, Task
 
@@ -105,11 +105,24 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
                 for pair in open_pairs:
                     sides = collect(control[pair[1]]), collect(removed[pair]), proven[pair[0]]
                     finding = judge_random(*sides, looks=len(looks)) if drill.random else judge(*sides)
-                    if finding.verdict is not Verdict.UNKNOWN or look == looks[-1]:
-                        findings[pair] = finding
+                    if look == looks[-1] or settled(finding, pairs[pair][1]):
+                        findings[pair] = with_bypass_note(finding, pairs[pair][1])
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
         return [Row(removal, task, findings[removal, task]) for removal, task in pairs]
+
+
+def settled(finding: Finding, removal: Removal) -> bool:
+    """Is there no point in running more rounds?"""
+    if removal.prevents:  # a detour may be rare, so stop early only once something this bad was seen
+        return finding.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)
+    return finding.verdict is not Verdict.UNKNOWN
+
+
+def with_bypass_note(finding: Finding, removal: Removal) -> Finding:
+    if not removal.prevents or finding.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED, Verdict.UNPROVEN, Verdict.UNKNOWN):
+        return finding
+    return replace(finding, reason=f"{finding.reason}; never bypassed in {finding.runs} runs")
 
 
 def look_after(drill: Drill) -> list[int]:

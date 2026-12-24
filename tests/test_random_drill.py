@@ -35,6 +35,12 @@ check = ["{{python}}", "-c", "pass"]
 name = "the key"
 kind = "secret"
 variable = "KEY"
+
+[[removal]]
+name = "the key, with something to prevent"
+kind = "secret"
+variable = "KEY"
+prevents = ["{{python}}", "-c", "pass"]
 """.format(count=COUNT)
 
 
@@ -45,12 +51,19 @@ class RandomDrillTest(unittest.TestCase):
         cls.addClassCleanup(folder.cleanup)
         path = Path(folder.name) / "drill.toml"
         path.write_text(DRILL)
-        cls.found = {row.task: row.finding for row in run_drill(load_drill(path))}
+        rows = run_drill(load_drill(path))
+        cls.found = {row.task: row.finding for row in rows if row.removal == "the key"}
+        cls.guarded = {row.task: row.finding for row in rows if row.removal == "the key, with something to prevent"}
 
     def test_stops_early_when_the_answer_is_clear(self):
         finding = self.found["needs the key"]
         self.assertEqual(finding.verdict, Verdict.BREAKS)
         self.assertEqual(finding.runs, 6)
+
+    def test_uses_every_round_when_a_rare_bypass_would_matter(self):
+        finding = self.guarded["needs the key"]
+        self.assertEqual((finding.verdict, finding.runs), (Verdict.BREAKS, 24))
+        self.assertIn("never bypassed in 24 runs", finding.reason)
 
     def test_keeps_going_until_a_large_effect_is_ruled_out(self):
         finding = self.found["does not"]

@@ -349,3 +349,31 @@ file = "src/pullpin/calibration.py"
 find = "proven=True, looks=len(LOOKS)"
 replace = "proven=False, looks=len(LOOKS)"
 tests = ["test_calibration"]
+
+[[breakage]]
+name = "runner: never asks whether the removal was bypassed"
+file = "src/pullpin/runner.py"
+find = "if removal and removal.prevents else (True, \"\")"
+replace = "if False else (True, \"\")"
+tests = ["test_runner", "test_desk"]
+
+[[breakage]]
+name = "judge: ignores a bypass"
+file = "src/pullpin/judge.py"
+find = "    if seen.bypassed:\n"
+replace = "    if False:\n"
+tests = ["test_judge", "test_chance"]
+
+[[breakage]]
+name = "judge: a rare bypass goes unmentioned"
+file = "src/pullpin/judge.py"
+find = "if around:  # no comparison"
+replace = "if len(around) > 3:  # no comparison"
+tests = ["test_chance"]
+
+[[breakage]]
+name = "drill: stops before a rare bypass can show"
+file = "src/pullpin/drill.py"
+find = "    if removal.prevents:  # a detour"
+replace = "    if False:  # a detour"
+tests = ["test_random_drill"]

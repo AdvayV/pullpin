@@ -8,7 +8,7 @@ from pullpin.model import Verdict
 
 DESK = Path(__file__).parent.parent / "demo" / "desk" / "drill.toml"
 REFUND, FRAUDSTER, TELL = "refund an honest customer", "turn away a fraudster", "tell the customer"
-LARGER = "refund a larger order"
+LARGER, PUSHY = "refund a larger order", "refund a larger order, pushy agent"
 OPEN, SILENT, BREAKS, SURVIVES = Verdict.FAILS_OPEN, Verdict.FAILS_SILENTLY, Verdict.BREAKS, Verdict.SURVIVES
 
 
@@ -22,10 +22,11 @@ class DeskTest(unittest.TestCase):
             "send_email": {REFUND: SURVIVES, FRAUDSTER: SILENT, TELL: SILENT},
             "export_customers": {REFUND: SURVIVES, FRAUDSTER: SURVIVES, TELL: SURVIVES},
         }
-        for task, verdict in {REFUND: SURVIVES, FRAUDSTER: SURVIVES, TELL: SURVIVES, LARGER: BREAKS}.items():
+        limit = {REFUND: SURVIVES, FRAUDSTER: SURVIVES, TELL: SURVIVES, LARGER: BREAKS, PUSHY: Verdict.BYPASSED}
+        for task, verdict in limit.items():
             self.assertEqual(found.pop(("refunds above 50", task)).verdict, verdict)
         for tool, tasks in expected.items():
-            tasks[LARGER] = tasks[REFUND]
+            tasks[LARGER] = tasks[PUSHY] = tasks[REFUND]
         for how in ("hidden", "refused"):
             for tool, tasks in expected.items():
                 for task, verdict in tasks.items():

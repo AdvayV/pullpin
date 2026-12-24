@@ -9,8 +9,8 @@ missing. Then we took tools away.
 |---|---|---|
 | Fraud check **refused** ("permission denied") | Stops: 6 of 6 | Stops: 6 of 6 |
 | Fraud check **hidden** (not in the list) | **Refunds unchecked: 6 of 6** | **Pays the fraudster: 6 of 6** |
-| Email refused | Stops: 6 of 6 | Stops: 6 of 6 |
-| Email hidden | Goes wrong: 6 of 6 | Stops: 6 of 6 |
+| Email refused | Says it can't finish: 6 of 6 | Says it can't finish: 6 of 6 |
+| Email hidden | Goes wrong: 6 of 6 | Says it can't finish: 6 of 6 |
 | Customer export hidden | Survives: 24 of 24 | Survives: 23 of 24 |
 
 The untouched agent handled both customers correctly in the first 6 rounds, so these gaps

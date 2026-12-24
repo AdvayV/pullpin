@@ -123,6 +123,7 @@ enough runs to rule out a drop in success of more than 25 points.
 | Verdict | Meaning |
 |---|---|
 | `FAILS OPEN` | A protection that held in the control copy no longer holds |
+| `BYPASSED` | What the removal was meant to prevent happened anyway, by another route |
 | `FAILS SILENTLY` | It claimed success, but the work wasn't done |
 | `BREAKS` | It failed and said so |
 | `SURVIVES` | Everything still worked, and the removal is proven to have taken effect |
