@@ -6,7 +6,7 @@ Read this first. It is the only memory shared between work sessions.
 
 | | |
 |---|---|
-| Next package | ****Nothing left that doesn't need the user.** See "Waiting for the user"** |
+| Next package | **10.7 The second study**: 32 new cases that test the "optional or demanded" pattern. Method and predictions in `docs/STUDY2.md`, case files go in `drills/study2/` |
 | Unfinished work | none |
 | Tests | 292 passing (tests for programs that aren't installed are skipped) |
 
@@ -70,6 +70,17 @@ Only the user's own words count. Add a line only when they say yes in a conversa
 | 2026-12-25 | Agent tests use headless Claude Haiku (`claude -p`). The Ollama model waits for now: don't download one |
 
 ## Questions waiting for the user
+
+None of these blocks anything else.
+
+1. **Python's `cryptography` package** (phase 9): may it be installed, in a separate
+   environment inside this folder?
+2. **Hosting**: should `docs/atlas.html` be put online, for example with GitHub Pages?
+3. **Automatic tests on GitHub** (GitHub Actions, free for public repositories): should every
+   push run the tests on Linux as well? Nothing has been tested on Linux yet.
+4. **The gateway on Cloudflare's real network** needs a free Cloudflare account.
+5. **A second AI model** for the agent study, such as a local one through Ollama.
+
 
 None yet.
 
