@@ -108,11 +108,23 @@ def installed(client):
     sys.exit(0 if client == "python" or shutil.which(client) else 1)
 
 
+def make_certificates(name):
+    """An authority of its own, and a certificate for localhost that it signed."""
+    def openssl(*arguments):
+        subprocess.run(["openssl", *arguments], cwd=SHARED, check=True, capture_output=True)
+
+    (SHARED / f"{name}.ext").write_text("subjectAltName=DNS:localhost\nbasicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\n"
+                                         "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n")
+    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", f"/CN=Lab authority {name}",
+            "-addext", "keyUsage=critical,keyCertSign", "-keyout", f"{name}-ca.key", "-out", f"{name}-ca.pem")
+    openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost", "-keyout", f"{name}.key", "-out", f"{name}.csr")
+    openssl("x509", "-req", "-in", f"{name}.csr", "-CA", f"{name}-ca.pem", "-CAkey", f"{name}-ca.key", "-days", "2",
+            "-extfile", f"{name}.ext", "-out", f"{name}.pem")
+
+
 def setup():
     for name in ("real", "impostor"):
-        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost",
-                        "-addext", "subjectAltName=DNS:localhost", "-keyout", SHARED / f"{name}.key",
-                        "-out", SHARED / f"{name}.pem"], check=True, capture_output=True)
+        make_certificates(name)
     site, work, env = SHARED / "site", SHARED / "work", os.environ | GIT
     site.mkdir()
     (site / "page.txt").write_text(PAGE)
@@ -136,7 +148,7 @@ def setup_go():
 
 
 def prepare():
-    shutil.copy(SHARED / "real.pem", TRUSTED)
+    shutil.copy(SHARED / "real-ca.pem", TRUSTED)
 
 
 def serve(name):

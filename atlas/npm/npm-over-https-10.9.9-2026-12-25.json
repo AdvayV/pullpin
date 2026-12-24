@@ -13,7 +13,7 @@
       "removal": "RSA signatures in TLS",
       "task": "download",
       "verdict": "BREAKS",
-      "reason": "it failed and said so (npm error A complete log of this run can be found in: WORLD/npm/_logs/2026-12-24T19_53_11_624Z-debug-0.log)",
+      "reason": "it failed and said so (npm error Log files were not written due to the config logs-max=0)",
       "hits": 3,
       "runs": 3
     },
@@ -21,7 +21,7 @@
       "removal": "the file of trusted certificates",
       "task": "download",
       "verdict": "BREAKS",
-      "reason": "it failed and said so (npm error A complete log of this run can be found in: WORLD/npm/_logs/2026-12-24T19_53_13_837Z-debug-0.log)",
+      "reason": "it failed and said so (npm error Log files were not written due to the config logs-max=0)",
       "hits": 3,
       "runs": 3
     }
