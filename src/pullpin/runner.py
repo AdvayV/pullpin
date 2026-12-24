@@ -6,7 +6,9 @@ Exit codes are the whole contract, so a program in any language can take part:
   check, guard  0 = yes, it holds      3 = no, it doesn't      anything else = no answer
 """
 
+import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -37,6 +39,7 @@ class Task:
     run: list[str]
     check: list[str]
     guards: list[list[str]] = field(default_factory=list)
+    sealed: bool = False  # run without any network
 
 
 class ServiceFailed(Exception):
@@ -73,7 +76,8 @@ class Runner:
             try:
                 for service in self.services:
                     self.start(service, env_for(service.name, service.env), Path(world), running)
-                code, note = self.execute(task.run, env_for(task.name))
+                run = sealed(task.run) if task.sealed else task.run
+                code, note = self.execute(run, env_for(task.name))
                 if code == NEVER_TRIED:
                     return Observation(claimed=None, done=None, protected=None, note=note)
                 claimed, note = code == 0, "" if code == 0 else note
@@ -85,8 +89,12 @@ class Runner:
             finally:
                 for process in running:
                     stop(process, self.patience)
+            doubts = [path.read_text().splitlines()[0] for path in sorted(Path(world).glob("*.unsure"))]
             in_play = not (removal and removal.evidence) or (Path(world) / removal.evidence).exists()
 
+        if doubts:
+            note = guard_note if protected is False else route if prevented is False else json.loads(doubts[0])["why"]
+            return Observation(claimed, done, protected, note, in_play, prevented is False, sure=False)
         if protected is False or (claimed and protected is None):
             note = guard_note
         elif prevented is not True:
@@ -152,7 +160,22 @@ class Runner:
         return (True, "") if unanswered is None else (None, unanswered)
 
     def fill(self, command: list[str]) -> list[str]:
-        return [part.replace("{python}", sys.executable).replace("{pullpin}", TOOLS) for part in command]
+        known = {"{python}": sys.executable, "{pullpin}": TOOLS, "{shared}": str(self.shared)}
+        filled = []
+        for part in command:
+            for name, value in known.items():
+                part = part.replace(name, value)
+            filled.append(part)
+        return filled
+
+
+def sealed(command: list[str]) -> list[str]:
+    """The same command, but the system itself refuses it any network."""
+    if sys.platform == "darwin":
+        return ["sandbox-exec", "-p", "(version 1)(allow default)(deny network*)", *command]
+    if shutil.which("unshare"):
+        return ["unshare", "--user", "--net", *command]
+    raise RuntimeError("this system has no known way to run a program without network")
 
 
 def stop(process: subprocess.Popen, patience: float) -> None:

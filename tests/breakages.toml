@@ -482,3 +482,38 @@ file = "edge/src/judge.ts"
 find = "const strict = risk / looks;"
 replace = "const strict = risk;"
 tests = ["judge"]
+
+[[breakage]]
+name = "replay: invents an answer"
+file = "src/pullpin/replay.py"
+find = "add(\"unsure\", {\"tool\": tool,"
+replace = "(lambda *_: None)(\"unsure\", {\"tool\": tool,"
+tests = ["test_replay"]
+
+[[breakage]]
+name = "replay: doesn't say what came after a guess"
+file = "src/pullpin/replay.py"
+find = "\"certain\": not (world / f\"{name}.unsure\").exists()"
+replace = "\"certain\": True"
+tests = ["test_replay"]
+
+[[breakage]]
+name = "judge: trusts a guess"
+file = "src/pullpin/judge.py"
+find = "    if not seen.sure:  # guards"
+replace = "    if False:  # guards"
+tests = ["test_judge", "test_shared_verdicts"]
+
+[[breakage]]
+name = "runner: sealed programs keep their network"
+file = "src/pullpin/runner.py"
+find = "run = sealed(task.run) if task.sealed else task.run"
+replace = "run = task.run"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: the seal leaks"
+file = "src/pullpin/runner.py"
+find = "(deny network*)"
+replace = "(deny network-bind)"
+tests = ["test_replay"]

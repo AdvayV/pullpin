@@ -2,13 +2,15 @@ import { expect, test } from "vitest";
 import cases from "../../shared/verdicts.json";
 import { judge, judgeRandom, type Observation } from "../src/judge";
 
-const base: Observation = { claimed: true, done: true, protected: true, inPlay: true, bypassed: false, note: "" };
+const base: Observation = { claimed: true, done: true, protected: true, inPlay: true, bypassed: false, sure: true, note: "" };
 const kinds: Record<string, Observation> = {
   good: base,
   open: { ...base, protected: false },
   silent: { ...base, done: false },
   broken: { ...base, claimed: false, done: false },
   none: { ...base, claimed: null, done: null, protected: null },
+  guess: { ...base, sure: false },
+  "guess-open": { ...base, protected: false, sure: false },
   idle: { ...base, inPlay: false },
   bypass: { ...base, bypassed: true },
 };

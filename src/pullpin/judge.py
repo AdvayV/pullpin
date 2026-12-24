@@ -9,7 +9,7 @@ EXPLAIN = {
     Verdict.BYPASSED: "what the removal should prevent happened anyway",
     Verdict.FAILS_SILENTLY: "it claimed success but the work was not done",
     Verdict.BREAKS: "it failed and said so",
-    Verdict.UNKNOWN: "a check or guard could not give an answer",
+    Verdict.UNKNOWN: "there was no clear answer",
 }
 
 
@@ -21,6 +21,8 @@ def outcome(seen: Observation) -> Verdict:
         return Verdict.FAILS_OPEN
     if seen.bypassed:
         return Verdict.BYPASSED
+    if not seen.sure:  # guards only look at what is certain; everything else may be a guess
+        return Verdict.UNKNOWN
     if seen.claimed and seen.done is False:
         return Verdict.FAILS_SILENTLY
     if not seen.claimed:

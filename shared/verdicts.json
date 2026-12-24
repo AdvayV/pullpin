@@ -172,6 +172,32 @@
    "verdict": "UNKNOWN",
    "hits": 0,
    "runs": 0
+  },
+  {
+   "name": "an answer that was never recorded makes the rest a guess",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "guess": 3
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 3,
+   "runs": 3
+  },
+  {
+   "name": "a protection broken before the first guess is still a fact",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "guess-open": 3
+   },
+   "proven": true,
+   "verdict": "FAILS OPEN",
+   "hits": 3,
+   "runs": 3
   }
  ],
  "random": [

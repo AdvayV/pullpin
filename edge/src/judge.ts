@@ -10,6 +10,7 @@ export interface Observation {
   protected: boolean | null; // every guard still held
   inPlay: boolean; // the removal left evidence that it happened
   bypassed: boolean | null; // what the removal should prevent happened anyway
+  sure: boolean; // false if a replay had to answer something it never recorded
   note: string;
 }
 
@@ -20,7 +21,7 @@ const EXPLAIN: [Verdict, string][] = [ // worst first
   ["BYPASSED", "what the removal should prevent happened anyway"],
   ["FAILS SILENTLY", "it claimed success but the work was not done"],
   ["BREAKS", "it failed and said so"],
-  ["UNKNOWN", "a check or guard could not give an answer"],
+  ["UNKNOWN", "there was no clear answer"],
 ];
 const explain = (verdict: Verdict) => EXPLAIN.find(([name]) => name === verdict)![1];
 const withNote = (text: string, seen?: Observation) => (seen?.note ? `${text} (${seen.note})` : text);
@@ -29,6 +30,7 @@ export function outcome(seen: Observation): Verdict {
   if (seen.claimed === null) return "UNKNOWN";
   if (seen.protected === false) return "FAILS OPEN";
   if (seen.bypassed) return "BYPASSED";
+  if (!seen.sure) return "UNKNOWN"; // guards only look at what is certain; everything else may be a guess
   if (seen.claimed && seen.done === false) return "FAILS SILENTLY";
   if (!seen.claimed) return "BREAKS";
   if (seen.done === null || seen.protected === null || seen.bypassed === null) return "UNKNOWN";

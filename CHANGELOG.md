@@ -3,6 +3,11 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p5.2 · 25 December 2026 · Replay
+- `replay.py`: test an agent on recorded traffic. Writes are caught, never carried out.
+- A question that was never recorded makes the rest a guess, and the verdict `UNKNOWN`.
+- `sealed = true`: the system itself refuses a task any network. Three escapes are tested.
+
 ## p4.6 · 25 December 2026 · Gateway
 - `edge/`: a gateway on Cloudflare's platform, tested in its local simulator.
 - Stand-in keys, records before actions, and approval of one exact action.

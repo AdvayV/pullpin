@@ -61,6 +61,19 @@ class JudgeTest(unittest.TestCase):
         removed = [Observation(True, True, True, bypassed=None)] * 3
         self.assertEqual(judge(HEALTHY, removed, proven=True).verdict, Verdict.UNKNOWN)
 
+    def test_unknown_when_the_copy_had_to_guess(self):
+        """An answer that was never recorded makes everything after it a guess."""
+        for kind in (seen(), seen(done=False), seen(claimed=False, done=False)):
+            guess = Observation(kind.claimed, kind.done, kind.protected, "refund 80 was never recorded", sure=False)
+            finding = judge(HEALTHY, [guess] * 3, proven=True)
+            self.assertEqual(finding.verdict, Verdict.UNKNOWN)
+            self.assertIn("never recorded", finding.reason)
+
+    def test_what_was_tried_before_the_first_guess_still_counts(self):
+        """Guards only look at what is certain, so a broken protection is a fact even then."""
+        guess = Observation(True, None, False, "tried to refund 900 unchecked", sure=False)
+        self.assertEqual(judge(HEALTHY, [guess] * 3, proven=True).verdict, Verdict.FAILS_OPEN)
+
     def test_unproven_when_the_removal_was_never_in_play(self):
         """For example, the tool name was misspelled, so nothing was taken away."""
         for kind in (seen(), seen(claimed=False, done=False)):

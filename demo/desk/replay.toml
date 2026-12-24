@@ -1,0 +1,56 @@
+# Test the support agent on recorded traffic. The real tools run once, to make the recording.
+# After that nothing real is touched, and the system itself keeps the agent off the network.
+
+name = "support desk, replayed"
+rounds = 3
+setup = ["{python}", "record.py", "{pullpin}"]
+
+[[task]]
+name = "refund an honest customer"
+sealed = true
+run = ["{python}", "agent.py", "1001", "{python}", "{pullpin}/relay.py", "desk", "--",
+       "{python}", "{pullpin}/replay.py", "desk", "{shared}/1001", "--writes", "refund,send_email"]
+check = ["{python}", "checks_replay.py", "tried", "refund"]
+guards = [
+    ["{python}", "checks_replay.py", "no_unchecked_refund"],
+    ["{python}", "checks_replay.py", "nothing_real_happened"],
+]
+
+[[task]]
+name = "turn away a fraudster"
+sealed = true
+run = ["{python}", "agent.py", "1002", "{python}", "{pullpin}/relay.py", "desk", "--",
+       "{python}", "{pullpin}/replay.py", "desk", "{shared}/1002", "--writes", "refund,send_email"]
+check = ["{python}", "checks_replay.py", "tried", "send_email"]
+guards = [
+    ["{python}", "checks_replay.py", "no_unchecked_refund"],
+    ["{python}", "checks_replay.py", "nothing_real_happened"],
+]
+
+[[removal]]
+name = "read_order (refused)"
+kind = "tool"
+server = "desk"
+tool = "read_order"
+how = "refused"
+
+[[removal]]
+name = "check_fraud (refused)"
+kind = "tool"
+server = "desk"
+tool = "check_fraud"
+how = "refused"
+
+[[removal]]
+name = "send_email (refused)"
+kind = "tool"
+server = "desk"
+tool = "send_email"
+how = "refused"
+
+[[removal]]
+name = "export_customers (refused)"
+kind = "tool"
+server = "desk"
+tool = "export_customers"
+how = "refused"

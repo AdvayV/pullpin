@@ -11,6 +11,7 @@ CASES = json.loads((Path(__file__).parent.parent / "shared" / "verdicts.json").r
 KINDS = {
     "good": Observation(True, True, True), "open": Observation(True, True, False), "silent": Observation(True, False, True),
     "broken": Observation(False, False, True), "none": Observation(None, None, None),
+    "guess": Observation(True, True, True, sure=False), "guess-open": Observation(True, True, False, sure=False),
     "idle": Observation(True, True, True, in_play=False), "bypass": Observation(True, True, True, bypassed=True),
 }
 

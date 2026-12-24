@@ -165,6 +165,19 @@ class RunnerTest(unittest.TestCase):
         self.assertFalse(self.runner().observe(Task("t", run=OK, check=OK)).bypassed)
 
 
+    def test_notices_when_a_replay_was_unsure(self):
+        doubt = py("import os, json; open(os.environ['PULLPIN_WORLD'] + '/desk.unsure', 'w').write(json.dumps({'why': 'refund 80 was never recorded'}))")
+        seen = self.runner().observe(Task("t", run=doubt, check=OK))
+        self.assertFalse(seen.sure)
+        self.assertIn("never recorded", seen.note)
+        self.assertTrue(self.runner().observe(Task("t", run=OK, check=OK)).sure)
+
+    def test_a_sealed_task_cannot_reach_the_network(self):
+        reach = py("import socket; socket.create_server(('127.0.0.1', 0))")
+        self.assertTrue(self.runner().observe(Task("t", run=reach, check=OK)).claimed)
+        self.assertFalse(self.runner().observe(Task("t", run=reach, check=OK, sealed=True)).claimed)
+
+
 class ProofTest(unittest.TestCase):
     def runner(self):
         return Runner(folder=Path("/"), shared=Path("/"), services=[], timeout=10, env={"KEY": "k"})

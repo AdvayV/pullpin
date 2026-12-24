@@ -153,6 +153,8 @@ Two rules keep this honest:
 | `report.py` | Text and JSON output | `model` |
 | `mcp.py` | The messages agents and tool servers exchange | nothing |
 | `relay.py` | Sits between an agent and its tools and takes one away | nothing; runs on its own |
+| `replay.py` | Answers from a recording, catches writes and notes what it doesn't know | nothing; runs on its own |
+| `bridge.py` | Lets a tool server that speaks through pipes be reached over HTTP | nothing; runs on its own |
 | `atlas.py` | Saves dated results and compares them | `drill`, `report`, `runner` |
 | `cli.py` | `pullpin run`, `record` and `atlas` | `drill`, `report`, `atlas` |
 
@@ -171,8 +173,6 @@ their tools in real use. [How it works](learn/13-the-gateway.md).
 | `records.ts` | One ordered, chained record per agent, and approvals of exact actions |
 | `judge.ts` | The same judge as `judge.py`; both must pass `shared/verdicts.json` |
 | `local.mjs` | Runs it all on one computer |
-
-`bridge.py` connects tool servers that speak through pipes to the gateway's HTTP.
 
 ## Approaches considered
 

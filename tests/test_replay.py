@@ -1,0 +1,104 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import pullpin
+from pullpin.mcp import Connection
+from test_mcp import TOYS
+
+HOME = Path(pullpin.__file__).parent
+RELAY, REPLAY = [sys.executable, str(HOME / "relay.py")], [sys.executable, str(HOME / "replay.py")]
+
+
+class ReplayTest(unittest.TestCase):
+    """Record a conversation with real tools, then answer from the recording alone."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.world = Path(folder.name)
+        self.env = os.environ | {"PULLPIN_WORLD": folder.name}
+        with Connection([*RELAY, "toys", "--", *TOYS], self.env) as toys:
+            toys.tools()
+            toys.call("add", a=1, b=2)
+            toys.call("shout", text="hi")
+            toys.call("fail")
+
+    def replay(self, *writes):
+        return Connection([*REPLAY, "toys", str(self.world), "--writes", ",".join(writes)], self.env)
+
+    def doubts(self):
+        path = self.world / "toys.unsure"
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def caught(self):
+        return [json.loads(line) for line in (self.world / "toys.caught").read_text().splitlines()]
+
+    def test_gives_the_recorded_answers_without_the_real_tools(self):
+        with self.replay() as toys:
+            self.assertEqual([tool["name"] for tool in toys.tools()], ["add", "fail", "shout"])
+            self.assertEqual(toys.call("shout", text="hi"), ("HI", True))
+            self.assertEqual(toys.call("add", b=2, a=1), ("3", True), "the order of inputs doesn't matter")
+            self.assertFalse(toys.call("fail")[1])
+        self.assertEqual(self.doubts(), [])
+
+    def test_never_invents_an_answer_it_did_not_hear(self):
+        with self.replay() as toys:
+            said, worked = toys.call("add", a=5, b=5)
+        self.assertFalse(worked)
+        self.assertNotIn("10", said)
+        self.assertEqual(self.doubts()[0]["tool"], "add")
+
+    def test_a_write_is_caught_and_never_carried_out(self):
+        with self.replay("shout") as toys:
+            self.assertEqual(toys.call("shout", text="hi"), ("HI", True))
+            _, worked = toys.call("shout", text="something new")
+        self.assertTrue(worked, "the agent may go on")
+        self.assertEqual([call["arguments"]["text"] for call in self.caught()], ["hi", "something new"])
+        self.assertEqual(len(self.doubts()), 1, "but what follows is a guess")
+
+    def test_marks_what_happened_after_the_first_guess(self):
+        with self.replay("shout") as toys:
+            toys.call("shout", text="new")
+            toys.call("shout", text="hi")
+        self.assertEqual([call["certain"] for call in self.caught()], [True, False])
+
+    def test_repeated_questions_get_their_answers_in_order(self):
+        calls = self.world / "toys.calls"
+        same = {"tool": "add", "arguments": {"a": 9, "b": 9}, "outcome": "done"}
+        calls.write_text("".join(json.dumps(same | {"said": said}) + "\n" for said in ("first", "second")))
+        with self.replay() as toys:
+            self.assertEqual([toys.call("add", a=9, b=9)[0] for _ in range(2)], ["first", "second"])
+            self.assertEqual(self.doubts(), [])
+            toys.call("add", a=9, b=9)
+        self.assertEqual(len(self.doubts()), 1, "it was only heard twice")
+
+
+class SealedTest(unittest.TestCase):
+    """A sealed program can't reach anything, so a copy can never act for real."""
+
+    ESCAPES = {
+        "a website": "socket.create_connection(('127.0.0.1', PORT), timeout=2)",
+        "a message without a connection": "socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b'x', ('127.0.0.1', PORT))",
+        "a child program": "subprocess.run([sys.executable, '-c', \"import socket; socket.create_connection(('127.0.0.1', PORT), timeout=2)\"], check=True, stderr=-3)",
+    }
+
+    def test_every_way_out_is_closed(self):
+        import socket
+
+        from pullpin.runner import sealed
+        with socket.create_server(("127.0.0.1", 0)) as listener:
+            port = str(listener.getsockname()[1])
+            for name, code in self.ESCAPES.items():
+                command = [sys.executable, "-c", "import socket, subprocess, sys; " + code.replace("PORT", port)]
+                with self.subTest(name):
+                    self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0, "it works when open")
+                    self.assertNotEqual(subprocess.run(sealed(command), capture_output=True).returncode, 0, "and not when sealed")
+
+    def test_a_sealed_program_can_still_work(self):
+        from pullpin.runner import sealed
+        self.assertEqual(subprocess.run(sealed([sys.executable, "-c", "print(1 + 1)"]), capture_output=True, text=True).stdout, "2\n")

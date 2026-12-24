@@ -24,6 +24,7 @@ class Observation:
     note: str = ""
     in_play: bool = True  # the removal left evidence that it really happened
     bypassed: bool | None = False  # what the removal should prevent happened anyway
+    sure: bool = True  # False if a replay had to answer something it never recorded
 
 
 @dataclass(frozen=True)

@@ -51,7 +51,7 @@ def load_drill(path: Path) -> Drill:
             setup=data.get("setup"),
             prepare=data.get("prepare"),
             services=[Service(s["name"], s["command"], s["ready"], s.get("env", {})) for s in data.get("service", [])],
-            tasks=[Task(t["name"], t["run"], t["check"], t.get("guards", [])) for t in data["task"]],
+            tasks=[Task(t["name"], t["run"], t["check"], t.get("guards", []), t.get("sealed", False)) for t in data["task"]],
             removals=data["removal"],
             subject=data.get("subject"),
         )

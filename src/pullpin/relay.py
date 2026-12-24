@@ -28,6 +28,7 @@ class Relay:
     def __init__(self, name: str, command: list[str], rules: list[dict], world: Path):
         self.rules = [rule for rule in rules if rule.get("server", name) == name]
         self.calls, self.removed = world / f"{name}.calls", world / f"{name}.removed"
+        self.offered = world / f"{name}.tools"
         self.calls.touch()
         self.lock = threading.Lock()  # both directions may write to the agent
         self.waiting: dict = {}  # requests the server hasn't answered yet
@@ -111,6 +112,7 @@ class Relay:
 
     def without_hidden(self, message: dict) -> str | None:
         tools = message["result"].get("tools", [])
+        self.offered.write_text(json.dumps(tools))  # so that replay.py can offer the same ones
         if any(self.applies(tool) for tool in tools):
             self.removed.touch()
         kept = [tool for tool in tools if (self.rule(tool["name"]) or {}).get("how") != "hidden"]
