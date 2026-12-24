@@ -34,7 +34,7 @@ class Finding:
     reason: str
     hits: int = 0  # runs that showed this verdict
     runs: int = 0
-    worse: int = field(default=0, compare=False)  # runs that looked worse than this verdict, but too few to be sure
+    worse: int = field(default=0, compare=False)  # runs that may still lead to a worse verdict, so it pays to go on
 
     @property
     def settled(self) -> bool:

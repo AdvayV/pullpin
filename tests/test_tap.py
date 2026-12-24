@@ -152,6 +152,24 @@ class QuantumSafeTest(unittest.TestCase):
         self.assertNotIn(self.ask(server_hello(0x11EC), b"HTTP/1.1 200 OK")[0], (0, 3))
         self.assertNotIn(self.ask(server_hello(0x11EC), server_hello(0x11EC)[:20])[0], (0, 3))
 
+    RETRY = bytes.fromhex("CF21AD74E59A6111BE1D8C021E65B891C2A211167ABB8C5E079E09E2C8A8339C")
+
+    def test_a_server_that_first_asks_the_client_to_try_again(self):
+        """Its first answer may name no key exchange at all. The second one counts."""
+        extensions = b"\x00\x2b\x00\x02\x03\x04" + b"\x00\x2c\x00\x03\x00\x01a"
+        body = b"\x03\x03" + self.RETRY + b"\x00" + b"\x13\x01\x00" + len(extensions).to_bytes(2, "big") + extensions
+        retry = b"\x16\x03\x03" + (len(body) + 4).to_bytes(2, "big") + b"\x02" + len(body).to_bytes(3, "big") + body
+        change = b"\x14\x03\x03\x00\x01\x01"
+        self.assertEqual(self.ask(retry + change + server_hello(0x11EC))[0], 0)
+        self.assertEqual(self.ask(retry + change + server_hello(0x001D))[0], 3)
+        self.assertNotIn(self.ask(retry)[0], (0, 3), "it never got further than the retry")
+
+    def test_an_answer_cut_into_several_records(self):
+        whole = server_hello(0x11EC)[5:]
+        for size in (1, 40, 87, 100):
+            pieces = [whole[at:at + size] for at in range(0, len(whole), size)]
+            self.assertEqual(self.ask(b"".join(b"\x16\x03\x03" + len(piece).to_bytes(2, "big") + piece for piece in pieces))[0], 0, size)
+
     def test_connections_that_came_to_nothing_do_not_matter(self):
         alert = b"\x15\x03\x03\x00\x02\x02\x28"
         self.assertEqual(self.ask(server_hello(0x11EC), b"", alert)[0], 0)

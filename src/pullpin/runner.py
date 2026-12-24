@@ -6,6 +6,7 @@ Exit codes are the whole contract, so a program in any language can take part:
   check, guard  0 = yes, it holds      3 = no, it doesn't      anything else = no answer
 """
 
+import contextlib
 import json
 import os
 import shutil
@@ -46,7 +47,9 @@ class Task:
 
 
 class ServiceFailed(Exception):
-    pass
+    def __init__(self, service: str, why: str):
+        super().__init__(f"{service} {why}")
+        self.service = service
 
 
 class Stopped(Exception):
@@ -111,12 +114,16 @@ class Runner:
                 protected, guard_note = self.ask_all(questions)
                 prevented, route = self.ask(removal.prevents, clean) if removal and removal.prevents else (True, "")
             except ServiceFailed as problem:
-                return Observation(claimed=False, done=False, protected=True, note=str(problem))
+                if removal and not removal.covers(problem.service):  # then it can't be the removal's doing
+                    return Observation(claimed=None, done=None, protected=None, note=str(problem))
+                seen = not (removal and removal.evidence) or (Path(world) / removal.evidence).exists()
+                return Observation(claimed=False, done=False, protected=True, note=str(problem), in_play=seen)
             finally:
                 self.leftovers.list = None
                 for process in running:
                     stop(process, self.patience)
                     self.live.discard(process)
+                stop_strays(world, self.patience)
             doubts = [path.read_text().splitlines()[0] for path in sorted(Path(world).glob("*.unsure"))]
             uses = Counter((path.stem, json.loads(line)["tool"]) for path in Path(world).glob("*.calls")
                            for line in path.read_text().splitlines())
@@ -148,14 +155,14 @@ class Runner:
             try:
                 process = self.launch(service.command, env, stdout=output, stderr=output)
             except OSError as problem:
-                raise ServiceFailed(f"{service.name} can't be started: {problem.strerror}: {self.fill(service.command)[0]}") from problem
+                raise ServiceFailed(service.name, f"can't be started: {problem.strerror}: {self.fill(service.command)[0]}") from problem
         running.append(process)
         deadline = time.monotonic() + self.timeout
         while not (world / service.ready).exists():
             if process.poll() is not None:
-                raise ServiceFailed(f"{service.name} did not start: {last_line(log.read_text())}")
+                raise ServiceFailed(service.name, f"did not start: {last_line(log.read_text())}")
             if time.monotonic() > deadline:
-                raise ServiceFailed(f"{service.name} did not start: timed out")
+                raise ServiceFailed(service.name, "did not start: timed out")
             time.sleep(0.01)
 
     def execute(self, command: list[str], env: dict) -> tuple[int | None, str]:
@@ -171,6 +178,9 @@ class Runner:
         except subprocess.TimeoutExpired:
             stop(process, self.patience)
             return None, "timed out"
+        except BaseException:  # such as Ctrl-C while this was the only thing running
+            stop(process, self.patience)
+            raise
         finally:
             self.live.discard(process)
 
@@ -228,6 +238,36 @@ def stop(process: subprocess.Popen, patience: float) -> None:
     process.wait()
     if process.stdout:
         process.stdout.close()
+
+
+def stop_strays(world: str, patience: float) -> None:
+    """A helper may have moved to a session of its own. It still carries this round's world in its
+    environment, which no other program has. (macOS hides that for its own programs.)"""
+    mark = f"PULLPIN_WORLD={world}"
+    if sys.platform == "darwin":
+        lines = subprocess.run(["ps", "-Awwo", "pid=,command=", "-E"], capture_output=True, text=True, errors="replace").stdout.splitlines()
+        found = [int(line.split(None, 1)[0]) for line in lines if mark in line.split()]
+    else:
+        found = []
+        for path in Path("/proc").glob("[0-9]*/environ"):
+            with contextlib.suppress(OSError):  # it belongs to someone else, or has just ended
+                found += [int(path.parent.name)] if mark.encode() in path.read_bytes().split(b"\0") else []
+    for number, wait in ((signal.SIGTERM, patience), (signal.SIGKILL, 0)):
+        for pid in found:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, number)
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline and any(map(is_running, found)):
+            time.sleep(0.01)
+        found = list(filter(is_running, found))
+
+
+def is_running(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
 
 
 def signal_group(process: subprocess.Popen, number: int) -> bool:

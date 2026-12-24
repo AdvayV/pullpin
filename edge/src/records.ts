@@ -8,8 +8,10 @@ export interface Needs { approval: boolean; state: string; delaySeconds: number 
 type Removal = { id: number; tool: string; rule: string; trialUntil: number; restoreAfter: number; refused: number };
 export interface Action { server: string; tool: string; arguments: Record<string, unknown> }
 
-/** The same action always gets the same name, whatever order its inputs come in or however its tool is spelled. */
-export const nameOf = (action: Action) => sha256(canonical({ ...action, tool: plain(action.tool) }));
+/** The same action always gets the same name, whatever order its inputs come in. */
+export const nameOf = (action: Action) => sha256(canonical(action));
+/** For what a person stops: another spelling of the tool's name must not get around it. */
+export const looseNameOf = (action: Action) => sha256(canonical({ ...action, tool: plain(action.tool) }));
 
 export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
@@ -54,15 +56,19 @@ export class Records extends DurableObject<Env> {
       const count = removal.refused + 1;
       this.sql.exec("UPDATE removals SET refused = ? WHERE id = ?", count, removal.id);
       // Only during the trial: later on, a hijacked agent could get a tool back just by asking for it.
-      if (Date.now() < removal.trialUntil && count >= removal.restoreAfter) this.restore(action.server, removal.tool, "the trial");
+      if (Date.now() < removal.trialUntil && count >= removal.restoreAfter) {
+        this.sql.exec("DELETE FROM removals WHERE id = ?", removal.id); // only the one on trial, not what was taken away for good
+        this.write("restored", { server: action.server, tool: removal.tool, by: "the trial" });
+      }
       return denied;
     }
     return null;
   }
 
-  /** Decide and write down in one step, so nothing can slip in between. Null means: go ahead. */
-  admit(action: Action, needs: Needs): string | null {
-    const name = nameOf(action), now = Date.now();
+  /** Decide and write down in one step, so nothing can slip in between. Null means: go ahead. Without `goAhead`
+   *  it only says whether anything stands in the way, and uses nothing up: that comes before the budget. */
+  admit(action: Action, needs: Needs, goAhead: boolean): string | null {
+    const name = nameOf(action), loose = looseNameOf(action), now = Date.now();
     const no = (kind: string, text: string) => { this.write(kind, { ...action, reason: text }); return text; };
     const denied = this.refuse(action);
     if (denied) return denied;
@@ -71,6 +77,7 @@ export class Records extends DurableObject<Env> {
       const given = this.sql.exec<{ state: string }>("SELECT state FROM approved WHERE action = ? AND until > ?", name, now).toArray()[0];
       if (!given) {
         this.sql.exec("INSERT OR REPLACE INTO pending VALUES (?, ?, ?)", name, JSON.stringify(action), needs.state);
+        this.sql.exec("DELETE FROM pending WHERE rowid NOT IN (SELECT rowid FROM pending ORDER BY rowid DESC LIMIT ?)", MOST_WAITING);
         return no("waiting", `This action needs approval first. Someone must approve action ${name}, exactly as asked.`);
       }
       if (given.state !== needs.state) {
@@ -80,16 +87,19 @@ export class Records extends DurableObject<Env> {
     }
 
     if (needs.delaySeconds) {
-      const wait = this.sql.exec<{ ready: number; stoppedBy: string }>("SELECT ready, stoppedBy FROM waits WHERE action = ?", name).toArray()[0];
+      const wait = this.sql.exec<{ ready: number; stoppedBy: string }>("SELECT ready, stoppedBy FROM waits WHERE action = ?", loose).toArray()[0];
       if (wait?.stoppedBy) return no("refused", `This action was stopped by ${wait.stoppedBy}.`);
       if (!wait) {
-        this.sql.exec("INSERT INTO waits VALUES (?, ?, ?, '')", name, JSON.stringify(action), now + needs.delaySeconds * 1000);
+        this.sql.exec("INSERT INTO waits VALUES (?, ?, ?, '')", loose, JSON.stringify(action), now + needs.delaySeconds * 1000);
+        // Whatever is no longer shown to a person must wait again from the start. What a person stopped stays.
+        this.sql.exec("DELETE FROM waits WHERE stoppedBy = '' AND rowid NOT IN (SELECT rowid FROM waits WHERE stoppedBy = '' ORDER BY rowid DESC LIMIT ?)", MOST_WAITING);
         this.sql.exec("UPDATE approved SET until = until + ? WHERE action = ?", needs.delaySeconds * 1000, name); // waiting doesn't use up the time
       }
       if (!wait || wait.ready > now) return no("waiting", `This can't be undone, so it must wait ${needs.delaySeconds} seconds first. Ask again after that.`);
-      this.sql.exec("DELETE FROM waits WHERE action = ?", name);
     }
 
+    if (!goAhead) return null;
+    this.sql.exec("DELETE FROM waits WHERE action = ? AND stoppedBy = ''", loose);
     this.sql.exec("DELETE FROM approved WHERE action = ?", name); // an approval is good for one action
     this.write("asked", { ...action });
     return null;
@@ -157,4 +167,5 @@ export class Records extends DurableObject<Env> {
   }
 }
 
+const MOST_WAITING = 100; // of each kind, so that a person can always see all of them
 const PAGE = 8_000_000; // Cloudflare allows 32 MiB in one call

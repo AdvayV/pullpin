@@ -1,5 +1,6 @@
 """Stop a program together with everything it started, also what runs in a session of its own."""
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -21,13 +22,21 @@ def descendants(pid: int) -> list[int]:
 def stop_tree(process: subprocess.Popen) -> None:
     """Ask first: PostgreSQL, for one, leaves shared memory behind if it is killed."""
     everything = [process.pid, *descendants(process.pid)]  # look before the parents are gone
-    for number, patience in ((signal.SIGTERM, 5), (signal.SIGKILL, 0)):
+    for number, patience in ((signal.SIGTERM, 5), (signal.SIGKILL, 1)):
         for pid in everything:
-            try:
+            with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, number)
-            except ProcessLookupError:
-                pass
         deadline = time.monotonic() + patience
-        while time.monotonic() < deadline and process.poll() is None:
+        while everything and time.monotonic() < deadline:
+            process.poll()  # collect the program itself, or it counts as still there
+            everything = [pid for pid in everything if is_running(pid)]
             time.sleep(0.05)
     process.wait()
+
+
+def is_running(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False

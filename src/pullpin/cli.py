@@ -57,7 +57,8 @@ def main(arguments: list[str] | None = None) -> int:
     options = parser.parse_args(arguments)
     if threading.current_thread() is threading.main_thread():
         for number in (signal.SIGTERM, signal.SIGHUP):  # treat them like Ctrl-C, so that nothing is left running
-            signal.signal(number, lambda *_: signal.raise_signal(signal.SIGINT))
+            if signal.getsignal(number) is not signal.SIG_IGN:  # such as under nohup
+                signal.signal(number, interrupt)
     try:
         return options.do(options) or 0
     except (DrillError, CannotTell, OSError) as problem:
@@ -66,6 +67,10 @@ def main(arguments: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("pullpin: stopped", file=sys.stderr)
         return 130
+
+
+def interrupt(*_) -> None:
+    raise KeyboardInterrupt
 
 
 def read_json(path: Path, what: str, kind: type):

@@ -1049,3 +1049,87 @@ file = "src/pullpin/page.py"
 find = "{name.lower() for name, _, _ in newest}"
 replace = "{name for name, _, _ in newest}"
 tests = ["test_page"]
+
+[[breakage]]
+name = "edge: the end of a trial gives back everything"
+file = "edge/src/records.ts"
+find = "this.sql.exec(\"DELETE FROM removals WHERE id = ?\", removal.id); // only"
+replace = "this.sql.exec(\"DELETE FROM removals WHERE server = ?\", action.server); // only"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: an agent can bury what waits for a person"
+file = "edge/src/records.ts"
+find = "const MOST_WAITING = 100;"
+replace = "const MOST_WAITING = 1_000_000;"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: reading the records never ends"
+file = "edge/src/index.ts"
+find = "after < end ? (await records.entries(after)).filter((entry) => entry.number <= end) : []"
+replace = "await records.entries(after)"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: an approval covers a similar name"
+file = "edge/src/records.ts"
+find = "const name = nameOf(action), loose"
+replace = "const name = looseNameOf(action), loose"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: waiting requests use up the budget"
+file = "edge/src/index.ts"
+find = "  if (waiting) return toolError(message.id, waiting);\n"
+replace = ""
+tests = ["attacks"]
+
+[[breakage]]
+name = "runner: a helper in its own session serves the next round"
+file = "src/pullpin/runner.py"
+find = "                stop_strays(world, self.patience)\n"
+replace = ""
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: a service that fails is always the removal's fault"
+file = "src/pullpin/runner.py"
+find = "if removal and not removal.covers(problem.service):"
+replace = "if False:"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: Ctrl-C during the setup leaves it running"
+file = "src/pullpin/runner.py"
+find = "        except BaseException:  # such as Ctrl-C while this was the only thing running\n            stop(process, self.patience)\n            raise\n"
+replace = ""
+tests = ["test_cli"]
+
+[[breakage]]
+name = "tap: a first 'try again' counts as the answer"
+file = "src/pullpin/tap.py"
+find = "        if hello[2:34] != RETRY:"
+replace = "        if True:"
+tests = ["test_tap"]
+
+[[breakage]]
+name = "tap: an answer in several records can't be read"
+file = "src/pullpin/tap.py"
+find = "            said += answer[at + 5:end]"
+replace = "            said = said or answer[at + 5:end]"
+tests = ["test_tap"]
+
+[[breakage]]
+name = "random: stops while only some runs left no evidence"
+file = "src/pullpin/judge.py"
+find = "worse=len(after) - len(idle))"
+replace = "worse=0)"
+tests = ["test_random_drill"]
+
+[[breakage]]
+name = "cli: takes over signals that nohup switched off"
+file = "src/pullpin/cli.py"
+find = "if signal.getsignal(number) is not signal.SIG_IGN:"
+replace = "if True:"
+tests = ["test_cli"]

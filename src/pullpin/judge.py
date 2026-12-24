@@ -104,8 +104,7 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
         return Finding(Verdict.UNKNOWN, "the protection failed in the untouched copy too", before.count(Verdict.FAILS_OPEN), len(before))
     idle = [seen for seen in removed if is_idle(seen)]
     if idle:
-        failed = sum(result not in (Verdict.UNKNOWN, Verdict.SURVIVES) for result, _ in after)
-        return Finding(Verdict.UNPROVEN, NO_EVIDENCE, len(idle), len(after), worse=failed)
+        return Finding(Verdict.UNPROVEN, NO_EVIDENCE, len(idle), len(after), worse=len(after) - len(idle))  # the others may still show more
     for silent, runs in ((silent_before, len(before)), (len(silent_after), len(after))):
         if silent > runs * 0.2:
             example = silent_after[0] if silent_after else next(seen for seen in control if outcome(seen) is Verdict.UNKNOWN)

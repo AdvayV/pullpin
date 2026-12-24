@@ -13,7 +13,8 @@ from pathlib import Path, PurePosixPath
 SIGNATURES = {
     "RSA": ["RSA-PSS+SHA256", "RSA-PSS+SHA384", "RSA-PSS+SHA512", "RSA+SHA256", "RSA+SHA384", "RSA+SHA512",
             "?rsa_pss_pss_sha256", "?rsa_pss_pss_sha384", "?rsa_pss_pss_sha512"],  # ? means: skip it if you don't know it
-    "ECDSA": ["ECDSA+SHA256", "ECDSA+SHA384", "ECDSA+SHA512"],
+    "ECDSA": ["ECDSA+SHA256", "ECDSA+SHA384", "ECDSA+SHA512", "?ecdsa_brainpoolP256r1tls13_sha256", "?ecdsa_brainpoolP384r1tls13_sha384",
+              "?ecdsa_brainpoolP512r1tls13_sha512"],
     "EdDSA": ["ed25519", "ed448"],
     "ML-DSA": ["?mldsa44", "?mldsa65", "?mldsa87"],
 }

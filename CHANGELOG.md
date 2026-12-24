@@ -3,6 +3,15 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.13 · 25 December 2026 · Second round of the review
+- Gateway: the end of a trial gives back only what was on trial. At most 100 actions of each kind
+  wait at a time, so a person always sees all of them. Reading the records ends while an agent goes
+  on writing. An approval is good for the exact tool name. Waiting requests don't touch the budget.
+- Engine: helpers in a session of their own are stopped after each round. A service that fails is
+  only blamed on a removal that reached it. Random drills go on while only some runs left no
+  evidence. Ctrl-C also works during the setup, and `nohup` is respected.
+- The wire tap understands "try again" answers and answers spread over several records.
+
 ## p10.12 · 25 December 2026 · For newcomers
 - Ordinary mistakes give one clear line and exit code 2, never a stack trace.
 - `pullpin run` ends with exit code 3 if nothing could be judged.

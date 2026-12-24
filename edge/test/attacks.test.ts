@@ -226,3 +226,70 @@ test("odd addresses don't pass", async () => {
   for (const path of ["/records/support", "/pending", "/approve", "/restore"]) expect((await one.ask(path, {}, "stand-in-for-support")).status).toBe(401);
   expect(one.seen).toEqual([]);
 });
+
+// --- the second attack, on the first fixes ---------------------------------------------------
+
+test("a trial that ends doesn't give back what was taken away for good", async () => {
+  const one = await start();
+  const rule = { server: "desk", tool: "refund", how: "refused" };
+  await one.ask("/remove", { agent: "support", rule, trialMinutes: 5 }, APPROVER);
+  await one.ask("/remove", { agent: "support", rule }, APPROVER);
+  for (let i = 0; i < 3; i++) expect((await one.call("refund", { i })).json.result.isError).toBe(true);
+  expect(one.seen).toEqual([]);
+  expect((await one.ask("/restore", { agent: "support", server: "desk", tool: "refund" }, APPROVER)).status).toBe(200); // a person gives back everything
+  expect((await one.call("refund", {})).json.result.isError).toBe(false);
+});
+
+test("an agent can't bury what waits for a person", async () => {
+  const one = await start({ approval: [{ server: "desk", tool: "refund" }], delay: [{ server: "desk", tool: "email", seconds: 0.2 }] });
+  await one.call("email", { to: "everyone" });
+  const blob = "x".repeat(90_000);
+  for (let from = 0; from < 420; from += 20) await Promise.all(Array.from({ length: 20 }, (_, i) => one.call(i % 2 ? "refund" : "email", { blob, n: from + i })));
+  const waiting = await one.ask("/pending", undefined, APPROVER);
+  expect(waiting.status).toBe(200);
+  expect(waiting.json.length).toBeLessThanOrEqual(200);
+  // What is no longer shown must not happen either: it has to ask, and wait, again.
+  expect(waiting.json.some((action: any) => action.arguments.to === "everyone")).toBe(false);
+  expect((await one.call("email", { to: "everyone" })).json.result.isError).toBe(true);
+  expect(one.seen).toEqual([]);
+}, 60_000);
+
+test("an action that a person stopped stays stopped, however much is asked afterwards", async () => {
+  const one = await start({ delay: [{ server: "desk", tool: "email", seconds: 0.1 }] });
+  await one.call("email", { to: "everyone" });
+  const [waiting] = (await one.ask("/pending", undefined, APPROVER)).json;
+  await one.ask("/veto", { agent: "support", action: waiting.action }, APPROVER);
+  for (let i = 0; i < 150; i++) await one.call("email", { i });
+  expect((await one.call("email", { to: "everyone" })).json.result.content[0].text).toContain("stopped by asha");
+}, 30_000);
+
+test("reading the records comes to an end while the agent goes on writing", async () => {
+  const one = await start({ rules: [{ server: "desk", tool: "refund", how: "refused" }] });
+  const blob = "x".repeat(50_000);
+  let on = true, written = 0;
+  const writers = Array.from({ length: 8 }, async () => { while (on) { await one.call("refund", { blob, n: written++ }); } });
+  while (written < 100) await new Promise((later) => setTimeout(later, 10));
+  const read = await Promise.race([one.ask("/records/support", undefined, APPROVER), new Promise<null>((late) => setTimeout(() => late(null), 8000))]);
+  on = false;
+  await Promise.all(writers);
+  expect(read?.status).toBe(200);
+}, 60_000);
+
+test("an approval is good for the tool as it was written, not for a similar name", async () => {
+  const one = await start({ approval: [{ server: "desk", tool: "refund" }] });
+  await one.call("refund", { amount: 5 });
+  const [waiting] = (await one.ask("/pending", undefined, APPROVER)).json;
+  await one.ask("/approve", { agent: "support", action: waiting.action }, APPROVER);
+  expect((await one.call("REFUND", { amount: 5 })).json.result.isError).toBe(true);
+  expect((await one.call("refund", { amount: 5 })).json.result.isError).toBe(false);
+  expect(one.seen.map((s) => s.body.params.name)).toEqual(["refund"]);
+});
+
+test("asking for what isn't approved doesn't touch the group's budget", async () => {
+  const one = await start({ approval: [{ server: "desk", tool: "refund" }], prices: { refund: 4, read_order: 4 }, budget: 4 });
+  const flood = Promise.all(Array.from({ length: 30 }, (_, i) => one.call("refund", { i })));
+  const honest = await one.call("read_order", {});
+  const answers = await flood;
+  expect(honest.json.result.isError).toBe(false);
+  expect(answers.every((answer) => answer.json.result.content[0].text.includes("needs approval"))).toBe(true);
+});

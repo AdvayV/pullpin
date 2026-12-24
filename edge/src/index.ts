@@ -48,7 +48,7 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
   }
 
   const by = holder(request, Object.entries(config.approvers)); // everything else is for people
-  if (area === "records" && Object.hasOwn(config.agents, name)) return allRecords(recordsOf(env, name));
+  if (area === "records" && Object.hasOwn(config.agents, name)) return allRecords(recordsOf(env, name), (await recordsOf(env, name).last()).count);
   if (area === "receipt" && Object.hasOwn(config.agents, name)) return Response.json(await receipt(env, name));
   if (area === "pending") {
     const waiting = await Promise.all(Object.keys(config.agents).map(async (agent) =>
@@ -71,12 +71,12 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
 }
 
 /** Read page by page and pass on at once, so there can never be too many to show. */
-function allRecords(records: RecordKeeper): Response {
+function allRecords(records: RecordKeeper, end: number): Response { // as many as there are now: an agent may go on writing
   let after = 0;
   const write = new TextEncoder();
   return new Response(new ReadableStream({
     async pull(out) {
-      const page = await records.entries(after);
+      const page = after < end ? (await records.entries(after)).filter((entry) => entry.number <= end) : [];
       out.enqueue(write.encode((after === 0 ? "[" : page.length ? "," : "") + page.map((entry) => JSON.stringify(entry)).join(",")));
       if (page.length) after = page.at(-1)!.number;
       else { out.enqueue(write.encode("]")); out.close(); }
@@ -101,7 +101,7 @@ interface Visit { env: Env; who: string; agent: Agent; name: string; server: Ser
 interface RecordKeeper {
   write(kind: string, data: Record<string, unknown>): Promise<number>;
   refuse(action: Action): Promise<string | null>;
-  admit(action: Action, needs: Needs): Promise<string | null>;
+  admit(action: Action, needs: Needs, goAhead: boolean): Promise<string | null>;
   approve(action: string, by: string, minutes: number): Promise<boolean>;
   veto(action: string, by: string): Promise<boolean>;
   remove(rule: Rule, by: string, trialMinutes: number, restoreAfter: number): Promise<void>;
@@ -169,6 +169,9 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
     await writtenDown(() => recordsOf(env, who).write("refused", { ...action, reason: why }));
     return toolError(message.id, why);
   }
+  const needs = { approval: !!approval, state, delaySeconds: mine(agent.delay)?.seconds ?? 0 };
+  const waiting = await writtenDown(() => recordsOf(env, who).admit(action, needs, false));
+  if (waiting) return toolError(message.id, waiting);
   const price = Object.entries(agent.prices ?? {}).find(([priced]) => sameTool(priced, tool))?.[1] ?? 0;
   const purse = price ? recordsOf(env, `group ${agent.group ?? who}`) : null;
   if (purse && !(await writtenDown(() => purse.spend(price, agent.budget ?? 0)))) {
@@ -176,7 +179,7 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
     await writtenDown(() => recordsOf(env, who).write("over budget", { ...action, reason: why }));
     return toolError(message.id, why);
   }
-  const no = await writtenDown(() => recordsOf(env, who).admit(action, { approval: !!approval, state, delaySeconds: mine(agent.delay)?.seconds ?? 0 }));
+  const no = await writtenDown(() => recordsOf(env, who).admit(action, needs, true)); // asked again: it may have been used up meanwhile
   if (no) {
     if (purse) await purse.spend(-price, 0); // it didn't happen, so it costs nothing
     return toolError(message.id, no);

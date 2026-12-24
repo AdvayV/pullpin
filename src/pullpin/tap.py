@@ -85,30 +85,47 @@ def quantum_safe(name: str) -> int:
     return 0
 
 
-ALERT = 21  # a refusal: no connection was made
+ALERT, CHANGE, HANDSHAKE = 21, 20, 22  # kinds of TLS records. An alert is a refusal: no connection was made
+SERVER_HELLO = 2
+# The random bytes that mean "try again" instead of a real answer (RFC 8446).
+RETRY = bytes.fromhex("CF21AD74E59A6111BE1D8C021E65B891C2A211167ABB8C5E079E09E2C8A8339C")
 
 
 def key_exchange(answer: bytes) -> int | str | None:
     """Read it from the start of a server's answer, which is never encrypted: its number, words
     for an older TLS that has no post-quantum key exchange at all, or None if this can't be read."""
-    try:
-        if answer[0] != 22 or answer[5] != 2:  # a handshake record that holds a ServerHello
+    said = unencrypted(answer)
+    while len(said) >= 4 and said[0] == SERVER_HELLO:
+        length = int.from_bytes(said[1:4], "big")
+        hello, said = said[4:4 + length], said[4 + length:]
+        try:
+            at = 2 + 32  # past the version and the random bytes
+            at += 1 + hello[at] + 2 + 1  # the session id, the cipher and the compression
+            end = at + 2 + int.from_bytes(hello[at:at + 2], "big") if at < length else at
+            if len(hello) < length or end > length:
+                return None  # cut off in the middle
+            at += 2
+            while at < end:
+                kind, size = int.from_bytes(hello[at:at + 2], "big"), int.from_bytes(hello[at + 2:at + 4], "big")
+                if kind == 0x33:  # key_share, which only TLS 1.3 has
+                    return int.from_bytes(hello[at + 4:at + 6], "big")
+                at += 4 + size
+        except IndexError:
             return None
-        at = 5 + 4 + 2 + 32  # past the headers, the version and the random bytes
-        at += 1 + answer[at]  # the session id
-        at += 2 + 1  # the cipher and the compression
-        end = at + 2 + int.from_bytes(answer[at:at + 2], "big")
-        at += 2
-        if end > len(answer):
-            return None  # cut off in the middle
-        while at < end:
-            kind, length = int.from_bytes(answer[at:at + 2], "big"), int.from_bytes(answer[at + 2:at + 4], "big")
-            if kind == 0x33:  # key_share, which only TLS 1.3 has
-                return int.from_bytes(answer[at + 4:at + 6], "big")
-            at += 4 + length
-        return "the one of TLS 1.2 or older"
-    except IndexError:
-        return None
+        if hello[2:34] != RETRY:
+            return "the one of TLS 1.2 or older"
+    return None
+
+
+def unencrypted(answer: bytes) -> bytes:
+    """The handshake messages at the start, put back together: one may be spread over several records."""
+    said, at = b"", 0
+    while at + 5 <= len(answer) and answer[at] in (HANDSHAKE, CHANGE):
+        end = at + 5 + int.from_bytes(answer[at + 3:at + 5], "big")
+        if answer[at] == HANDSHAKE:
+            said += answer[at + 5:end]
+        at = end
+    return said
 
 
 if __name__ == "__main__":

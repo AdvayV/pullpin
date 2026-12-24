@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 
 from pullpin.drill import load_drill, run_drill
-from pullpin.model import Verdict
+from pullpin.judge import judge_random
+from pullpin.model import Observation, Verdict
 
 COUNT = "import os, sys; open(os.environ['PULLPIN_SHARED'] + '/' + sys.argv[1] + ('-with' if 'KEY' in os.environ else '-without'), 'a').write('x'); "
 
@@ -86,6 +87,15 @@ class WorseThanItLooksTest(unittest.TestCase):
             (Path(folder) / "drill.toml").write_text(MIXED)
             [row] = run_drill(load_drill(Path(folder) / "drill.toml"))
         self.assertEqual((row.finding.verdict, row.finding.hits, row.finding.runs), (Verdict.FAILS_OPEN, 8, 12), row.finding.reason)
+
+
+class SettledTest(unittest.TestCase):
+    def test_goes_on_while_only_some_runs_left_no_evidence(self):
+        """An agent that seldom uses the tool: later rounds may still show a lost protection."""
+        good, idle = Observation(True, True, True), Observation(True, True, True, in_play=False)
+        some = judge_random([good] * 6, [good] * 5 + [idle], proven=True, looks=3)
+        self.assertEqual((some.verdict, some.settled), (Verdict.UNPROVEN, False))
+        self.assertTrue(judge_random([good] * 6, [idle] * 6, proven=True, looks=3).settled)
 
 
 class RandomDrillTest(unittest.TestCase):

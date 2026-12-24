@@ -152,10 +152,12 @@ class PostQuantumTest(unittest.TestCase):
 
     def test_only_the_chosen_family_of_signatures_goes(self):
         families = {"RSA": "rsa_pss_pss_sha256", "ECDSA": "ECDSA+SHA256", "EdDSA": "ed25519", "ML-DSA": "mldsa65"}
+        brainpool = "ecdsa_brainpoolP256r1tls13_sha256"
         with tempfile.TemporaryDirectory() as folder:
             for gone in families:
                 env = build_removal({"name": "x", "kind": "tls-signature", "algorithm": gone}, Path(folder)).apply({})
                 line = next(line for line in Path(env["OPENSSL_CONF"]).read_text().splitlines() if line.startswith("SignatureAlgorithms"))
+                (self.assertNotIn if gone == "ECDSA" else self.assertIn)(brainpool, line, f"without {gone}")
                 for family, name in families.items():
                     (self.assertNotIn if family == gone else self.assertIn)(name, line, f"without {gone}")
 

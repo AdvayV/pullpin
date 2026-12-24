@@ -75,6 +75,21 @@ class RunnerTest(unittest.TestCase):
             with self.subTest(where), self.assertRaises(ProcessLookupError):
                 os.kill(int(left.read_text()), 0)
 
+    def test_a_helper_in_a_session_of_its_own_is_found_too(self):
+        helper = "import pathlib, subprocess, sys; pathlib.Path(sys.argv[1]).write_text(str(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], stdin=-3, stdout=-3, stderr=-3, start_new_session=True).pid)); import time; time.sleep(0.3)"
+        left = self.shared / "helper"
+        self.runner().observe(Task("t", run=[*py(helper), str(left)], check=OK))
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(left.read_text()), 0)
+
+    def test_a_service_that_fails_is_only_blamed_on_a_removal_that_reached_it(self):
+        broken = Service("db", py("raise SystemExit('port is busy')"), "never")
+        task, runner = Task("t", run=OK, check=OK), self.runner([broken], env={"KEY": "k"})
+        self.assertIs(runner.observe(task, without("KEY")).claimed, False)  # the service may need the key
+        self.assertIsNone(runner.observe(task, without("KEY", applies_to=["t"])).claimed)  # it can't have been the key
+        tool = build_removal({"name": "x", "kind": "tool", "server": "desk", "tool": "a", "how": "hidden"}, self.shared)
+        self.assertFalse(runner.observe(task, tool).in_play)  # nothing shows that the tool was taken away
+
     def test_a_what_if_runs_the_program_again_so_it_feels_the_removal(self):
         """Would it have accepted an impostor? That depends on a setting, and the setting is what's gone."""
         strict = py("import os, sys; print('trusted an impostor'); sys.exit(0 if 'STRICT' in os.environ else 3)")

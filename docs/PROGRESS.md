@@ -21,9 +21,9 @@ All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision
 
 | | |
 |---|---|
-| Next package | None after 10.12. Everything left needs a decision from the user, see "Questions waiting for the user" |
+| Next package | None after 10.13. Everything left needs a decision from the user, see "Questions waiting for the user" |
 | Unfinished work | none |
-| Tests | 386 passing (tests for programs that aren't installed are skipped) |
+| Tests | 400 passing (tests for programs that aren't installed are skipped) |
 
 ## Done
 
@@ -62,6 +62,7 @@ All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision
 | 2026-12-25 | 10.10 Review by four subagents | 14 ways past the gateway and 14 ways to a wrong verdict, all reproduced, fixed and tested. See `docs/learn/26-four-reviewers.md` |
 | 2026-12-25 | 10.11 Corrected claims | Go is safe by default, and for agents it is the naming, not vague wording. The list is in `docs/REPORT.md` |
 | 2026-12-25 | 10.12 For newcomers | Clear errors, a clean stop, honest exit codes, and a better guide and page |
+| 2026-12-25 | 10.13 Second round of the review | The new judging held. Five gateway flaws, one of them from a repair, and eight smaller ones in the engine: fixed and tested |
 
 **Gate 1: passed on 25 December 2026.** The question was whether real software produces a
 `FAILS OPEN` or `FAILS SILENTLY` result that nobody planted. Two programs did: PostgreSQL's

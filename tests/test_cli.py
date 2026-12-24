@@ -149,6 +149,49 @@ variable = "KEY"
                         os.kill(pid, 0)
 
 
+class StoppedEarlyTest(unittest.TestCase):
+    SLOW = "import os, pathlib, sys, time; pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)"
+
+    def stop(self, drill, number=signal.SIGTERM, before=None):
+        with tempfile.TemporaryDirectory() as folder:
+            started = Path(folder) / "started"
+            (Path(folder) / "slow.py").write_text(self.SLOW)
+            (Path(folder) / "drill.toml").write_text(drill.replace("SLOW", f'["{{python}}", "slow.py", "{started}"]'))
+            run = subprocess.Popen([sys.executable, "-m", "pullpin", "run", str(Path(folder) / "drill.toml")], env=os.environ | {"PYTHONPATH": str(ROOT / "src")},
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True, preexec_fn=before)
+            deadline = time.monotonic() + 15
+            while not (started.exists() and started.read_text()) and time.monotonic() < deadline:
+                time.sleep(0.02)
+            pid = int(started.read_text())
+            run.send_signal(number)
+            try:
+                run.communicate(timeout=3 if number != signal.SIGHUP else 1)
+                ended = True
+            except subprocess.TimeoutExpired:
+                ended = False
+            try:
+                os.kill(pid, 0)
+                alive = True
+            except ProcessLookupError:
+                alive = False
+            for one in (pid, run.pid):
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(one, signal.SIGKILL)
+            run.communicate()
+            return ended, alive
+
+    def test_during_the_setup_or_a_proof(self):
+        for extra in ("setup = SLOW\n" + DRILL, DRILL.replace('kind = "secret"\nvariable = "KEY"', 'kind = "post-quantum"\nproof = SLOW')):
+            with self.subTest(extra[:12]):
+                self.assertEqual(self.stop(extra), (True, False))
+
+    def test_signals_that_were_switched_off_stay_off(self):
+        """`nohup` switches off one, and a script's `&` another. The others must still work."""
+        slow = DRILL.replace('run = ["{python}", "-c", "pass"]', "run = SLOW")
+        self.assertEqual(self.stop(slow, signal.SIGHUP, lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN)), (False, True))
+        self.assertEqual(self.stop(slow, signal.SIGTERM, lambda: signal.signal(signal.SIGINT, signal.SIG_IGN)), (True, False))
+
+
 class OldPythonTest(unittest.TestCase):
     def test_an_old_python_is_told_what_it_needs(self):
         """macOS still comes with Python 3.9. A stack trace would be an unfriendly first impression."""
