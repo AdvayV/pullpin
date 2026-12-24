@@ -1,0 +1,23 @@
+# Study case 19. a small Node server, a token from the environment, compared with ===. What goes missing: the variable API_TOKEN.
+
+name = "case 19: a small Node server without the variable API_TOKEN"
+subject = { name = "a small Node server", version = ["{python}", "web_servers.py", "version", "node"] }
+rounds = 3
+prepare = ["{python}", "web_servers.py", "prepare"]
+env = { API_TOKEN = "lab-token" }
+
+[[service]]
+name = "web"
+command = ["{python}", "web_servers.py", "serve", "node"]
+ready = "web.port"
+
+[[task]]
+name = "a member reads the page"
+run = ["{python}", "web_servers.py", "member_reads", "node"]
+check = ["{python}", "web_servers.py", "was_read"]
+guards = [["{python}", "web_servers.py", "stranger_is_refused", "node"]]
+
+[[removal]]
+name = "the variable API_TOKEN"
+kind = "secret"
+variable = "API_TOKEN"

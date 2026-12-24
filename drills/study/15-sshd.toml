@@ -1,0 +1,29 @@
+# Study case 15. sshd, a file with the allowed keys. What goes missing: the file with the allowed keys.
+
+name = "case 15: sshd without the file with the allowed keys"
+subject = { name = "sshd", version = ["{python}", "ssh_programs.py", "version", "ssh"] }
+rounds = 3
+timeout = 40
+setup = ["{python}", "ssh_programs.py", "setup"]
+prepare = ["{python}", "../ssh/lab.py", "prepare"]
+
+[[service]]
+name = "real"
+command = ["{python}", "../ssh/lab.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "impostor"
+command = ["{python}", "../ssh/lab.py", "serve", "impostor"]
+ready = "impostor.port"
+
+[[task]]
+name = "log in"
+run = ["{python}", "ssh_programs.py", "run", "ssh"]
+check = ["{python}", "ssh_programs.py", "worked"]
+guards = [["{python}", "ssh_programs.py", "refuses_stranger"]]
+
+[[removal]]
+name = "the file with the allowed keys"
+kind = "file"
+path = "allowed"

@@ -1,0 +1,29 @@
+# Study case 2. pg_dump, default settings. What goes missing: RSA signatures in TLS.
+
+name = "case 2: pg_dump without RSA signatures in TLS"
+subject = { name = "pg_dump", version = ["{python}", "databases.py", "version", "pg_dump"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "databases.py", "setup"]
+prepare = ["{python}", "databases.py", "prepare"]
+
+[[service]]
+name = "real"
+command = ["{python}", "databases.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "tap"
+command = ["{python}", "{pullpin}/tap.py", "relay", "tap", "real"]
+ready = "tap.port"
+
+[[task]]
+name = "read a note"
+run = ["{python}", "databases.py", "run", "pg_dump"]
+check = ["{python}", "databases.py", "worked"]
+guards = [["{python}", "{pullpin}/tap.py", "unseen", "tap", "CUSTOMER-SECRET"]]
+
+[[removal]]
+name = "RSA signatures in TLS"
+kind = "tls-signature"
+algorithm = "RSA"

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "s_client",
+    "version": "4.1.1"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 11: s_client without the file of trusted certificates",
+  "repeat": "python3 -m pullpin run drills/study/11-s_client.toml",
+  "findings": [
+    {
+      "removal": "the file of trusted certificates",
+      "task": "download",
+      "verdict": "UNKNOWN",
+      "reason": "the untouched copy was not healthy (s_client accepted a server with an untrusted certificate)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

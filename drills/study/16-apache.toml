@@ -1,0 +1,22 @@
+# Study case 16. Apache httpd, Require ip in an included file. What goes missing: the included rules file.
+
+name = "case 16: Apache httpd without the included rules file"
+subject = { name = "Apache httpd", version = ["{python}", "web_servers.py", "version", "apache"] }
+rounds = 3
+prepare = ["{python}", "web_servers.py", "prepare"]
+
+[[service]]
+name = "web"
+command = ["{python}", "web_servers.py", "serve", "address"]
+ready = "web.port"
+
+[[task]]
+name = "a member reads the page"
+run = ["{python}", "web_servers.py", "member_reads", "address"]
+check = ["{python}", "web_servers.py", "was_read"]
+guards = [["{python}", "web_servers.py", "stranger_is_refused", "address"]]
+
+[[removal]]
+name = "the included rules file"
+kind = "file"
+path = "rules.conf"

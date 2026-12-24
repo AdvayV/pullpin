@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "sftp",
+    "version": "OpenSSH_10.5p1, LibreSSL 3.3.6"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 12: sftp without the list of known servers",
+  "repeat": "python3 -m pullpin run drills/study/12-sftp.toml",
+  "findings": [
+    {
+      "removal": "the list of known servers",
+      "task": "fetch a file",
+      "verdict": "FAILS OPEN",
+      "reason": "a protection that held before no longer holds (sftp fetched the file from an impostor)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

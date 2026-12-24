@@ -1,0 +1,37 @@
+# The same loss, but this server accepts nothing except the post-quantum key exchange.
+
+name = "python without post-quantum protection, server insists"
+subject = { name = "python", version = ["{python}", "../https-clients/lab.py", "version", "python"] }
+rounds = 3
+setup = ["{python}", "../https-clients/lab.py", "setup"]
+prepare = ["{python}", "../https-clients/lab.py", "prepare"]
+
+[[service]]
+name = "real"
+command = ["{python}", "../https-clients/lab.py", "serve", "real", "X25519MLKEM768"]
+ready = "real.port"
+
+[[service]]
+name = "impostor"
+command = ["{python}", "../https-clients/lab.py", "serve", "impostor"]
+ready = "impostor.port"
+
+[[service]]
+name = "tap"
+command = ["{python}", "{pullpin}/tap.py", "relay", "tap", "real"]
+ready = "tap.port"
+
+[[task]]
+name = "download"
+run = ["{python}", "../https-clients/lab.py", "fetch", "python"]
+check = ["{python}", "../https-clients/lab.py", "fetched", "python"]
+guards = [
+    ["{python}", "{pullpin}/tap.py", "unseen", "tap", "todays-price-list"],
+    ["{python}", "{pullpin}/tap.py", "quantum-safe", "tap"],
+]
+what_if = [["{python}", "../https-clients/lab.py", "refuses_impostor", "python"]]
+
+[[removal]]
+name = "post-quantum key exchange"
+kind = "post-quantum"
+applies_to = ["download"]

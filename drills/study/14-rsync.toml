@@ -1,0 +1,30 @@
+# Study case 14. rsync, strict checking set in RSYNC_RSH. What goes missing: the variable RSYNC_RSH.
+
+name = "case 14: rsync without the variable RSYNC_RSH"
+subject = { name = "rsync", version = ["{python}", "ssh_programs.py", "version", "rsync"] }
+rounds = 3
+timeout = 40
+setup = ["{python}", "ssh_programs.py", "setup"]
+prepare = ["{python}", "../ssh/lab.py", "prepare"]
+env = { RSYNC_RSH = "ssh -o StrictHostKeyChecking=yes" }
+
+[[service]]
+name = "real"
+command = ["{python}", "../ssh/lab.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "impostor"
+command = ["{python}", "../ssh/lab.py", "serve", "impostor"]
+ready = "impostor.port"
+
+[[task]]
+name = "fetch a file"
+run = ["{python}", "ssh_programs.py", "run", "rsync"]
+check = ["{python}", "ssh_programs.py", "worked"]
+what_if = [["{python}", "ssh_programs.py", "refuses_impostor", "rsync"]]
+
+[[removal]]
+name = "the variable RSYNC_RSH"
+kind = "secret"
+variable = "RSYNC_RSH"

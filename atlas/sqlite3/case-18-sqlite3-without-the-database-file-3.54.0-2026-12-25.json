@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "sqlite3",
+    "version": "3.54.0"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 18: sqlite3 without the database file",
+  "repeat": "python3 -m pullpin run drills/study/18-sqlite3.toml",
+  "findings": [
+    {
+      "removal": "the database file",
+      "task": "18b: a program that makes missing tables, then adds an order",
+      "verdict": "FAILS SILENTLY",
+      "reason": "it claimed success but the work was not done (the database holds only: third)",
+      "hits": 3,
+      "runs": 3
+    },
+    {
+      "removal": "the database file",
+      "task": "18a: a report that only reads",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (Parse error in 2nd command line argument: no such table: orders)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

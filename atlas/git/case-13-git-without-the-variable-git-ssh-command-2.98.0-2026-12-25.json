@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "git",
+    "version": "2.98.0"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 13: git without the variable GIT_SSH_COMMAND",
+  "repeat": "python3 -m pullpin run drills/study/13-git.toml",
+  "findings": [
+    {
+      "removal": "the variable GIT_SSH_COMMAND",
+      "task": "fetch a file",
+      "verdict": "SURVIVES",
+      "reason": "every run still worked and stayed protected",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

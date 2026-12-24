@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "uv",
+    "version": "0.14.0"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 5: uv without post-quantum key exchange",
+  "repeat": "python3 -m pullpin run drills/study/05-uv.toml",
+  "findings": [
+    {
+      "removal": "post-quantum key exchange",
+      "task": "download",
+      "verdict": "UNPROVEN",
+      "reason": "nothing changed, but the removal was not shown to take effect",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

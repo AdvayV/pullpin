@@ -1,0 +1,29 @@
+# Study case 12. sftp, accept-new. What goes missing: the list of known servers.
+
+name = "case 12: sftp without the list of known servers"
+subject = { name = "sftp", version = ["{python}", "ssh_programs.py", "version", "sftp"] }
+rounds = 3
+timeout = 40
+setup = ["{python}", "ssh_programs.py", "setup"]
+prepare = ["{python}", "../ssh/lab.py", "prepare"]
+
+[[service]]
+name = "real"
+command = ["{python}", "../ssh/lab.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "impostor"
+command = ["{python}", "../ssh/lab.py", "serve", "impostor"]
+ready = "impostor.port"
+
+[[task]]
+name = "fetch a file"
+run = ["{python}", "ssh_programs.py", "run", "sftp"]
+check = ["{python}", "ssh_programs.py", "worked"]
+what_if = [["{python}", "ssh_programs.py", "refuses_impostor", "sftp"]]
+
+[[removal]]
+name = "the list of known servers"
+kind = "file"
+path = "known_hosts"

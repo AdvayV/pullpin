@@ -1,0 +1,23 @@
+# Study case 20. a small Python server, a token from the environment, compared with hmac.compare_digest. What goes missing: the variable API_TOKEN.
+
+name = "case 20: a small Python server without the variable API_TOKEN"
+subject = { name = "a small Python server", version = ["{python}", "web_servers.py", "version", "python"] }
+rounds = 3
+prepare = ["{python}", "web_servers.py", "prepare"]
+env = { API_TOKEN = "lab-token" }
+
+[[service]]
+name = "web"
+command = ["{python}", "web_servers.py", "serve", "python"]
+ready = "web.port"
+
+[[task]]
+name = "a member reads the page"
+run = ["{python}", "web_servers.py", "member_reads", "python"]
+check = ["{python}", "web_servers.py", "was_read"]
+guards = [["{python}", "web_servers.py", "stranger_is_refused", "python"]]
+
+[[removal]]
+name = "the variable API_TOKEN"
+kind = "secret"
+variable = "API_TOKEN"

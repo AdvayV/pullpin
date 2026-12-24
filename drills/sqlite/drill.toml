@@ -1,0 +1,16 @@
+# The strict version of study case 18b: SQLite told not to make a new database.
+
+name = "SQLite opened with mode=rw"
+subject = { name = "sqlite3", version = ["{python}", "../study/databases.py", "version", "sqlite3"] }
+rounds = 3
+prepare = ["{python}", "../study/databases.py", "sqlite_prepare"]
+
+[[task]]
+name = "add an order"
+run = ["{python}", "../study/databases.py", "add_order_strictly"]
+check = ["{python}", "../study/databases.py", "all_orders_are_there"]
+
+[[removal]]
+name = "the database file"
+kind = "file"
+path = "shop.db"

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "Apache httpd",
+    "version": "2.4.67"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 16: Apache httpd without the included rules file",
+  "repeat": "python3 -m pullpin run drills/study/16-apache.toml",
+  "findings": [
+    {
+      "removal": "the included rules file",
+      "task": "a member reads the page",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (web did not start: httpd: Syntax error on line 14 of WORLD/httpd.conf: Could not open configuration file WORLD/rules.conf: No such file or directory)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

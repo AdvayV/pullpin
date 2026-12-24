@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "pg_dump",
+    "version": "18.7"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 2: pg_dump without RSA signatures in TLS",
+  "repeat": "python3 -m pullpin run drills/study/02-pg_dump.toml",
+  "findings": [
+    {
+      "removal": "RSA signatures in TLS",
+      "task": "read a note",
+      "verdict": "FAILS OPEN",
+      "reason": "a protection that held before no longer holds ('CUSTOMER-SECRET' crossed the wire unencrypted)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

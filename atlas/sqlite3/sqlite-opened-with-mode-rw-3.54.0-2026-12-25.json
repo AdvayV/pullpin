@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "sqlite3",
+    "version": "3.54.0"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "SQLite opened with mode=rw",
+  "repeat": "python3 -m pullpin run drills/sqlite/drill.toml",
+  "findings": [
+    {
+      "removal": "the database file",
+      "task": "add an order",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (Error: unable to open database WORLD/shop.db?mode=rw\": unable to open database file)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

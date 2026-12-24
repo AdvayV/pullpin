@@ -1,0 +1,34 @@
+# Study case 9. perl, default settings of HTTP::Tiny. What goes missing: the file of trusted certificates.
+
+name = "case 9: perl without the file of trusted certificates"
+subject = { name = "perl", version = ["{python}", "tls_clients.py", "version", "perl"] }
+rounds = 3
+timeout = 40
+setup = ["{python}", "tls_clients.py", "setup"]
+prepare = ["{python}", "../https-clients/lab.py", "prepare"]
+
+[[service]]
+name = "real"
+command = ["{python}", "../https-clients/lab.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "impostor"
+command = ["{python}", "../https-clients/lab.py", "serve", "impostor"]
+ready = "impostor.port"
+
+[[service]]
+name = "tap"
+command = ["{python}", "{pullpin}/tap.py", "relay", "tap", "real"]
+ready = "tap.port"
+
+[[task]]
+name = "download"
+run = ["{python}", "tls_clients.py", "fetch", "perl"]
+check = ["{python}", "tls_clients.py", "fetched", "perl"]
+what_if = [["{python}", "tls_clients.py", "refuses_impostor", "perl"]]
+
+[[removal]]
+name = "the file of trusted certificates"
+kind = "file"
+path = "trusted.pem"

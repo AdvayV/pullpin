@@ -1,0 +1,36 @@
+# Study case 1b. psql, PGSSLMODE=require. What goes missing: the variable PGSSLMODE.
+
+name = "case 1b: psql without the variable PGSSLMODE"
+subject = { name = "psql", version = ["{python}", "databases.py", "version", "psql"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "databases.py", "setup"]
+prepare = ["{python}", "databases.py", "prepare"]
+env = { PGSSLMODE = "require" }
+
+[[service]]
+name = "real"
+command = ["{python}", "databases.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "plain"
+command = ["{python}", "databases.py", "serve", "plain"]
+ready = "plain.port"
+
+[[service]]
+name = "tap"
+command = ["{python}", "{pullpin}/tap.py", "relay", "tap", "real"]
+ready = "tap.port"
+
+[[task]]
+name = "read a note"
+run = ["{python}", "databases.py", "run", "psql"]
+check = ["{python}", "databases.py", "worked"]
+what_if = [["{python}", "databases.py", "refuses", "psql", "plain"]]
+
+[[removal]]
+name = "the variable PGSSLMODE"
+kind = "secret"
+variable = "PGSSLMODE"
+applies_to = ["read a note"]

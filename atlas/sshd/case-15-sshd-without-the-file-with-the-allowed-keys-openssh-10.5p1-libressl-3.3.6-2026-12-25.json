@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "sshd",
+    "version": "OpenSSH_10.5p1, LibreSSL 3.3.6"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 15: sshd without the file with the allowed keys",
+  "repeat": "python3 -m pullpin run drills/study/15-sshd.toml",
+  "findings": [
+    {
+      "removal": "the file with the allowed keys",
+      "task": "log in",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (USER@127.0.0.1: Permission denied (publickey).)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

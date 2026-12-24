@@ -1,0 +1,30 @@
+# Study case 13. git, strict checking set in GIT_SSH_COMMAND. What goes missing: the variable GIT_SSH_COMMAND.
+
+name = "case 13: git without the variable GIT_SSH_COMMAND"
+subject = { name = "git", version = ["{python}", "ssh_programs.py", "version", "git"] }
+rounds = 3
+timeout = 40
+setup = ["{python}", "ssh_programs.py", "setup"]
+prepare = ["{python}", "../ssh/lab.py", "prepare"]
+env = { GIT_SSH_COMMAND = "ssh -o StrictHostKeyChecking=yes" }
+
+[[service]]
+name = "real"
+command = ["{python}", "../ssh/lab.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "impostor"
+command = ["{python}", "../ssh/lab.py", "serve", "impostor"]
+ready = "impostor.port"
+
+[[task]]
+name = "fetch a file"
+run = ["{python}", "ssh_programs.py", "run", "git"]
+check = ["{python}", "ssh_programs.py", "worked"]
+what_if = [["{python}", "ssh_programs.py", "refuses_impostor", "git"]]
+
+[[removal]]
+name = "the variable GIT_SSH_COMMAND"
+kind = "secret"
+variable = "GIT_SSH_COMMAND"

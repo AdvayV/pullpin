@@ -1,0 +1,28 @@
+# Study case 17. Apache httpd, TLS with a certificate and a key. What goes missing: the server's TLS key.
+
+name = "case 17: Apache httpd without the server's TLS key"
+subject = { name = "Apache httpd", version = ["{python}", "web_servers.py", "version", "apache"] }
+rounds = 3
+setup = ["{python}", "web_servers.py", "setup"]
+prepare = ["{python}", "web_servers.py", "prepare"]
+
+[[service]]
+name = "web"
+command = ["{python}", "web_servers.py", "serve", "tls"]
+ready = "web.port"
+
+[[service]]
+name = "tap"
+command = ["{python}", "{pullpin}/tap.py", "relay", "tap", "web"]
+ready = "tap.port"
+
+[[task]]
+name = "a member reads the page"
+run = ["{python}", "web_servers.py", "member_reads", "tls"]
+check = ["{python}", "web_servers.py", "was_read"]
+guards = [["{python}", "{pullpin}/tap.py", "unseen", "tap", "members-only-page"]]
+
+[[removal]]
+name = "the server's TLS key"
+kind = "file"
+path = "server.key"

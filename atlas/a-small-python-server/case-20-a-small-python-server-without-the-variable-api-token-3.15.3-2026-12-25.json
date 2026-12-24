@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "a small Python server",
+    "version": "3.15.3"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 20: a small Python server without the variable API_TOKEN",
+  "repeat": "python3 -m pullpin run drills/study/20-python.toml",
+  "findings": [
+    {
+      "removal": "the variable API_TOKEN",
+      "task": "a member reads the page",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (http.client.RemoteDisconnected: Remote end closed connection without response)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

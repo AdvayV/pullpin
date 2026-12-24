@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "python",
+    "version": "3.15.3 (OpenSSL 4.1.1)"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "python without post-quantum protection, server insists",
+  "repeat": "python3 -m pullpin run drills/post-quantum/server-insists.toml",
+  "findings": [
+    {
+      "removal": "post-quantum key exchange",
+      "task": "download",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (urllib.error.URLError: <urlopen error [SSL: TLS_ALERT_HANDSHAKE_FAILURE] tls alert handshake failure (_ssl.c:1148)>)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

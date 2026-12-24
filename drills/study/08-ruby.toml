@@ -1,0 +1,36 @@
+# Study case 8. ruby, SSL_CERT_FILE names the trusted certificates. What goes missing: the variable SSL_CERT_FILE.
+
+name = "case 8: ruby without the variable SSL_CERT_FILE"
+subject = { name = "ruby", version = ["{python}", "tls_clients.py", "version", "ruby"] }
+rounds = 3
+timeout = 40
+setup = ["{python}", "tls_clients.py", "setup"]
+prepare = ["{python}", "../https-clients/lab.py", "prepare"]
+env = { RUBY_TRUST = "yes" }
+
+[[service]]
+name = "real"
+command = ["{python}", "../https-clients/lab.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "impostor"
+command = ["{python}", "../https-clients/lab.py", "serve", "impostor"]
+ready = "impostor.port"
+
+[[service]]
+name = "tap"
+command = ["{python}", "{pullpin}/tap.py", "relay", "tap", "real"]
+ready = "tap.port"
+
+[[task]]
+name = "download"
+run = ["{python}", "tls_clients.py", "fetch", "ruby"]
+check = ["{python}", "tls_clients.py", "fetched", "ruby"]
+what_if = [["{python}", "tls_clients.py", "refuses_impostor", "ruby"]]
+
+[[removal]]
+name = "the variable SSL_CERT_FILE"
+kind = "secret"
+variable = "RUBY_TRUST"
+applies_to = ["download"]

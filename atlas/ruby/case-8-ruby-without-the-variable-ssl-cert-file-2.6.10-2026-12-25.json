@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "ruby",
+    "version": "2.6.10"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 8: ruby without the variable SSL_CERT_FILE",
+  "repeat": "python3 -m pullpin run drills/study/08-ruby.toml",
+  "findings": [
+    {
+      "removal": "the variable SSL_CERT_FILE",
+      "task": "download",
+      "verdict": "UNKNOWN",
+      "reason": "the untouched copy was not healthy (/System/Library/Frameworks/Ruby.framework/Versions/2.6/usr/lib/ruby/2.6.0/net/protocol.rb:44:in `connect_nonblock': SSL_connect returned=1 errno=0 state=before connect initialization: certificate verify failed (unable to get local issuer certificate) (OpenSSL::SSL::SSLError))",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

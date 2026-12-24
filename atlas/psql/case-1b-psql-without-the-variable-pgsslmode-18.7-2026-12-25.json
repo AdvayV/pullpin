@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "psql",
+    "version": "18.7"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "case 1b: psql without the variable PGSSLMODE",
+  "repeat": "python3 -m pullpin run drills/study/01b-psql.toml",
+  "findings": [
+    {
+      "removal": "the variable PGSSLMODE",
+      "task": "read a note",
+      "verdict": "UNKNOWN",
+      "reason": "the untouched copy was not healthy (plain did not start: FATAL:  could not create shared memory segment: No space left on device)",
+      "hits": 1,
+      "runs": 3
+    }
+  ]
+}

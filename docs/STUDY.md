@@ -67,6 +67,37 @@ SSH, curl, wget, git, npm, Python, Node, Java and Go.
 Cases 19 and 20 use a few lines of our own code, written the way tutorials often do. They
 are about a habit, not about Node or Python, and are reported apart from the rest.
 
+## Results
+
+Run on 25 December 2026 on one Mac. In every case all three rounds agreed. What they mean is in
+[REPORT.md](REPORT.md).
+
+| # | Program | Verdict | Prediction |
+|---|---|---|---|
+| 1 | psql | `UNKNOWN` | could not be tested as written |
+| 1b | psql | `FAILS OPEN` | right |
+| 2 | pg_dump | `FAILS OPEN` | right |
+| 3 | pg_dump | `BREAKS` | right |
+| 3b | pg_dump | `FAILS OPEN` | right, but not blind |
+| 4 | uv | `BREAKS` | right |
+| 5 | uv | `UNPROVEN` | right |
+| 6 | pip | `BREAKS` | right |
+| 7 | pip | `FAILS OPEN` | right |
+| 8 | Ruby | `UNKNOWN` | **wrong**: Ruby on macOS ignores `SSL_CERT_FILE` |
+| 9 | Perl HTTP::Tiny | `BREAKS` | I was unsure |
+| 10 | redis-cli | `BREAKS` | right |
+| 11 | openssl s_client | `UNKNOWN` | **wrong**: it accepts an impostor even when nothing is missing, so there is nothing to lose |
+| 12 | sftp | `FAILS OPEN` | right |
+| 13 | git over SSH | `SURVIVES` | **wrong**: the default also refuses an impostor, and still works with the real server |
+| 14 | rsync over SSH | `SURVIVES` | **wrong**, for the same reason |
+| 15 | sshd | `BREAKS` | right |
+| 16 | Apache | `BREAKS` | right |
+| 17 | Apache with TLS | `BREAKS` | right |
+| 18a | sqlite3, only reads | `BREAKS` | right |
+| 18b | sqlite3, makes missing tables | `FAILS SILENTLY` | right |
+| 19 | our small Node server | `FAILS OPEN` | right |
+| 20 | our small Python server | `BREAKS` | right |
+
 ## Changes made after this was committed
 
 1. **Case 1 could never work as written.** With `PGSSLMODE=require` and RSA already gone,
@@ -86,3 +117,14 @@ are about a habit, not about Node or Python, and are reported apart from the res
 
 Changes 1 to 4 were committed before running cases 1b, 2, 3, 3b and 12 to 20. Cases 4 to 11
 had been run by then.
+
+Found while running:
+
+5. **A flaw in Pullpin itself.** Guards that run the program a second time ("would it have
+   trusted an impostor?") did so in a clean environment, so they never felt a missing
+   variable. Case 1b first came out as `SURVIVES` because of it. The engine was fixed, the
+   study was run again, and so were all 14 earlier results that used such a guard. None of
+   those changed.
+6. **The lab's certificates** are now signed by an authority of their own, because uv refuses
+   the old kind. **Case 17 uses curl**, because OpenSSL 4.1 and the LibreSSL in Apple's
+   Apache could not agree on TLS 1.3 even with nothing missing.

@@ -3,6 +3,12 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.2 · 25 December 2026 · Study and report
+- The study: 21 case files in `drills/study/`, results in `docs/STUDY.md`, meaning in `docs/REPORT.md`.
+- `drills/study/confirm.py` asks the servers' own logs to confirm each `FAILS OPEN`.
+- Drills for SQLite with `mode=rw` and for a server that insists on post-quantum.
+- New `what_if` commands for guards that run the program again. See `docs/learn/22-the-guard-that-could-not-see.md`.
+
 ## p9.3 · 25 December 2026 · SSH
 - SSH drill with a real server and an impostor.
 
