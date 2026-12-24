@@ -3,6 +3,9 @@
 Each entry in tests/breakages.toml is one deliberate mistake. It is made in a temporary
 copy, never here. A breakage the tests miss means a test is missing.
 
+The tests must first pass in a copy without any mistake. Otherwise they would "catch"
+everything, and prove nothing.
+
   python3 tools/break_it.py            all of them
   python3 tools/break_it.py tap atlas  only those whose name contains one of these words
 """
@@ -19,10 +22,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 PATIENCE = 60  # seconds
-PARTS = ["src", "tests", "demo", "drills", "shared", "edge", "pyproject.toml"]
+PARTS = ["src", "tests", "demo", "drills", "shared", "edge", "atlas", "docs", "pyproject.toml"]
 
 
 def attempt(breakage: dict) -> str:
+    """Make one mistake and run its tests. A breakage without "find" changes nothing: the healthy control."""
     with tempfile.TemporaryDirectory(prefix="pullpin-break-") as folder:
         for part in PARTS:
             source, copy = ROOT / part, Path(folder) / part
@@ -30,10 +34,11 @@ def attempt(breakage: dict) -> str:
         if (ROOT / "edge" / "node_modules").exists():
             (Path(folder) / "edge" / "node_modules").symlink_to(ROOT / "edge" / "node_modules")
         target = Path(folder) / breakage["file"]
-        text = target.read_text()
-        if breakage["find"] not in text:
-            return "OUT OF DATE"
-        target.write_text(text.replace(breakage["find"], breakage["replace"], 1))
+        if "find" in breakage:
+            text = target.read_text()
+            if breakage["find"] not in text:
+                return "OUT OF DATE"
+            target.write_text(text.replace(breakage["find"], breakage["replace"], 1))
         command, place = [sys.executable, "-m", "unittest", *[f"tests.{name}" for name in breakage["tests"]]], folder
         if breakage["file"].startswith("edge/"):  # the gateway has its own tests, in TypeScript
             command, place = ["npx", "vitest", "run", *breakage["tests"]], f"{folder}/edge"
@@ -50,7 +55,14 @@ def attempt(breakage: dict) -> str:
 def main(words: list[str]) -> int:
     breakages = tomllib.loads((ROOT / "tests" / "breakages.toml").read_text())["breakage"]
     chosen = [b for b in breakages if not words or any(word in b["name"] for word in words)]
+    groups = {(b["file"].startswith("edge/"), *b["tests"]): {"file": b["file"], "tests": b["tests"]} for b in chosen}
     with ThreadPoolExecutor(4) as pool:
+        healthy = dict(zip(groups, pool.map(attempt, groups.values())))
+        for (_, *tests), result in healthy.items():
+            if result != "MISSED":
+                print(f"NO CONTROL   {', '.join(tests)} fail even without a mistake")
+        if set(healthy.values()) - {"MISSED"}:
+            return 1
         results = list(pool.map(attempt, chosen))
     for breakage, result in zip(chosen, results):
         print(f"{result:<12} {breakage['name']}")

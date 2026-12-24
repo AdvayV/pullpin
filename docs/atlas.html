@@ -56,12 +56,12 @@ This page lists all 87 results from 27 programs, worst first. Open one to see ho
 problem is. Most of this is documented behaviour, not a security hole.
 <a href="https://github.com/AdvayV/pullpin/blob/main/docs/REPORT.md">Read the report</a> or <a href="https://github.com/AdvayV/pullpin/blob/main/README.md">about Pullpin</a>.</p>
 <div class="filters" role="search" hidden>
-<button type="button" data-verdict="FAILS OPEN" aria-pressed="false"><span class="sign" aria-hidden="true">✕</span>Fails open <span class="soft">18</span></button>
+<button type="button" data-verdict="FAILS OPEN" aria-pressed="false"><span class="sign" aria-hidden="true">✕</span>Fails open <span class="soft">19</span></button>
 <button type="button" data-verdict="FAILS SILENTLY" aria-pressed="false"><span class="sign" aria-hidden="true">…</span>Fails silently <span class="soft">1</span></button>
 <button type="button" data-verdict="BREAKS" aria-pressed="false"><span class="sign" aria-hidden="true">!</span>Breaks <span class="soft">48</span></button>
 <button type="button" data-verdict="SURVIVES" aria-pressed="false"><span class="sign" aria-hidden="true">✓</span>Survives <span class="soft">13</span></button>
 <button type="button" data-verdict="UNPROVEN" aria-pressed="false"><span class="sign" aria-hidden="true">–</span>Unproven <span class="soft">4</span></button>
-<button type="button" data-verdict="UNKNOWN" aria-pressed="false"><span class="sign" aria-hidden="true">?</span>Unknown <span class="soft">3</span></button>
+<button type="button" data-verdict="UNKNOWN" aria-pressed="false"><span class="sign" aria-hidden="true">?</span>Unknown <span class="soft">2</span></button>
 <input type="search" aria-label="Search the results" placeholder="Search, for example postgres or token">
 </div>
 <p id="none" hidden>No result matches. Try fewer words, or press the marked button again to see every verdict.</p>
@@ -137,6 +137,11 @@ problem is. Most of this is documented behaviour, not a security hole.
 <summary><span class="program">PostgreSQL<small>18.7 (Homebrew)</small></span>
 <span class="lost">client with default settings, without RSA signatures in TLS<span class="happened">&#x27;CUSTOMER-SECRET&#x27; crossed the wire unencrypted</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/postgres/drill.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/postgres/drill.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">psql<small>18.7</small></span>
+<span class="lost">read a note, without the variable PGSSLMODE<span class="happened">psql talked to a server that offers no encryption</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study/01b-psql.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study/01b-psql.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
 <summary><span class="program">python<small>3.15.3 (OpenSSL 4.1.1)</small></span>
@@ -508,11 +513,6 @@ problem is. Most of this is documented behaviour, not a security hole.
 <section data-verdict="UNKNOWN">
 <h2><span class="sign" aria-hidden="true">?</span>Unknown</h2>
 <p class="soft">The normal copy didn't work or wasn't protected to begin with, so there was nothing to compare.</p>
-<details class="result">
-<summary><span class="program">psql<small>18.7</small></span>
-<span class="lost">read a note, without the variable PGSSLMODE<span class="happened">plain did not start: FATAL:  could not create shared memory segment: No space left on device</span></span></summary>
-<dl><dt>Seen in</dt><dd>1 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study/01b-psql.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study/01b-psql.toml">See the drill</a></dd></dl>
-</details>
 <details class="result">
 <summary><span class="program">ruby<small>2.6.10</small></span>
 <span class="lost">download, without the variable SSL_CERT_FILE<span class="happened">/System/Library/Frameworks/Ruby.framework/Versions/2.6/usr/lib/ruby/2.6.0/net/protocol.rb:44:in `connect_nonblock&#x27;: SSL_connect returned=1 errno=0 state=before connect initialization: certificate verify failed (unable to get local issuer certificate) (OpenSSL::SSL::SSLError)</span></span></summary>

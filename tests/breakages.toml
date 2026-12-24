@@ -199,8 +199,8 @@ tests = ["test_https_clients"]
 [[breakage]]
 name = "relay: a hidden tool still works"
 file = "src/pullpin/relay.py"
-find = "if how == \"hidden\":\n                self.write_down"
-replace = "if False:\n                self.write_down"
+find = "            if how == \"hidden\":\n                self.removed"
+replace = "            if False:\n                self.removed"
 tests = ["test_relay"]
 
 [[breakage]]
@@ -423,8 +423,8 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: an approval works twice"
 file = "edge/src/records.ts"
-find = "DELETE FROM approved WHERE action = ? AND until > ? RETURNING action"
-replace = "SELECT action FROM approved WHERE action = ? AND until > ?"
+find = "DELETE FROM approved WHERE action = ? AND until > ? RETURNING state"
+replace = "SELECT state FROM approved WHERE action = ? AND until > ?"
 tests = ["gateway"]
 
 [[breakage]]
@@ -437,8 +437,8 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: an approval never runs out"
 file = "edge/src/records.ts"
-find = "AND until > ? RETURNING action\", name, Date.now()"
-replace = "AND until >= ? RETURNING action\", name, 0"
+find = "AND until > ? RETURNING state\", name, now"
+replace = "AND until >= ? RETURNING state\", name, 0"
 tests = ["gateway"]
 
 [[breakage]]
@@ -507,8 +507,8 @@ tests = ["test_judge", "test_shared_verdicts"]
 [[breakage]]
 name = "runner: sealed programs keep their network"
 file = "src/pullpin/runner.py"
-find = "run = sealed(task.run) if task.sealed else task.run"
-replace = "run = task.run"
+find = "sealed(command) if task.sealed else command for command"
+replace = "command for command"
 tests = ["test_runner"]
 
 [[breakage]]

@@ -12,7 +12,8 @@ time, a different key means someone may be pretending to be that server.
 
 **What happens.** `accept-new` means "trust servers you have never met, refuse ones whose
 key changed". Without the list, SSH has never met anyone, so every server is new. New
-machines and containers start exactly like that.
+machines and containers start exactly like that. SSH does print one line, "Permanently
+added ... to the list of known hosts", which looks the same as on any first visit.
 
 **Is it a security hole?** No, it does what it says, and it is safer than the old habit of
 switching the check off. But it protects only a machine that remembers.

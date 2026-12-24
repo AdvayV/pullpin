@@ -128,3 +128,6 @@ Found while running:
 6. **The lab's certificates** are now signed by an authority of their own, because uv refuses
    the old kind. **Case 17 uses curl**, because OpenSSL 4.1 and the LibreSSL in Apple's
    Apache could not agree on TLS 1.3 even with nothing missing.
+7. **Case 1b was recorded twice.** The first recording said `UNKNOWN`, because too many
+   PostgreSQL servers were running at once and the computer ran out of shared memory. The
+   second, alone, said `FAILS OPEN`, like the tests and the server's own log.

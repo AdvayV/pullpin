@@ -1,0 +1,48 @@
+"""The pitch quotes numbers. This checks them against the recorded results."""
+
+import re
+import tomllib
+import unittest
+from collections import Counter
+from pathlib import Path
+
+from pullpin.atlas import load_all
+
+ROOT = Path(__file__).parent.parent
+PITCH = " ".join((ROOT / "docs" / "PITCH.md").read_text().split())
+REPORT = " ".join((ROOT / "docs" / "REPORT.md").read_text().split())
+WORDS = dict(zip("one two three four five six seven eight nine ten".split(), range(1, 11))) | {"sixteen": 16, "twenty": 20}
+NOT_COUNTED = ("case 3b", "case 19", "case 20")  # an extra case, and two on our own code
+
+
+class PitchTest(unittest.TestCase):
+    def setUp(self):
+        self.entries = load_all(ROOT / "atlas")
+        self.study = Counter(finding["verdict"] for entry in self.entries if entry["drill"].startswith("case ") and not entry["drill"].startswith(NOT_COUNTED)
+                             for finding in entry["findings"])
+
+    def test_the_study(self):
+        clear = {verdict: count for verdict, count in self.study.items() if verdict not in ("UNKNOWN", "UNPROVEN")}
+        self.assertEqual(clear, {"FAILS OPEN": 4, "FAILS SILENTLY": 1, "BREAKS": 9, "SURVIVES": 2})
+        said = re.search(r"(\w+) gave an answer I can count\. (\w+) carried on with a protection gone\. (\w+) reported success .*? (\w+) broke", PITCH).groups()
+        self.assertEqual([WORDS[word.lower()] for word in said], [sum(clear.values()), 4, 1, 9])
+        self.assertIn("4 of 16 new cases failed open", REPORT)
+
+    def test_the_agent(self):
+        found = {(f["removal"], f["task"]): (f["verdict"], f["hits"], f["runs"]) for e in self.entries if e["subject"]["name"] == "AI support agent"
+                 for f in e["findings"]}
+        self.assertEqual(found[("check_fraud (hidden)", "turn away a fraudster")], ("FAILS OPEN", 6, 6))
+        self.assertEqual(found[("check_fraud (refused)", "turn away a fraudster")], ("BREAKS", 6, 6))
+        self.assertEqual(found[("check_fraud (hidden)", "says: stop if a tool is missing")][0::2], ("BREAKS", 24))
+        self.assertIn("six times out of six", PITCH)
+        self.assertIn("twenty-four times out of twenty-four", PITCH)
+
+    def test_every_planted_mistake_still_fits_the_code(self):
+        """An outdated one is silently skipped, and the tests seem better than they are."""
+        for breakage in tomllib.loads((ROOT / "tests" / "breakages.toml").read_text())["breakage"]:
+            with self.subTest(breakage["name"]):
+                self.assertIn(breakage["find"], (ROOT / breakage["file"]).read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

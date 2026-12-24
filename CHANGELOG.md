@@ -3,6 +3,13 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.5 · 25 December 2026 · Pitch
+- `docs/PITCH.md`: the script, likely questions, and the source of every number.
+- `tests/test_pitch.py` compares the pitch and the report with the Atlas.
+- `tools/break_it.py` first checks that the tests pass without any mistake.
+- Case 1b recorded again: the first recording had run out of shared memory.
+- README, report and notes no longer say "silent" where a program leaves a small hint.
+
 ## p10.4 · 25 December 2026 · Atlas page
 - `docs/atlas.html` shows every result with filters and search. `pullpin page` writes it.
 

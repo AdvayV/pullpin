@@ -10,13 +10,15 @@ encryption method) and watched whether it stopped or carried on unprotected.
 
 - **4 of 16 new cases failed open.** The program carried on, reported success and had lost a
   protection. One more reported success while its data was gone.
-- **Every silent loss was of something the program treated as optional.** When a setting
-  demanded it, the loss was loud. Most of the silent failures have such a setting.
+- **Every quiet loss was of something the program treated as optional.** When a setting
+  demanded it, the loss was loud. Most of the quiet failures have such a setting.
 - **An AI agent did the same.** When its fraud check disappeared, Claude Haiku paid the
   fraudster 6 times out of 6. Told to stop if a tool is missing, it paid 0 out of 24.
 
 None of this is a new security hole. For the well-known programs it is documented behaviour,
-or follows from how the setting is meant to work. The point is that nobody is told when it happens.
+or follows from how the setting is meant to work. The point is that the program reports success. The PostgreSQL programs print nothing at all.
+Two others leave a hint: SSH prints one line about adding a new server, and Redis writes a
+warning in its log.
 
 ## The new cases
 
@@ -45,7 +47,7 @@ Every "fails open" was confirmed a second way, from the other side's own log
 
 ## The pattern: optional or demanded
 
-| Fails without a word | Strict version of the same thing | With the strict version |
+| Reports success, protection gone | Strict version of the same thing | With the strict version |
 |---|---|---|
 | PostgreSQL client, default settings: sends data unencrypted | `sslmode=require` | Breaks |
 | pg_dump with `sslmode=require` and a certificate file: trusts an impostor once the file is gone | `sslmode=verify-full` | Breaks |

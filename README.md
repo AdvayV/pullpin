@@ -28,28 +28,28 @@ Without RSA signatures in TLS
 
 Add `--json` for output other programs can read.
 
-## A real result
+## What we found
 
-With RSA switched off, PostgreSQL 18's default client doesn't stop. It reconnects
-**without encryption** and sends the data anyway, with no warning. That is documented
-behaviour, but easy to miss when moving away from RSA. [How we know, and how to prevent
-it.](docs/learn/03-postgres.md)
+We took one key, certificate, setting or encryption method away from ordinary programs, with
+the method and predictions [published first](docs/STUDY.md). **4 of 16 cases reported success
+although a protection was gone.** Some examples, from the study and from earlier tests:
+
+- **PostgreSQL's** backup program sends the data unencrypted when RSA is gone. It prints
+  nothing.
+- **Python, Node, Java, Go, wget and pip** fall back from post-quantum to classic encryption.
+- **SSH and sftp**, set to accept new servers, log in to an impostor when the list of known
+  servers is missing. The only hint is one line about a new server.
+
+The pattern: what a program treats as *optional* disappears quietly, and what it
+*demands* fails loudly. For most of these there is a setting that demands it. All of this is
+documented or intended behaviour, not a new security hole, and the programs are the ones on
+a single Mac, not a random sample. [Read the report.](docs/REPORT.md)
+
+To repeat one case (this one needs PostgreSQL 18 and starts its own throwaway server):
 
 ```bash
-PYTHONPATH=src python3 -m pullpin run drills/postgres/drill.toml
+PYTHONPATH=src python3 -m pullpin run drills/study/02-pg_dump.toml
 ```
-
-It starts its own throwaway server and needs PostgreSQL 18 installed.
-
-Three more, each with its limits:
-
-- **Post-quantum protection disappears without a word.** Python, Node, Java, Go and wget
-  all fall back to a classic key exchange, and nothing tells you.
-  [Details.](docs/learn/20-post-quantum.md)
-- **Apache** serves protected pages to strangers when an optional rules file goes missing.
-  [Details.](docs/learn/06-apache.md)
-- **Redis** starts without any password when its password variable isn't set.
-  [Details.](docs/learn/19-redis.md)
 
 ## AI agents too
 
@@ -106,7 +106,7 @@ offline. After recording something new, `python3 -m pullpin page` writes it agai
 ## Test it
 
 ```bash
-PYTHONPATH=src python3 -m unittest discover -s tests
+python3 tools/check.py      # every test, in parallel: about a minute
 python3 tools/break_it.py   # makes deliberate mistakes and checks the tests notice
 ```
 
@@ -127,9 +127,15 @@ and known limits. A good order for the code is `model.py`, `judge.py`,
 
 ## Status
 
-Early. The engine works on ordinary services and on a real PostgreSQL server. The full plan
-is in [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md), and what is done so far is in
-[docs/PROGRESS.md](docs/PROGRESS.md). Developed and tested on macOS with Python 3.15 only.
+A research project, not a product. Every phase of the [plan](docs/MASTER_PLAN.md) has been
+built, except publishing beyond this repository. [What is done](docs/PROGRESS.md) lists each
+step.
+
+Not tested: Linux and Windows, Cloudflare's real network, and AI models other than Claude
+Haiku. Developed on macOS with Python 3.15. The code was written with Claude Code.
+
+New here? Read [the report](docs/REPORT.md), then the [pitch](docs/PITCH.md), then the short
+notes in [docs/learn](docs/learn), which explain one idea each in plain language.
 
 Only drill systems you own or have permission to test.
 

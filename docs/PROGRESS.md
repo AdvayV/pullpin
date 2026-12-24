@@ -6,9 +6,9 @@ Read this first. It is the only memory shared between work sessions.
 
 | | |
 |---|---|
-| Next package | ****10.5 Slides and a five-minute script**, every number traced to the Atlas** |
+| Next package | ****Nothing left that doesn't need the user.** See "Waiting for the user"** |
 | Unfinished work | none |
-| Tests | 289 passing (tests for programs that aren't installed are skipped) |
+| Tests | 292 passing (tests for programs that aren't installed are skipped) |
 
 ## Done
 
@@ -38,8 +38,9 @@ Read this first. It is the only memory shared between work sessions.
 | 2026-12-25 | 9.2 Java, Go and post-quantum encryption | Python, Node, Java, Go and wget all lose their post-quantum key exchange without a word. The RSA switch now reaches Java; Go has none we could find |
 | 2026-12-25 | 9.3 SSH | Without its list of known servers, a script using accept-new logs in to an impostor (3 of 3). The default setting refuses |
 | 2026-12-25 | 10.1 Method | `docs/STUDY.md`: 20 cases with predictions, committed before running any of them |
-| 2026-12-25 | 10.2 and 10.3 Study and report | 21 cases: 4 of 16 that count failed open. Every silent loss was of something optional. 16 of 20 predictions right. Found and fixed a flaw in guards that run the program again. See `docs/REPORT.md` |
+| 2026-12-25 | 10.2 and 10.3 Study and report | 21 cases: 4 of 16 that count failed open. Every quiet loss was of something optional. 16 of 20 predictions right. Found and fixed a flaw in guards that run the program again. See `docs/REPORT.md` |
 | 2026-12-25 | 10.4 Atlas page | `docs/atlas.html`: every result on one page, with filters and search. One file, works offline. Hosting it is the user's decision |
+| 2026-12-25 | 10.5 Pitch | Nine slides and a five-minute script (`docs/PITCH.md`), with the source of every number. A test compares them with the Atlas. All 105 planted mistakes are caught, now with a healthy control |
 
 **Gate 1: passed on 25 December 2026.** The question was whether real software produces a
 `FAILS OPEN` or `FAILS SILENTLY` result that nobody planted. Two programs did: PostgreSQL's
