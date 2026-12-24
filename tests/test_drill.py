@@ -73,6 +73,27 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
         service = f'[[service]]\nname = "db"\ncommand = ["{{python}}", "-c", "{ready}"]\nready = "up"\n\n[[removal]]'
         self.assertEqual(self.verdicts(DRILL.replace("[[removal]]", service) + 'applies_to = ["db"]\n').keys(), {"needs the key", "does not"})
 
+    def test_removing_a_variable_that_was_never_set_is_refused(self):
+        """It would change nothing, and everything would seem to survive without it."""
+        with self.assertRaisesRegex(DrillError, "KYE"):
+            run_drill(load_drill(self.write(DRILL.replace('variable = "KEY"', 'variable = "KYE"'))))
+
+    def test_a_variable_may_belong_to_just_one_service(self):
+        service = '[[service]]\nname = "db"\nenv = { MINE = "m" }\ncommand = ["{python}", "-c", "import os, pathlib, time; pathlib.Path(os.environ[\'PULLPIN_WORLD\'], \'up\').touch(); time.sleep(60)"]\nready = "up"\n\n[[removal]]'
+        text = DRILL.replace("[[removal]]", service).replace('variable = "KEY"', 'variable = "MINE"')
+        self.assertEqual(set(self.verdicts(text).values()), {Verdict.SURVIVES})
+
+    def test_misspelled_fields_are_refused_everywhere(self):
+        service = '[[service]]\nname = "db"\ncommand = ["x"]\nready = "up"\nenvv = {}\n\n[[removal]]'
+        for wrong, text in {
+            "randon": 'randon = true\n' + DRILL,
+            "envv": DRILL.replace("[[removal]]", service),
+            "prevent": DRILL + 'prevent = ["x"]\n',
+            "aplies_to": DRILL + 'aplies_to = ["needs the key"]\n',
+        }.items():
+            with self.subTest(wrong), self.assertRaisesRegex(DrillError, wrong):
+                load_drill(self.write(text))
+
     def test_a_misspelled_name_is_refused_because_the_removal_would_silently_do_nothing(self):
         with self.assertRaisesRegex(DrillError, "nedes the key"):
             load_drill(self.write(DRILL + 'applies_to = ["nedes the key"]\n'))

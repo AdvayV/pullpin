@@ -150,6 +150,11 @@ Case 1b first came out as "survives". That contradicted the manual, so we looked
 some guards never felt what had been removed. The tool was fixed, the test for it was
 added, and every earlier result that could have been affected was run again. None changed.
 
+Later we read all of our code with this study's questions in mind, and found worse: our own
+gateway let a stranger in if an agent's key was missing from its settings. That is the same
+mistake as our bad example, case 19. It is fixed, with everything else we found.
+[The whole list.](learn/25-our-own-front-door.md)
+
 ## Repeat it
 
 ```bash

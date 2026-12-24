@@ -38,7 +38,7 @@ def check_receipt(records: list[dict], receipt: dict, public_key: Path) -> list[
     said = json.loads(receipt["text"])
     if len(records) < said["count"]:
         return [f"there were {said['count']} records, and now there are only {len(records)}"]
-    if records[said["count"] - 1]["hash"] != said["last"]:
+    if (records[said["count"] - 1]["hash"] if said["count"] else "") != said["last"]:
         return ["the past was rewritten after this receipt was given"]
     return check_chain(records)
 

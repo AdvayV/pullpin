@@ -36,10 +36,30 @@ class Drill:
     subject: dict | None = None  # the real program under test: its name and a command that prints its version
 
 
+# Every field that means something. Anything else is a mistake, and a mistake in a guard, a
+# proof or a name would make things look safe that aren't.
+FIELDS = {
+    "drill": {"name", "rounds", "random", "timeout", "env", "setup", "prepare", "service", "task", "removal", "subject"},
+    "service": {"name", "command", "ready", "env"},
+    "task": set(Task.__dataclass_fields__),
+    "removal": {"name", "kind", "applies_to", "proof", "prevents", "each_use", "variable", "algorithm", "path", "server", "tool", "how", "use",
+                "input", "most", "only"},
+}
+
+
+def refuse_unknown(kind: str, fields: dict) -> None:
+    unknown = fields.keys() - FIELDS[kind]
+    if unknown:
+        raise DrillError(f"{kind} '{fields.get('name', '?')}' has a field that doesn't exist: {', '.join(sorted(unknown))}")
+
+
 def load_drill(path: Path) -> Drill:
     path = Path(path).resolve()
     try:
         data = tomllib.loads(path.read_text())
+        for kind, parts in {"drill": [data], "service": data.get("service", []), "task": data["task"], "removal": data["removal"]}.items():
+            for part in parts:
+                refuse_unknown(kind, part)
         drill = Drill(
             name=data["name"],
             path=path,
@@ -69,9 +89,6 @@ def load_drill(path: Path) -> Drill:
 
 
 def read_task(fields: dict) -> Task:
-    unknown = fields.keys() - Task.__dataclass_fields__.keys()
-    if unknown:  # a misspelled guard would never run, and everything would look safe
-        raise DrillError(f"task '{fields['name']}' has a field that doesn't exist: {', '.join(sorted(unknown))}")
     return Task(fields["name"], fields["run"], fields["check"], **{key: fields[key] for key in fields.keys() - {"name", "run", "check"}})
 
 
@@ -89,6 +106,9 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
             whole = [build_removal(spec, shared) for spec in drill.removals]
             pairs = {(removal.name, task.name): (task, removal) for removal in whole for task in drill.tasks if concerns(removal, task, drill)}
             pairs |= single_uses(drill, runner, shared)
+            for variable, removal in ((variable, removal) for removal in whole for variable in removal.unset):
+                if not any(variable in env for env in (runner.env, *(service.env for service in drill.services))):
+                    raise DrillError(f"{variable} isn't set, so taking it away ('{removal.name}') would change nothing")
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
 

@@ -13,10 +13,14 @@ def growth(old: dict, new: dict) -> list[str]:
         before = old.get("servers", {}).get(name)
         if before is None:
             continue  # a new server gives nobody anything until an agent may use it
+        if server["secret"] != before["secret"]:
+            found.append(f"server {name} is now used with another key, {server['secret']}")
         if server["url"] != before["url"]:
             found.append(f"server {name} now points to {server['url']}, and gets the real key")
         if extra := set(server.get("allow", [])) - set(before.get("allow", [])):
             found.append(f"server {name} now allows {', '.join(sorted(extra))}")
+        found += unknown(f"server {name}", server, before, {"url", "secret", "allow"})
+    found += unknown("the gateway", new, old, {"servers", "agents", "approvers", "approvalMinutes"})
     for person, key in new.get("approvers", {}).items():
         if old.get("approvers", {}).get(person) != key:
             found.append(f"{person} can now approve actions")
@@ -48,8 +52,11 @@ def wider(name: str, old: dict, new: dict) -> list[str]:
     for tool, price in old.get("prices", {}).items():
         if new.get("prices", {}).get(tool, 0) < price:
             found.append(f"{name}: {tool} now costs less than {price}")
-    found += [f"{name}: unknown setting {key}" for key in set(new) - KNOWN if new[key] != old.get(key)]
-    return found
+    return found + unknown(name, new, old, KNOWN)
+
+
+def unknown(where: str, new: dict, old: dict, known: set[str]) -> list[str]:
+    return [f"{where}: unknown setting, {key}" for key in sorted(set(new) - known) if new[key] != old.get(key)]
 
 
 def same_tool(one: dict, other: dict) -> bool:

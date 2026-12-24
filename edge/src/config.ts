@@ -39,8 +39,58 @@ export const sha256 = (text: string) => createHash("sha256").update(text).digest
 /** Who holds this key? Only hashes are stored, so reading the settings gives nobody a key. */
 export function holder(request: Request, people: [string, string][]): string {
   const key = /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
-  const hash = key && sha256(key);
-  const found = people.find(([, known]) => known === hash);
+  const hash = key ? sha256(key) : null;
+  const found = people.find(([, known]) => hash !== null && known === hash); // no key must never equal no setting
   if (!found) throw new Refusal(401, "unknown key");
   return found[0];
+}
+
+/** Which settings each part must and may have. */
+const SETTINGS: Record<string, { must: string[]; may?: string[] }> = {
+  gateway: { must: ["servers", "agents", "approvers", "approvalMinutes"] },
+  server: { must: ["url", "secret"], may: ["allow"] },
+  agent: { must: ["standIn", "servers"], may: ["rules", "approval", "delay", "group", "prices", "budget"] },
+  rule: { must: ["server", "tool", "how"], may: ["input", "most", "only"] },
+  approval: { must: ["server", "tool"], may: ["recheck"] },
+  recheck: { must: ["tool", "inputs"] },
+  delay: { must: ["server", "tool", "seconds"] },
+};
+
+/**
+ * Read the settings, or stop. Ignoring a misspelled "approval" would leave a protection out
+ * without a word, and that is exactly what this project looks for in other software.
+ */
+export function readConfig(text: string): Config {
+  const config = JSON.parse(text) as Config;
+  const wrong = (what: string): never => { throw new Error(`wrong settings: ${what}`); };
+  const check = (kind: string, where: string, part: object) => {
+    const { must, may = [] } = SETTINGS[kind]!, given = part && typeof part === "object" ? part as Record<string, unknown> : wrong(`${where} is empty`);
+    for (const name of Object.keys(given)) if (![...must, ...may].includes(name)) wrong(`${where} has an unknown setting, ${name}`);
+    for (const name of must) if (given[name] === undefined || given[name] === null) wrong(`${where} has no ${name}`);
+  };
+  const fingerprint = (where: string, value: unknown) => /^[0-9a-f]{64}$/.test(String(value)) || wrong(`${where} needs the SHA-256 of a key`);
+
+  check("gateway", "the gateway", config);
+  for (const [name, server] of Object.entries(config.servers)) check("server", name, server);
+  for (const [name, known] of Object.entries(config.approvers)) fingerprint(name, known);
+  for (const [name, agent] of Object.entries(config.agents)) {
+    check("agent", name, agent);
+    fingerprint(name, agent.standIn);
+    const parts = [...(agent.rules ?? []).map((rule) => ["rule", rule] as const), ...(agent.approval ?? []).map((one) => ["approval", one] as const),
+      ...(agent.delay ?? []).map((one) => ["delay", one] as const)];
+    for (const [kind, part] of parts) check(kind, `${name}'s ${kind}`, part);
+    for (const server of [...agent.servers, ...parts.map(([, part]) => part.server)]) if (!Object.hasOwn(config.servers, server)) wrong(`${name} mentions an unknown server, ${server}`);
+    for (const rule of agent.rules ?? []) checkRule(rule, wrong);
+    for (const { recheck } of agent.approval ?? []) if (recheck) check("recheck", `${name}'s recheck`, recheck);
+    for (const { seconds } of agent.delay ?? []) if (!(seconds > 0)) wrong(`${name}'s delay needs a number of seconds`);
+    if (agent.prices && typeof agent.budget !== "number") wrong(`${name} has prices but no budget`);
+  }
+  return config;
+}
+
+/** Also used for rules that a person adds while the gateway runs. */
+export function checkRule(rule: Rule, wrong: (what: string) => never): void {
+  const limit = rule as { input?: unknown; most?: unknown; only?: unknown };
+  const complete = rule?.how === "refused" || (rule?.how === "limited" && typeof limit.input === "string" && (typeof limit.most === "number" || Array.isArray(limit.only)));
+  if (!complete || typeof rule.server !== "string" || typeof rule.tool !== "string") wrong("a rule must refuse a tool, or limit one of its inputs with most or only");
 }

@@ -58,7 +58,8 @@ I simulated thousands of experiments where I knew the right answer. False alarms
 half a percent. It misses about eight percent of protections that fail only rarely. I also
 plant mistakes in my own code, and the tests have to catch them. During the study one result
 disagreed with the PostgreSQL manual. The manual was right. My tool had a blind spot, so I
-fixed it and ran everything again.
+fixed it and ran everything again. Then I pointed the method at my own gateway, and it let a
+stranger in when a setting was missing. I fixed that too, and wrote it up.
 
 **9. If this disappeared tonight, would anything stop?**
 Pick one protection you rely on. If it disappeared tonight, would anything stop? If you're

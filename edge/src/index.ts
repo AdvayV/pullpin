@@ -9,9 +9,9 @@
 //   GET  /records/AGENT       a person reads everything an agent did
 //   GET  /receipt/AGENT       a signed note of how many records there are and what the last one is
 
-import { type Agent, type Config, type Env, holder, Refusal, type Server, sha256 } from "./config";
+import { type Agent, checkRule, type Config, type Env, holder, readConfig, Refusal, type Server, sha256 } from "./config";
 import { type Action, type Entry, type Needs, Records } from "./records";
-import { refusal, type Rule } from "./rules";
+import { refusal, type Rule, sameTool } from "./rules";
 
 export { Records };
 
@@ -21,7 +21,7 @@ const UNDERSTOOD = /^(initialize|ping|tools\/list|tools\/call|notifications\/[a-
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
-      return await route(request, env, JSON.parse(env.CONFIG) as Config);
+      return await route(request, env, readConfig(env.CONFIG));
     } catch (problem) {
       if (problem instanceof Refusal) return Response.json({ error: problem.message }, { status: problem.status });
       console.error(problem);
@@ -59,6 +59,7 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
     const records = recordsOf(env, order.agent);
     if (area === "approve" && !(await records.approve(order.action, by, config.approvalMinutes))) throw new Refusal(404, "nobody asked for this action");
     if (area === "veto" && !(await records.veto(order.action, by))) throw new Refusal(404, "no such action is waiting");
+    if (area === "remove") checkRule(order.rule, (what) => { throw new Refusal(400, what); });
     if (area === "remove") await records.remove(order.rule, by, order.trialMinutes ?? 0, order.restoreAfter ?? 1);
     if (area === "restore") await records.restore(order.server, order.tool, by);
     if (["approve", "veto", "remove", "restore"].includes(area ?? "")) return Response.json({ done: area, by });
@@ -136,10 +137,15 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
     await writtenDown(() => recordsOf(env, who).write("refused", { ...action, reason: denied }));
     return toolError(message.id, denied);
   }
-  const mine = <T extends { server: string; tool: string }>(list: T[] = []) => list.find((one) => one.server === name && one.tool === tool);
+  const mine = <T extends { server: string; tool: string }>(list: T[] = []) => list.find((one) => one.server === name && sameTool(one.tool, tool));
   const approval = mine(agent.approval);
   const state = approval?.recheck ? await look(visit, request, approval.recheck, input) : "";
-  const price = agent.prices?.[tool] ?? 0;
+  if (state === null) {
+    const why = "What this action is based on can't be checked right now, so it wasn't done.";
+    await writtenDown(() => recordsOf(env, who).write("refused", { ...action, reason: why }));
+    return toolError(message.id, why);
+  }
+  const price = Object.entries(agent.prices ?? {}).find(([priced]) => sameTool(priced, tool))?.[1] ?? 0;
   const purse = price ? recordsOf(env, `group ${agent.group ?? who}`) : null;
   if (purse && !(await writtenDown(() => purse.spend(price, agent.budget ?? 0)))) {
     const why = `This would go over the budget: ${tool} costs ${price}.`;
@@ -160,11 +166,17 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
   return reply(answer);
 }
 
-/** A fingerprint of what an action is based on, such as the order behind a refund. */
-async function look(visit: Visit, request: Request, how: { tool: string; inputs: string[] }, input: Record<string, unknown>): Promise<string> {
+/** A fingerprint of what an action is based on, such as the order behind a refund. Null if the server
+ *  gave no proper answer: two identical errors must not count as "nothing changed". */
+async function look(visit: Visit, request: Request, how: { tool: string; inputs: string[] }, input: Record<string, unknown>): Promise<string | null> {
   const params = { name: how.tool, arguments: Object.fromEntries(how.inputs.map((one) => [one, input[one]])) };
   const { text } = await pass(visit, "POST", visit.server.url, JSON.stringify({ jsonrpc: "2.0", id: "recheck", method: "tools/call", params }), request, "recheck");
-  return sha256(text);
+  try {
+    const { result } = JSON.parse(text);
+    return result && !result.isError ? sha256(text) : null;
+  } catch {
+    return null;
+  }
 }
 
 const rpcError = (id: unknown, code: number, message: string) => Response.json({ jsonrpc: "2.0", id, error: { code, message } });

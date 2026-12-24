@@ -53,7 +53,7 @@ class ReceiptTest(unittest.TestCase):
             subprocess.run(["openssl", *command], cwd=cls.folder, check=True, capture_output=True)
 
     def receipt(self, records):
-        text = json.dumps({"agent": "support", "count": len(records), "last": records[-1]["hash"], "time": 9})
+        text = json.dumps({"agent": "support", "count": len(records), "last": records[-1]["hash"] if records else "", "time": 9})
         (self.folder / "text").write_text(text)
         subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", "key.pem", "-rawin", "-in", "text", "-out", "signature"],
                        cwd=self.folder, check=True, capture_output=True)
@@ -64,6 +64,11 @@ class ReceiptTest(unittest.TestCase):
 
     def test_a_receipt_still_fits_after_more_was_added(self):
         self.assertEqual(self.check(RECORDS, self.receipt(RECORDS[:2])), [])
+
+    def test_a_receipt_from_before_the_first_record(self):
+        empty = self.receipt([])
+        self.assertEqual(self.check([], empty), [])
+        self.assertEqual(self.check(RECORDS, empty), [])
 
     def test_shortening_the_records_or_rewriting_the_past_is_noticed(self):
         receipt = self.receipt(RECORDS)

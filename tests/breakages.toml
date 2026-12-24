@@ -423,8 +423,8 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: an approval works twice"
 file = "edge/src/records.ts"
-find = "DELETE FROM approved WHERE action = ? AND until > ? RETURNING state"
-replace = "SELECT state FROM approved WHERE action = ? AND until > ?"
+find = "this.sql.exec(\"DELETE FROM approved WHERE action = ?\", name); // an approval is good for one action"
+replace = ""
 tests = ["gateway"]
 
 [[breakage]]
@@ -437,8 +437,8 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: an approval never runs out"
 file = "edge/src/records.ts"
-find = "AND until > ? RETURNING state\", name, now"
-replace = "AND until >= ? RETURNING state\", name, 0"
+find = "\"SELECT state FROM approved WHERE action = ? AND until > ?\", name, now"
+replace = "\"SELECT state FROM approved WHERE action = ? AND until >= ?\", name, 0"
 tests = ["gateway"]
 
 [[breakage]]
@@ -619,7 +619,7 @@ tests = ["test_growth"]
 [[breakage]]
 name = "growth: stays quiet about unknown settings"
 file = "src/pullpin/growth.py"
-find = "for key in set(new) - KNOWN if"
+find = "for key in sorted(set(new) - known) if"
 replace = "for key in () if"
 tests = ["test_growth"]
 
@@ -647,7 +647,7 @@ tests = ["test_proof"]
 [[breakage]]
 name = "proof: a rewritten past goes unseen"
 file = "src/pullpin/proof.py"
-find = "if records[said[\"count\"] - 1][\"hash\"] != said[\"last\"]:"
+find = "if (records[said[\"count\"] - 1][\"hash\"] if said[\"count\"] else \"\") != said[\"last\"]:"
 replace = "if False:"
 tests = ["test_proof"]
 
@@ -715,10 +715,10 @@ replace = "[(command, clean) for command in again[1:]]"
 tests = ["test_runner"]
 
 [[breakage]]
-name = "drill: misspelled task fields are ignored"
+name = "drill: misspelled fields are ignored"
 file = "src/pullpin/drill.py"
-find = "    if unknown:  # a misspelled guard"
-replace = "    if False:  # a misspelled guard"
+find = "    if unknown:\n        raise DrillError"
+replace = "    if False:\n        raise DrillError"
 tests = ["test_drill"]
 
 [[breakage]]
@@ -762,3 +762,59 @@ file = "src/pullpin/drill.py"
 find = " if concerns(removal, task, drill)}"
 replace = "}"
 tests = ["test_drill"]
+
+[[breakage]]
+name = "drill: removes a variable that was never set"
+file = "src/pullpin/drill.py"
+find = "if not any(variable in env for env"
+replace = "if False and not any(variable in env for env"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "growth: a stronger key goes unnoticed"
+file = "src/pullpin/growth.py"
+find = "if server[\"secret\"] != before[\"secret\"]:"
+replace = "if False:"
+tests = ["test_growth"]
+
+[[breakage]]
+name = "proof: an empty receipt looks like a rewritten past"
+file = "src/pullpin/proof.py"
+find = "if said[\"count\"] else \"\")"
+replace = "if True else \"\")"
+tests = ["test_proof"]
+
+[[breakage]]
+name = "edge: no key equals no setting"
+file = "edge/src/config.ts"
+find = "hash !== null && known === hash"
+replace = "known === (hash ?? undefined)"
+tests = ["config"]
+
+[[breakage]]
+name = "edge: misspelled settings are ignored"
+file = "edge/src/config.ts"
+find = "if (![...must, ...may].includes(name)) wrong("
+replace = "if (false) wrong("
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: another spelling gets around a rule"
+file = "edge/src/rules.ts"
+find = "plain(one) === plain(other)"
+replace = "one === other"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: a failed recheck counts as unchanged"
+file = "edge/src/index.ts"
+find = "return result && !result.isError ? sha256(text) : null;"
+replace = "return sha256(text);"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: a delay uses up the approval"
+file = "edge/src/records.ts"
+find = "\"SELECT state FROM approved WHERE action = ? AND until > ?\""
+replace = "\"DELETE FROM approved WHERE action = ? AND until > ? RETURNING state\""
+tests = ["gateway"]

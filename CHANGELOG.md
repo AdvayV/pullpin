@@ -3,6 +3,13 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.9 · 25 December 2026 · Review of our own code
+- **Security fix in the gateway**: no key no longer matches a missing setting.
+- The gateway and drill files refuse unknown or missing settings.
+- Rules cover other spellings of a tool's name. A failed recheck stops the action.
+- `pullpin growth` reports a server that uses another key.
+- One approval is enough for an action that also has a delay.
+
 ## p10.8 · 25 December 2026 · Third study: AI agents
 - The third study: AI agents in three workplaces (`demo/workplaces`), results in `docs/STUDY3.md`.
 - Random drills keep going when some runs looked worse than the verdict.

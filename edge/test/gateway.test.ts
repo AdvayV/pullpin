@@ -21,6 +21,34 @@ test("nobody passes without a known stand-in key", async () => {
   expect(seen).toEqual([]);
 });
 
+test("an agent whose key is missing from the settings doesn't open the door to everyone", async () => {
+  const { ask, seen } = await start({ standIn: undefined });
+  for (const key of [null, "", "guess", "undefined"]) expect((await ask("/mcp/desk", list, key)).status, `key ${key}`).not.toBe(200);
+  expect(seen).toEqual([]);
+});
+
+test("a misspelled setting stops the gateway: ignored, it would be a protection that isn't there", async () => {
+  const refund = { server: "desk", tool: "refund" };
+  for (const wrong of [
+    { aproval: [refund] },
+    { approval: [{ ...refund, rechek: { tool: "read_order", inputs: ["order"] } }] },
+    { approval: [{ ...refund, server: "dsk" }] },
+    { delay: [refund] },
+    { rules: [{ ...refund, how: "refuse" }] },
+    { rules: [{ ...refund, how: "limited", input: "amount", mst: 50 }] },
+    { prices: { refund: 4 } }, // no budget
+    { standIn: "not a fingerprint" },
+    { servers: ["desk", "dsk"] },
+  ]) {
+    const { ask, call, seen } = await start(wrong);
+    const answer = await call("refund", { amount: 1 });
+    expect(answer.status, JSON.stringify(wrong)).toBe(500);
+    expect(answer.text).not.toContain("refund"); // a stranger learns nothing about the settings
+    expect((await ask("/pending", undefined, APPROVER)).status).toBe(500);
+    expect(seen).toEqual([]);
+  }
+});
+
 test("an agent only reaches the servers it was given", async () => {
   const { ask, seen } = await start();
   expect((await ask("/mcp/other", list)).status).toBe(403);
@@ -124,6 +152,20 @@ test("a tool that was taken away is refused, never hidden", async () => {
   expect(seen.length).toBe(1);
   const records = (await ask("/records/support", undefined, APPROVER)).json;
   expect(records.at(-1).kind).toBe("refused");
+});
+
+test("writing a tool's name differently doesn't get around a rule", async () => {
+  const refund = { server: "desk", tool: "refund" };
+  for (const settings of [{ rules: [{ ...refund, how: "refused" }] }, { approval: [refund] }, { delay: [{ ...refund, seconds: 60 }] }, { prices: { refund: 4 }, budget: 1 }]) {
+    const { ask, call, seen } = await start(settings);
+    for (const name of ["Refund", "REFUND", " refund", "refund\n", "ｒefund"]) {
+      expect((await call(name, { amount: 1 })).json.result.isError, `${JSON.stringify(settings)} ${name}`).toBe(true);
+    }
+    expect(seen).toEqual([]);
+    await ask("/remove", { agent: "support", rule: { server: "desk", tool: "read_order", how: "refused" } }, APPROVER);
+    expect((await call("Read_Order", {})).json.result.isError).toBe(true);
+    expect(seen).toEqual([]);
+  }
 });
 
 test("a limit lets only smaller amounts through", async () => {
@@ -300,6 +342,35 @@ test("an approved action is refused if what it was based on has changed", async 
   expect(late.isError).toBe(true);
   expect(late.content[0].text).toContain("changed");
   expect(changed.seen.some((s) => s.body.params?.name === "refund")).toBe(false);
+});
+
+test("if the recheck itself fails, nothing is approved and nothing happens", async () => {
+  const rechecked = { approval: [{ server: "desk", tool: "refund", recheck: { tool: "read_order", inputs: ["order"] } }] };
+  for (const broken of [
+    (s: any) => ({ body: { jsonrpc: "2.0", id: s.body.id, result: { content: [{ type: "text", text: "database is busy" }], isError: true } } }),
+    (s: any) => ({ body: { jsonrpc: "2.0", id: s.body.id, error: { code: -32000, message: "no such tool" } } }),
+    () => ({ status: 503, raw: "sorry" }),
+  ]) {
+    const { ask, call, seen } = await start(rechecked, (s) => (s.body.params?.name === "read_order" ? broken(s) : tools(s)));
+    const answer = (await call("refund", { order: "7", amount: 30 })).json.result;
+    expect(answer.isError).toBe(true);
+    expect(answer.content[0].text).toContain("can't be checked");
+    expect((await ask("/pending", undefined, APPROVER)).json).toEqual([]); // nobody is asked to approve something unknown
+    expect(seen.some((s) => s.body.params?.name === "refund")).toBe(false);
+  }
+});
+
+test("an action that needs approval and a delay needs just one approval", async () => {
+  const { ask, call, seen } = await start({ approval: [{ server: "desk", tool: "refund" }], delay: [{ server: "desk", tool: "refund", seconds: 0.3 }] });
+  const refund = { order: "1", amount: 5 };
+  await call("refund", refund);
+  const [waiting] = (await ask("/pending", undefined, APPROVER)).json;
+  await ask("/approve", { agent: "support", action: waiting.action }, APPROVER);
+  expect((await call("refund", refund)).json.result.content[0].text).toContain("must wait");
+  await new Promise((later) => setTimeout(later, 400));
+  expect((await call("refund", refund)).json.result.isError).toBe(false);
+  expect((await call("refund", refund)).json.result.isError).toBe(true); // both are used up
+  expect(seen.length).toBe(1);
 });
 
 // --- receipts ---------------------------------------------------------------------------------

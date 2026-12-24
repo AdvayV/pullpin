@@ -27,6 +27,9 @@ class GrowthTest(unittest.TestCase):
     def test_every_way_to_widen_access_is_noticed(self):
         ways = {
             "orders": lambda c, a: a["servers"].append("orders"),
+            "another key": lambda c, a: c["servers"]["desk"].update(secret="ADMIN_KEY"),
+            "unknown setting, redirect": lambda c, a: c["servers"]["desk"].update(redirect="follow"),
+            "unknown setting, debug": lambda c, a: c.update(debug=True),
             "export": lambda c, a: a["rules"].pop(0),
             "at most 500": lambda c, a: a["rules"][1].update(most=500),
             "refund no longer needs approval": lambda c, a: a["approval"].clear(),

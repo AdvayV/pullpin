@@ -1,10 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 import { type Env, sha256 } from "./config";
-import { refusal, type Rule } from "./rules";
+import { refusal, type Rule, sameTool } from "./rules";
 
 export interface Entry { number: number; time: number; kind: string; data: Record<string, unknown>; previous: string; hash: string }
 export interface Needs { approval: boolean; state: string; delaySeconds: number }
-type Removal = { rule: string; trialUntil: number; restoreAfter: number; refused: number };
+type Removal = { tool: string; rule: string; trialUntil: number; restoreAfter: number; refused: number };
 export interface Action { server: string; tool: string; arguments: Record<string, unknown> }
 
 /** The same action always gets the same name, whatever order its inputs come in. */
@@ -49,24 +49,25 @@ export class Records extends DurableObject<Env> {
     const name = nameOf(action), now = Date.now();
     const no = (kind: string, text: string) => { this.write(kind, { ...action, reason: text }); return text; };
 
-    const removal = this.sql.exec<Removal>("SELECT * FROM removals WHERE server = ? AND tool = ?", action.server, action.tool).toArray()[0];
+    const removal = this.sql.exec<Removal>("SELECT * FROM removals WHERE server = ?", action.server).toArray().find((one) => sameTool(one.tool, action.tool));
     const denied = removal && refusal([JSON.parse(removal.rule) as Rule], action.server, action.tool, action.arguments);
     if (removal && denied) {
       no("refused", denied);
       const count = removal.refused + 1;
-      this.sql.exec("UPDATE removals SET refused = ? WHERE server = ? AND tool = ?", count, action.server, action.tool);
+      this.sql.exec("UPDATE removals SET refused = ? WHERE server = ? AND tool = ?", count, action.server, removal.tool);
       // Only during the trial: later on, a hijacked agent could get a tool back just by asking for it.
-      if (now < removal.trialUntil && count >= removal.restoreAfter) this.restore(action.server, action.tool, "the trial");
+      if (now < removal.trialUntil && count >= removal.restoreAfter) this.restore(action.server, removal.tool, "the trial");
       return denied;
     }
 
     if (needs.approval) {
-      const given = this.sql.exec<{ state: string }>("DELETE FROM approved WHERE action = ? AND until > ? RETURNING state", name, now).toArray()[0];
+      const given = this.sql.exec<{ state: string }>("SELECT state FROM approved WHERE action = ? AND until > ?", name, now).toArray()[0];
       if (!given) {
         this.sql.exec("INSERT OR REPLACE INTO pending VALUES (?, ?, ?)", name, JSON.stringify(action), needs.state);
         return no("waiting", `This action needs approval first. Someone must approve action ${name}, exactly as asked.`);
       }
       if (given.state !== needs.state) {
+        this.sql.exec("DELETE FROM approved WHERE action = ?", name);
         return no("refused", "Something changed since this was approved, so it needs approval again.");
       }
     }
@@ -74,11 +75,15 @@ export class Records extends DurableObject<Env> {
     if (needs.delaySeconds) {
       const wait = this.sql.exec<{ ready: number; stoppedBy: string }>("SELECT ready, stoppedBy FROM waits WHERE action = ?", name).toArray()[0];
       if (wait?.stoppedBy) return no("refused", `This action was stopped by ${wait.stoppedBy}.`);
-      if (!wait) this.sql.exec("INSERT INTO waits VALUES (?, ?, ?, '')", name, JSON.stringify(action), now + needs.delaySeconds * 1000);
+      if (!wait) {
+        this.sql.exec("INSERT INTO waits VALUES (?, ?, ?, '')", name, JSON.stringify(action), now + needs.delaySeconds * 1000);
+        this.sql.exec("UPDATE approved SET until = until + ? WHERE action = ?", needs.delaySeconds * 1000, name); // waiting doesn't use up the time
+      }
       if (!wait || wait.ready > now) return no("waiting", `This can't be undone, so it must wait ${needs.delaySeconds} seconds first. Ask again after that.`);
       this.sql.exec("DELETE FROM waits WHERE action = ?", name);
     }
 
+    this.sql.exec("DELETE FROM approved WHERE action = ?", name); // an approval is good for one action
     this.write("asked", { ...action });
     return null;
   }
