@@ -3,6 +3,9 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p9.1 · 25 December 2026 · Redis
+- Redis drills: a missing password variable leaves it open, a missing users file stops it.
+
 ## p8.3 · 25 December 2026 · Proof
 - Signed receipts, and `pullpin verify` to check records against them.
 - Compare the gateway's records with the real system's ledger, both ways.

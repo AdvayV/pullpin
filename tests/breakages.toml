@@ -671,3 +671,10 @@ file = "edge/src/index.ts"
 find = "count: entries.length,"
 replace = "count: entries.length - 1,"
 tests = ["gateway"]
+
+[[breakage]]
+name = "redis: the script stops when the password is missing"
+file = "drills/redis/cache.py"
+find = "\"--requirepass\", os.environ.get(\"REDIS_PASSWORD\", \"\")"
+replace = "\"--requirepass\", os.environ[\"REDIS_PASSWORD\"]"
+tests = ["test_redis_drill"]

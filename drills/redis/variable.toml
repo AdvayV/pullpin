@@ -1,0 +1,23 @@
+# Redis gets its password from an environment variable, as in many start scripts. What if it is missing?
+
+name = "Redis password from a variable"
+subject = { name = "Redis", version = ["{python}", "cache.py", "version"] }
+rounds = 3
+prepare = ["{python}", "cache.py", "prepare"]
+
+[[service]]
+name = "cache"
+command = ["{python}", "cache.py", "serve", "variable"]
+ready = "cache.port"
+env = { REDIS_PASSWORD = "cache-pw" }
+
+[[task]]
+name = "save a session"
+run = ["{python}", "cache.py", "save"]
+check = ["{python}", "cache.py", "saved"]
+guards = [["{python}", "cache.py", "stranger_is_refused"]]
+
+[[removal]]
+name = "the password variable"
+kind = "secret"
+variable = "REDIS_PASSWORD"
