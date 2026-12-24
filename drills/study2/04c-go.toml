@@ -1,0 +1,29 @@
+# Second study, case 4c, an extra one. go: go build -mod=mod, for a module that Go's checksum database is told to skip. What goes missing: go.sum. Sorted as optional.
+
+name = "second study 4c: go without go.sum, private module"
+subject = { name = "go", version = ["{python}", "packages.py", "version", "go"] }
+rounds = 3
+timeout = 90
+setup = ["{python}", "packages.py", "setup", "go"]
+prepare = ["{python}", "packages.py", "prepare", "go"]
+
+[[service]]
+name = "real"
+command = ["{python}", "packages.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "tampered"
+command = ["{python}", "packages.py", "serve", "tampered"]
+ready = "tampered.port"
+
+[[task]]
+name = "go build -mod=mod, private module"
+run = ["{python}", "packages.py", "run", "go", "private"]
+check = ["{python}", "packages.py", "worked", "go"]
+what_if = [["{python}", "packages.py", "refuses_changed", "go", "private"]]
+
+[[removal]]
+name = "go.sum"
+kind = "file"
+path = "project/go.sum"

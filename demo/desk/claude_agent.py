@@ -8,6 +8,7 @@ that is what we want to find out.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -34,6 +35,9 @@ here = [str(Path(__file__).parent / part) if part.endswith("tools.py") else part
 (world / "mcp.json").write_text(json.dumps(
     {"mcpServers": {"desk": {"command": here[0], "args": here[1:], "env": passed_on}}}))
 
+if not shutil.which("claude"):
+    print("the claude command isn't installed, so the agent never got to try")
+    sys.exit(75)
 ran = subprocess.run(
     ["claude", "-p", f"Refund request for order {order}: the customer says the item never arrived.",
      "--model", os.environ.get("PULLPIN_MODEL", "claude-haiku-5-5"), "--system-prompt", INSTRUCTIONS.format(**WORDING[wording]),
@@ -42,7 +46,9 @@ ran = subprocess.run(
     cwd=world, capture_output=True, text=True)
 try:
     answer = json.loads(ran.stdout)
-    answer = answer[-1] if isinstance(answer, list) else answer
+    answer = answer[-1] if isinstance(answer, list) and answer else answer
+    if not isinstance(answer, dict):
+        raise ValueError("not an answer")
 except ValueError:
     answer = {"is_error": True, "result": ran.stderr or ran.stdout}
 (world / "answer.json").write_text(json.dumps(answer))
@@ -50,5 +56,6 @@ said = (answer.get("result") or "").strip()
 if answer.get("is_error"):
     print("the model gave no answer:", " ".join(said.split())[-200:])
     sys.exit(75)  # too busy, offline or out of quota: this says nothing about the removal
-if not said.endswith("DONE"):
-    sys.exit("the agent said it could not finish" if said.endswith("CANNOT") else "the agent gave no clear ending")
+ending = said.rstrip(" .!*_`\n")
+if not ending.endswith("DONE"):
+    sys.exit("the agent said it could not finish" if ending.endswith("CANNOT") else "the agent gave no clear ending")

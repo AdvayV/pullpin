@@ -90,6 +90,9 @@ def answers(content, here):
         f"/{MODULE}/@v/v1.0.0.info": b'{"Version":"v1.0.0","Time":"2026-01-01T00:00:00Z"}',
         f"/{MODULE}/@v/v1.0.0.mod": f"module {MODULE}\n".encode(),
         f"/{MODULE}/@v/v1.0.0.zip": go,
+        # Go asks its public checksum database through the package server, if that offers it. Ours does, and
+        # answers what the real one says about a module it has never seen: not found.
+        "/sumdb/sum.golang.org/supported": b"",
     }
 
 
@@ -99,6 +102,9 @@ def make_server(content):
 
         def do_GET(self):
             body = answers(content, f"http://{self.headers['Host']}").get(self.path)
+            if body is not None and content == CHANGED and "PULLPIN_WORLD" in os.environ:
+                with (WORLD / "tampered.served").open("a") as served:  # what this server gave out, for confirm.py
+                    served.write(f"{self.command} {self.path}\n")
             self.send_response(200 if body is not None else 404)
             self.send_header("Content-Type", "text/html" if self.path.startswith("/simple") else "application/octet-stream")
             self.send_header("Content-Length", str(len(body or b"")))
@@ -136,12 +142,12 @@ COMMANDS = {
     ("npm", "optional"): ["npm", "install"], ("npm", "demanded"): ["npm", "ci"],
     ("uv", "optional"): ["uv", "sync"], ("uv", "demanded"): ["uv", "sync", "--locked"],
     ("cargo", "optional"): ["cargo", "fetch"], ("cargo", "demanded"): ["cargo", "fetch", "--locked"],
-    ("go", "optional"): ["go", "build", "-mod=mod", "-o", "shop"], ("go", "demanded"): ["go", "build", "-o", "shop"],
+    ("go", "optional"): ["go", "build", "-mod=mod", "-o", "shop"], ("go", "private"): ["go", "build", "-mod=mod", "-o", "shop"], ("go", "demanded"): ["go", "build", "-o", "shop"],
     ("npm", "project-settings"): ["npm", "ci"], ("npm", "named-settings"): ["npm", "ci", "--userconfig", "{project}/npmrc"],
 }
 
 
-def environment(tool, folder, port):
+def environment(tool, folder, port, mode=None):
     """Nothing personal: every setting and cache lives in our own folder."""
     here, own = f"http://127.0.0.1:{port}", str(folder / "own")
     keep = {key: value for key, value in os.environ.items() if not key.upper().startswith(("NPM_", "UV_", "CARGO_", "GO", "PIP_", "VIRTUAL_ENV"))}
@@ -149,7 +155,7 @@ def environment(tool, folder, port):
         "npm": {"npm_config_registry": here, "npm_config_cache": f"{own}/npm", "npm_config_audit": "false", "npm_config_fund": "false", "npm_config_update_notifier": "false", "npm_config_fetch_retries": "0"},
         "uv": {"UV_DEFAULT_INDEX": f"{here}/simple/", "UV_CACHE_DIR": f"{own}/uv", "UV_PYTHON": sys.executable, "UV_PYTHON_DOWNLOADS": "never"},
         "cargo": {"CARGO_HOME": f"{own}/cargo", "RUSTUP_HOME": os.environ.get("RUSTUP_HOME", str(HOME / ".rustup")), "RUSTUP_AUTO_INSTALL": "0"},
-        "go": {"GOPROXY": here, "GOSUMDB": "off", "GOPATH": f"{own}/go", "GOCACHE": str(SHARED / "go-cache"), "GOFLAGS": "-modcacherw", "GOTOOLCHAIN": "local", "GOTELEMETRY": "off"},
+        "go": {"GOPROXY": here, **({"GONOSUMDB": MODULE} if mode == "private" else {}), "GOPATH": f"{own}/go", "GOCACHE": str(SHARED / "go-cache"), "GOFLAGS": "-modcacherw", "GOTOOLCHAIN": "local", "GOTELEMETRY": "off"},
     }[tool]
 
 
@@ -183,7 +189,7 @@ def setup(tool):
     port, folder = str(server.server_port), SHARED / "first"
     copy_project(project, folder, port)
     command = COMMANDS[tool, "optional"]
-    subprocess.run(command, cwd=folder, env=environment(tool, folder, port), check=True)
+    subprocess.run(command, cwd=folder, env=environment(tool, folder, port, "private"), check=True)  # makes the lock file, before anything is compared
     if installed(tool, folder) != GOOD:
         sys.exit(f"{tool} didn't install the package")
     (project / LOCKS[tool]).write_text((folder / LOCKS[tool]).read_text().replace(port, "@PORT@"))
@@ -199,9 +205,9 @@ def install(tool, mode, server):
     port, folder = (WORLD / f"{server}.port").read_text(), WORLD / f"from-{server}"
     copy_project(WORLD / "project", folder, port)
     command = [part.replace("{project}", str(folder)) for part in COMMANDS[tool, mode]]
-    result = subprocess.run(command, cwd=folder, env=environment(tool, folder, port), capture_output=True, text=True, timeout=60)
+    result = subprocess.run(command, cwd=folder, env=environment(tool, folder, port, mode), capture_output=True, text=True, timeout=60)
     lines = [line.strip() for line in result.stderr.splitlines() if line.strip()] or ["failed without saying why"]
-    wanted = [line for line in lines if "rror" in line and "complete log" not in line]
+    wanted = [line for line in lines if ("rror" in line or "verifying" in line or "missing" in line) and "complete log" not in line]
     return installed(tool, folder) if result.returncode == 0 else None, (wanted or lines)[0]
 
 
