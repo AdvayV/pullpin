@@ -69,4 +69,20 @@ are about a habit, not about Node or Python, and are reported apart from the res
 
 ## Changes made after this was committed
 
-None yet.
+1. **Case 1 could never work as written.** With `PGSSLMODE=require` and RSA already gone,
+   the untouched copy can't connect either, so there is nothing to compare with. It is
+   reported as `UNKNOWN`. Case 1b replaces it: only the variable goes missing, and the guard
+   asks whether psql would accept a server without encryption. Prediction for 1b, written
+   before running it: fails open.
+2. **Cases 13 and 14** must not read the user's own SSH settings, so `ssh` is reached
+   through a small wrapper that points it at the lab's files. What is tested stays the same.
+3. **Case 18 is really two uses**, because reading and writing differ. 18a is a report that
+   only reads. Prediction: breaks, there is no such table. 18b is a program that creates its
+   tables if they are missing, as many do, then adds an order. Prediction: fails silently.
+4. **Case 3b is an extra one**, found while reading the PostgreSQL manual, so it is not a
+   blind prediction and is counted apart. With `PGSSLMODE=require`, the manual says a
+   certificate file is checked if it exists. If that file goes missing, I expect the check to
+   vanish and an impostor to be accepted: fails open.
+
+Changes 1 to 4 were committed before running cases 1b, 2, 3, 3b and 12 to 20. Cases 4 to 11
+had been run by then.

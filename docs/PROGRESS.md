@@ -7,7 +7,7 @@ Read this first. It is the only memory shared between work sessions.
 | | |
 |---|---|
 | Next package | **10.2 Run the study**: the 20 cases in `docs/STUDY.md`, in `drills/study/`. Tick them off there |
-| Unfinished work | none |
+| Unfinished work | 10.2: cases 4 to 11 first (`drills/study/tls_clients.py`), then PostgreSQL 1b to 3, SSH 12 to 15, Apache 16 and 17, sqlite3 18, small servers 19 and 20 |
 | Tests | 273 passing (tests for programs that aren't installed are skipped) |
 
 ## Done
