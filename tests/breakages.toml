@@ -173,7 +173,7 @@ name = "clients: python trusts anyone"
 file = "drills/https-clients/lab.py"
 find = "trust = ssl.create_default_context(cafile=sys.argv[1])"
 replace = "trust = ssl._create_unverified_context()"
-tests = ["test_https_clients"]
+tests = ["test_https_clients.HttpsClientsTest.test_python"]
 
 [[breakage]]
 name = "runner: blames the guard for the task's failure"
@@ -194,7 +194,7 @@ name = "removal: doesn't reach Node"
 file = "src/pullpin/removals.py"
 find = "nodejs_conf = pullpin\n"
 replace = ""
-tests = ["test_https_clients"]
+tests = ["test_https_clients.HttpsClientsTest.test_node_has_its_own_openssl_but_the_switch_reaches_it"]
 
 [[breakage]]
 name = "relay: a hidden tool still works"
