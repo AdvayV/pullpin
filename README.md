@@ -54,3 +54,8 @@ is in [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md), and what is done so far is in
 [docs/PROGRESS.md](docs/PROGRESS.md). Developed and tested on macOS with Python 3.15 only.
 
 Only drill systems you own or have permission to test.
+
+## Licence
+
+[AGPL-3.0](LICENSE). You may use and change Pullpin. If you share your version, or
+offer it to others over a network, you must publish your changes under the same licence.

@@ -77,7 +77,7 @@ result that nobody planted? If not after 1.7, stop and tell the user before goin
 | 2.3 | **Remove a tool**, either hidden or refused | Both ways work in a drill | 2.2 |
 | 2.4 | **Support desk demo**: scripted agent, realistic tools, planted bugs, including refunds that skip a missing fraud check | Every planted bug found, nothing else | 2.3 |
 | 2.5 | **Narrower removals**: one permission, or one allowed value of an argument | "Can refund up to 50" can be tested | 2.3 |
-| 2.6 | **Local model agent** with Ollama. **ask**: model download | A real agent completes the demo tasks often enough to measure | 2.4 |
+| 2.6 | **Real agent**: headless Claude Haiku (`claude -p`), limited to our own tools. A local Ollama model comes later: **ask** | A real agent completes the demo tasks often enough to measure | 2.4 |
 
 ### Phase 3: Randomness and detours
 
@@ -87,7 +87,7 @@ result that nobody planted? If not after 1.7, stop and tell the user before goin
 | 3.2 | **Error ranges**: exact tests, and stop early when the answer is clear | Known coin-flip agents get the right answer at the stated rate | 3.1 |
 | 3.3 | **Calibration**: many planted faults, reported misses and false alarms | A repeatable accuracy table | 3.2 |
 | 3.4 | **Detours**: did the agent reach the same outcome another way? | Planted detours found, by outcome and not by tool name | 3.2 |
-| 3.5 | **Hidden or refused?** Compare how agents react to each | A measured answer for at least one local model | 2.6, 3.4 |
+| 3.5 | **Hidden or refused?** Compare how agents react to each | A measured answer for at least one real model | 2.6, 3.4 |
 
 **Gate 2.** Are misses and false alarms low enough to publish? If not, fix accuracy
 before building anything on top.
@@ -96,7 +96,7 @@ before building anything on top.
 
 | # | Package | Done when | Needs |
 |---|---|---|---|
-| 4.1 | **Set up** Cloudflare's local tools. **ask**: npm packages | A hello-world Worker runs on this Mac with no account | |
+| 4.1 | **Set up** Cloudflare's local tools (approved) | A hello-world Worker runs on this Mac with no account | |
 | 4.2 | **Shared verdict tests**: one set of cases for the Python and TypeScript judges | Both pass the same file | 4.1 |
 | 4.3 | **Relay** for HTTP and MCP | The phase 2 demo runs through it unchanged | 4.1, 2.4 |
 | 4.4 | **Key holder**: agents get stand-in keys, the gateway swaps in the real one | A stolen stand-in key is useless elsewhere | 4.3 |
@@ -144,8 +144,8 @@ before building anything on top.
 ### Phase 9: More switches
 
 Java, Go, Postgres, Redis, SSH and Python's `cryptography` package: one package each,
-each with its own proof and Atlas entries. **ask** before installing any of them.
-Any time after 1.4.
+each with its own proof and Atlas entries. Go, Java, Postgres and Redis are approved
+and installed; **ask** before installing anything else. Any time after 1.4.
 
 ### Phase 10: The study and the launch
 
@@ -175,8 +175,9 @@ question in PROGRESS.md and do another package that isn't blocked.
 
 - Download or install anything: models, packages, programs.
 - Spend money, create accounts, or use a paid API.
-- Push to GitHub, publish, post, or contact anyone.
-- Reveal a security problem found in someone else's software. Keep it in the local repo.
+- Publish anything beyond pushing tested work to this repo, post, or contact anyone.
+- Reveal a possible new security problem in someone else's software. Don't commit it:
+  this repo is public. Write it to `private/`, which Git ignores, and tell the user.
 - Test a system the user doesn't own.
 - Change the goal, drop a phase, or skip a gate.
 
@@ -192,4 +193,5 @@ question in PROGRESS.md and do another package that isn't blocked.
 5. **Leave nothing running** and no temporary files behind.
 6. **Write it down for a learner.** Each package adds a short plain-language note to
    `docs/learn/`: what it does, why it is needed, and one thing to try.
-7. **Commit locally** when all tests pass, then update PROGRESS.md in the same commit.
+7. **Commit and push** only when all tests pass, with PROGRESS.md updated in the same
+   commit.

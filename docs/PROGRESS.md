@@ -29,6 +29,10 @@ Only the user's own words count. Add a line only when they say yes in a conversa
 | Date | What |
 |---|---|
 | 2026-12-25 | Large multi-session project; keep working automatically after each limit reset |
+| 2026-12-25 | Public repo on the user's GitHub, AGPL-3.0. Automatic sessions may push finished packages once all tests pass |
+| 2026-12-25 | npm packages in this folder: Wrangler, TypeScript, Vitest, and what they depend on |
+| 2026-12-25 | Homebrew: Go, OpenJDK, PostgreSQL 18, and Redis (chosen over Valkey) |
+| 2026-12-25 | Agent tests use headless Claude Haiku (`claude -p`). The Ollama model waits for now: don't download one |
 
 ## Questions waiting for the user
 

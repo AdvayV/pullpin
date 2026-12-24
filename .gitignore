@@ -5,3 +5,6 @@ __pycache__/
 *.pem
 *.key
 /reports/
+/private/
+node_modules/
+.wrangler/

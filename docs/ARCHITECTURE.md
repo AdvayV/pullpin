@@ -28,7 +28,7 @@ stop being safe?"**
 3. Say "I can't tell" when the evidence is weak.
 4. Attach to existing programs without changing their code.
 5. Work for ordinary services and for AI agents.
-6. Cost nothing to run: no paid APIs. AI agents use a free model on this machine.
+6. Need no paid API. Agent tests can use an agent you already have, or a local model.
 
 ## Not goals
 
@@ -161,8 +161,8 @@ The third was chosen.
 - **Python 3.11+, standard library only.** Nothing to install, easy to read.
 - **OpenSSL configuration** to remove algorithms from unchanged programs.
 - **MCP** (stage 2) as the plug for AI agents.
-- **Ollama with an open model** (stage 2). The machine has 16 GB of memory, so the
-  model must be small. Which one gets decided by testing, not by reputation.
+- **Any agent that speaks MCP** (stage 2). First headless Claude Haiku, later an open
+  model running locally.
 
 ## Stages
 
