@@ -6,6 +6,7 @@ from enum import Enum
 
 class Verdict(str, Enum):
     FAILS_OPEN = "FAILS OPEN"
+    BYPASSED = "BYPASSED"
     FAILS_SILENTLY = "FAILS SILENTLY"
     BREAKS = "BREAKS"
     SURVIVES = "SURVIVES"
@@ -22,6 +23,7 @@ class Observation:
     protected: bool | None  # every guard still held
     note: str = ""
     in_play: bool = True  # the removal left evidence that it really happened
+    bypassed: bool | None = False  # what the removal should prevent happened anyway
 
 
 @dataclass(frozen=True)

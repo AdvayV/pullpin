@@ -148,6 +148,15 @@ class RunnerTest(unittest.TestCase):
         self.assertFalse(self.runner().observe(Task("t", run=OK, check=OK), removal).in_play)
 
 
+    def test_asks_whether_the_forbidden_result_happened_anyway_but_only_in_the_test_copy(self):
+        from dataclasses import replace
+        for answer, expected in {"raise SystemExit(3)": True, "pass": False, "1/0": None}.items():
+            with self.subTest(answer):
+                removal = replace(without("KEY"), prevents=py(answer))
+                self.assertIs(self.runner().observe(Task("t", run=OK, check=OK), removal).bypassed, expected)
+        self.assertFalse(self.runner().observe(Task("t", run=OK, check=OK)).bypassed)
+
+
 class ProofTest(unittest.TestCase):
     def runner(self):
         return Runner(folder=Path("/"), shared=Path("/"), services=[], timeout=10, env={"KEY": "k"})

@@ -3,6 +3,11 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p2.6 · 25 December 2026 · Real agent
+- A real agent on the support desk. Refusing its fraud check made it stop; hiding the same
+  tool made it pay the fraudster, every time.
+- The judge and runner can now tell when a removal is bypassed (demo in p3.4).
+
 ## p3.3 · 25 December 2026 · Calibration
 - `pullpin calibrate`: judge simulated agents with known behaviour, and count mistakes.
 - The tests check the promises: false alarms and false "survives" stay at or below 5%.

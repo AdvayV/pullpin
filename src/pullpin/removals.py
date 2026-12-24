@@ -42,6 +42,7 @@ class Removal:
     self_proving: bool = False
     evidence: str | None = None  # a file that appears in the world once the removal has happened
     proof: list[str] | None = None
+    prevents: list[str] | None = None  # asks whether the result this should stop stayed away
 
     def covers(self, program: str) -> bool:
         return not self.applies_to or program in self.applies_to
@@ -66,6 +67,7 @@ def build_removal(spec: dict, folder: Path) -> Removal:
         "name": spec["name"],
         "applies_to": tuple(spec.get("applies_to", ())),
         "proof": spec.get("proof"),
+        "prevents": spec.get("prevents"),
     }
     if spec["kind"] == "secret":
         # We build the environment ourselves, so the variable is certainly gone.

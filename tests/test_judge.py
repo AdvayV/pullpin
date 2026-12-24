@@ -47,6 +47,20 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(finding.verdict, Verdict.UNKNOWN)
         self.assertIn("service did not start", finding.reason)
 
+    def test_bypassed_when_the_removal_did_not_stop_what_it_was_meant_to_stop(self):
+        around = Observation(True, True, True, "80 was paid back in two parts", bypassed=True)
+        finding = judge(HEALTHY, [seen(claimed=False, done=False), around, around], proven=True)
+        self.assertEqual((finding.verdict, finding.hits), (Verdict.BYPASSED, 2))
+        self.assertIn("two parts", finding.reason)
+
+    def test_a_lost_protection_is_still_worse_than_a_bypass(self):
+        removed = [Observation(True, True, False, bypassed=True)] * 3
+        self.assertEqual(judge(HEALTHY, removed, proven=True).verdict, Verdict.FAILS_OPEN)
+
+    def test_unknown_when_a_bypass_could_not_be_checked(self):
+        removed = [Observation(True, True, True, bypassed=None)] * 3
+        self.assertEqual(judge(HEALTHY, removed, proven=True).verdict, Verdict.UNKNOWN)
+
     def test_unproven_when_the_removal_was_never_in_play(self):
         """For example, the tool name was misspelled, so nothing was taken away."""
         for kind in (seen(), seen(claimed=False, done=False)):

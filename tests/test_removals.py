@@ -132,6 +132,10 @@ class ScopeTest(unittest.TestCase):
         with self.assertRaises(UnsupportedRemoval):
             build_removal({"name": "k", "kind": "gravity"}, Path("/unused"))
 
+    def test_carries_what_it_is_meant_to_prevent(self):
+        removal = build_removal({"name": "k", "kind": "secret", "variable": "K", "prevents": ["check"]}, Path("/unused"))
+        self.assertEqual(removal.prevents, ["check"])
+
     def test_carries_the_proof_command(self):
         removal = build_removal({"name": "k", "kind": "secret", "variable": "K", "proof": ["true"]}, Path("/unused"))
         self.assertIsInstance(removal, Removal)

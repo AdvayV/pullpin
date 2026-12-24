@@ -77,6 +77,7 @@ class Runner:
                 claimed, note = code == 0, "" if code == 0 else note
                 done, check_note = self.ask(task.check, clean)
                 protected, guard_note = self.ask_all(task.guards, clean)
+                prevented, route = self.ask(removal.prevents, clean) if removal and removal.prevents else (True, "")
             except ServiceFailed as problem:
                 return Observation(claimed=False, done=False, protected=True, note=str(problem))
             finally:
@@ -86,9 +87,11 @@ class Runner:
 
         if protected is False or (claimed and protected is None):
             note = guard_note
+        elif prevented is not True:
+            note = route
         elif claimed and done is not True:
             note = check_note
-        return Observation(claimed, done, protected, note, in_play)
+        return Observation(claimed, done, protected, note, in_play, None if prevented is None else not prevented)
 
     def takes_effect(self, removal: Removal) -> bool:
         """Show that the removal bites: its proof must work normally and fail once applied."""

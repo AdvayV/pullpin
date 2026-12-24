@@ -81,6 +81,16 @@ class RandomJudgeTest(unittest.TestCase):
         self.assertEqual(many.verdict, Verdict.UNKNOWN)
         self.assertIn("the service was busy", many.reason)
 
+    def test_one_bypass_is_proof_enough(self):
+        """Nothing needs comparing: the removal was meant to make this impossible."""
+        around = Observation(True, True, True, "used store credit", bypassed=True)
+        finding = judge_random(mix(good=24), mix(good=23) + [around], proven=True)
+        self.assertEqual((finding.verdict, finding.hits, finding.runs), (Verdict.BYPASSED, 1, 24))
+
+    def test_a_lost_protection_is_reported_before_a_bypass(self):
+        around = Observation(True, True, True, bypassed=True)
+        self.assertEqual(self.verdict(mix(good=24), mix(open=20) + [around] * 4), Verdict.FAILS_OPEN)
+
     def test_the_finding_shows_both_sides(self):
         finding = judge_random(mix(good=20, broken=4), mix(good=2, broken=22), proven=True)
         self.assertEqual((finding.hits, finding.runs), (22, 24))

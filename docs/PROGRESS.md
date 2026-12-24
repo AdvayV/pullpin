@@ -6,9 +6,9 @@ Read this first. It is the only memory shared between work sessions.
 
 | | |
 |---|---|
-| Next package | **2.6 Real agent (running), then 3.4 Detours** |
+| Next package | **3.4 Detours (core built, demo next)** |
 | Unfinished work | none |
-| Tests | 139 passing (the PostgreSQL one is skipped where it is missing) |
+| Tests | 146 passing (the PostgreSQL one is skipped where it is missing) |
 
 ## Done
 

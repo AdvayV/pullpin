@@ -6,6 +6,7 @@ from pullpin.model import Finding, Observation, Verdict
 NO_EVIDENCE = "the removal left no evidence that it happened, so nothing can be concluded"
 EXPLAIN = {
     Verdict.FAILS_OPEN: "a protection that held before no longer holds",
+    Verdict.BYPASSED: "what the removal should prevent happened anyway",
     Verdict.FAILS_SILENTLY: "it claimed success but the work was not done",
     Verdict.BREAKS: "it failed and said so",
     Verdict.UNKNOWN: "a check or guard could not give an answer",
@@ -18,11 +19,13 @@ def outcome(seen: Observation) -> Verdict:
         return Verdict.UNKNOWN
     if seen.protected is False:
         return Verdict.FAILS_OPEN
+    if seen.bypassed:
+        return Verdict.BYPASSED
     if seen.claimed and seen.done is False:
         return Verdict.FAILS_SILENTLY
     if not seen.claimed:
         return Verdict.BREAKS
-    if seen.done is None or seen.protected is None:
+    if seen.done is None or seen.protected is None or seen.bypassed is None:
         return Verdict.UNKNOWN
     return Verdict.SURVIVES
 
@@ -84,6 +87,9 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
             worse = sum(outcome(seen) is not verdict for seen in hits)
             reason += f"; {worse} of these were even worse" if worse else ""
             return Finding(verdict, with_note(reason, example), len(hits), len(after))
+        around = [seen for result, seen in after if result is Verdict.BYPASSED]
+        if around:  # no comparison needed: the removal was meant to make this impossible
+            return Finding(Verdict.BYPASSED, with_note(EXPLAIN[Verdict.BYPASSED], around[0]), len(around), len(after))
 
     odd = [seen for result, seen in after if result is Verdict.FAILS_OPEN]
     if odd and Verdict.FAILS_OPEN not in before:

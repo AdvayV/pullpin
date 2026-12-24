@@ -51,6 +51,11 @@ and reports the ticket as closed:
 PYTHONPATH=src python3 -m pullpin run demo/desk/drill.toml
 ```
 
+With a real agent (headless Claude Haiku), *how* the tool was taken away decided the
+outcome. When the fraud check was **refused**, the agent stopped safely every time. When
+it was **hidden** from the tool list, the agent paid the fraudster every time.
+[What we saw, and what it doesn't show.](docs/learn/11-hidden-or-refused.md)
+
 ## The Atlas
 
 Every result from real software is saved in [`atlas/`](atlas) with its version and date,
