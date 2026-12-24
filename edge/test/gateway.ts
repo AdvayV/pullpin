@@ -1,9 +1,10 @@
 // Runs the real Worker in Cloudflare's local simulator, with a pretend outside world.
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { build } from "esbuild";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 
 export const REAL_KEY = "real-desk-key", STAND_IN = "stand-in-for-support", APPROVER = "asha-approves";
+export const signer = generateKeyPairSync("ed25519");
 export const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
 export interface Seen { method: string; url: string; headers: Record<string, string>; body: any; raw: string }
@@ -28,7 +29,7 @@ export async function gateway(agent: object = {}, answer?: Answer, options: { re
   };
   const worker = new Miniflare(convertV4MiniflareOptions({
     modules: true, script: bundle.outputFiles[0]!.text, compatibilityDate: "2026-12-01", compatibilityFlags: ["nodejs_compat"],
-    bindings: { CONFIG: JSON.stringify(config), DESK_KEY: REAL_KEY },
+    bindings: { CONFIG: JSON.stringify(config), DESK_KEY: REAL_KEY, SIGNING_KEY: signer.privateKey.export({ type: "pkcs8", format: "der" }).toString("base64") },
     ...(options.records === false ? {} : { durableObjects: { RECORDS: { className: "Records", useSQLite: true } } }),
     async outboundService(request: any) {
       const text = await request.text();

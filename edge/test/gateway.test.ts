@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "vitest";
-import { APPROVER, gateway, REAL_KEY, sha, STAND_IN, tools } from "./gateway";
+import { verify } from "node:crypto";
+import { APPROVER, gateway, REAL_KEY, sha, signer, STAND_IN, tools } from "./gateway";
 
 const open: { stop(): Promise<void> }[] = [];
 const start = async (...options: Parameters<typeof gateway>) => {
@@ -299,4 +300,16 @@ test("an approved action is refused if what it was based on has changed", async 
   expect(late.isError).toBe(true);
   expect(late.content[0].text).toContain("changed");
   expect(changed.seen.some((s) => s.body.params?.name === "refund")).toBe(false);
+});
+
+// --- receipts ---------------------------------------------------------------------------------
+
+test("a receipt fixes how many records there are and what the last one is", async () => {
+  const { ask, call } = await start();
+  await call("read_order", {});
+  const records = (await ask("/records/support", undefined, APPROVER)).json;
+  const { text, signature } = (await ask("/receipt/support", undefined, APPROVER)).json;
+  expect(JSON.parse(text)).toMatchObject({ agent: "support", count: 2, last: records[1].hash });
+  expect(verify(null, Buffer.from(text), signer.publicKey, Buffer.from(signature, "hex"))).toBe(true);
+  expect((await ask("/receipt/support")).status).toBe(401);
 });

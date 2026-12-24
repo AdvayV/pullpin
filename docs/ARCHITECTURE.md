@@ -158,6 +158,7 @@ Two rules keep this honest:
 | `copydb.py` | Copies a SQLite database at one moment | nothing; runs on its own |
 | `advise.py` | Turns verdicts into advice: what can go, what must stay, and why | `drill`, `report` |
 | `growth.py` | Notices when a change to the gateway's settings widens access | nothing |
+| `proof.py` | Checks records and receipts, compares them with real systems, finds dead rules | nothing |
 | `atlas.py` | Saves dated results and compares them | `drill`, `report`, `runner` |
 | `cli.py` | `pullpin run`, `record` and `atlas` | `drill`, `report`, `atlas` |
 

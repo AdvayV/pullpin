@@ -629,3 +629,45 @@ file = "src/pullpin/cli.py"
 find = "return 1 if found else 0"
 replace = "return 0"
 tests = ["test_growth"]
+
+[[breakage]]
+name = "proof: a changed record goes unseen"
+file = "src/pullpin/proof.py"
+find = "elif sha256(text.encode()).hexdigest() != record[\"hash\"]:"
+replace = "elif False:"
+tests = ["test_proof"]
+
+[[breakage]]
+name = "proof: accepts any signature"
+file = "src/pullpin/proof.py"
+find = "if checked.returncode:"
+replace = "if False:"
+tests = ["test_proof"]
+
+[[breakage]]
+name = "proof: a rewritten past goes unseen"
+file = "src/pullpin/proof.py"
+find = "if records[said[\"count\"] - 1][\"hash\"] != said[\"last\"]:"
+replace = "if False:"
+tests = ["test_proof"]
+
+[[breakage]]
+name = "proof: invented actions go unseen"
+file = "src/pullpin/proof.py"
+find = "for one in (happened - recorded).elements()]"
+replace = "for one in ()]"
+tests = ["test_proof"]
+
+[[breakage]]
+name = "proof: calls an unused lock useless"
+file = "src/pullpin/proof.py"
+find = "        elif rule[\"how\"] == \"refused\":\n"
+replace = "        elif rule[\"how\"] == \"refused\":\n            found.append((rule, \"never used\"))\n"
+tests = ["test_proof"]
+
+[[breakage]]
+name = "edge: the receipt counts wrong"
+file = "edge/src/index.ts"
+find = "count: entries.length,"
+replace = "count: entries.length - 1,"
+tests = ["gateway"]

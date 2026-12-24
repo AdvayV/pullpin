@@ -7,6 +7,7 @@
 //   POST /veto                a person stops an action that is waiting out its delay
 //   POST /remove, /restore    a person takes a tool away, or gives it back
 //   GET  /records/AGENT       a person reads everything an agent did
+//   GET  /receipt/AGENT       a signed note of how many records there are and what the last one is
 
 import { type Agent, type Config, type Env, holder, Refusal, type Server, sha256 } from "./config";
 import { type Action, type Entry, type Needs, Records } from "./records";
@@ -46,6 +47,7 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
 
   const by = holder(request, Object.entries(config.approvers)); // everything else is for people
   if (area === "records" && config.agents[name]) return Response.json(await recordsOf(env, name).entries());
+  if (area === "receipt" && config.agents[name]) return Response.json(await receipt(env, name));
   if (area === "pending") {
     const waiting = await Promise.all(Object.keys(config.agents).map(async (agent) =>
       (await recordsOf(env, agent).pending()).map((action) => ({ agent, ...action }))));
@@ -62,6 +64,17 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
     if (["approve", "veto", "remove", "restore"].includes(area ?? "")) return Response.json({ done: area, by });
   }
   throw new Refusal(404, "no such page");
+}
+
+/** Keep receipts somewhere else. Then nobody can rewrite the records, not even whoever runs this. */
+async function receipt(env: Env, agent: string): Promise<{ text: string; signature: string }> {
+  if (typeof env.SIGNING_KEY !== "string") throw new Refusal(501, "this gateway has no signing key");
+  const entries = await recordsOf(env, agent).entries();
+  const text = JSON.stringify({ agent, count: entries.length, last: entries.at(-1)?.hash ?? "", time: Date.now() });
+  const raw = Uint8Array.from(atob(env.SIGNING_KEY), (letter) => letter.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", raw, { name: "Ed25519" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("Ed25519", key, new TextEncoder().encode(text)));
+  return { text, signature: [...signature].map((byte) => byte.toString(16).padStart(2, "0")).join("") };
 }
 
 interface Visit { env: Env; who: string; agent: Agent; name: string; server: Server }
@@ -143,7 +156,7 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
   let result: any;
   try { result = JSON.parse(answer.text); } catch { result = {}; }
   const said = (result.result?.content ?? []).map((part: any) => part.text ?? "").join("\n").slice(0, 2000);
-  await note(visit, { server: name, tool, outcome: result.error || result.result?.isError ? "failed" : "done", said });
+  await note(visit, { ...action, outcome: result.error || result.result?.isError ? "failed" : "done", said });
   return reply(answer);
 }
 

@@ -3,6 +3,11 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p8.3 · 25 December 2026 · Proof
+- Signed receipts, and `pullpin verify` to check records against them.
+- Compare the gateway's records with the real system's ledger, both ways.
+- Find rules that do nothing: the tool is gone, or another rule already covers it.
+
 ## p7.5 · 25 December 2026 · Control
 - Take a tool away while the gateway runs, with a trial that undoes itself if needed.
 - Shared budgets, a pause with a veto before irreversible actions, and a recheck that

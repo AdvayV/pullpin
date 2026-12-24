@@ -7,6 +7,7 @@ from pathlib import Path
 from pullpin import advise, atlas, calibration
 from pullpin.drill import DrillError, load_drill, run_drill
 from pullpin.growth import growth
+from pullpin.proof import check_chain, check_receipt
 from pullpin.report import as_json, as_text
 
 
@@ -40,6 +41,12 @@ def main(arguments: list[str] | None = None) -> int:
     grown.add_argument("new", type=Path)
     grown.set_defaults(do=growth_command)
 
+    verify = commands.add_parser("verify", help="check that the gateway's records were not changed")
+    verify.add_argument("records", type=Path)
+    verify.add_argument("--receipt", type=Path, help="a receipt from /receipt/AGENT, kept somewhere else")
+    verify.add_argument("--key", type=Path, help="the gateway's public key, needed with --receipt")
+    verify.set_defaults(do=verify_command)
+
     options = parser.parse_args(arguments)
     try:
         return options.do(options) or 0
@@ -64,6 +71,18 @@ def record_command(options) -> None:
     if before:
         changes = atlas.differences(before, entry)
         print("changed since last time:\n  " + "\n  ".join(changes) if changes else "same verdicts as last time")
+
+
+def verify_command(options) -> int:
+    records = json.loads(options.records.read_text())
+    if options.receipt:
+        if not options.key:
+            raise DrillError("--receipt needs --key")
+        problems = check_receipt(records, json.loads(options.receipt.read_text()), options.key)
+    else:
+        problems = check_chain(records)
+    print("\n".join(problems) or f"{len(records)} records, none changed" + ("" if options.receipt else " (without a receipt, a full rewrite would go unseen)"))
+    return 1 if problems else 0
 
 
 def growth_command(options) -> int:
