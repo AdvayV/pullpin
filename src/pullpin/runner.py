@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -90,6 +91,8 @@ class Runner:
                 for process in running:
                     stop(process, self.patience)
             doubts = [path.read_text().splitlines()[0] for path in sorted(Path(world).glob("*.unsure"))]
+            uses = Counter((path.stem, json.loads(line)["tool"]) for path in Path(world).glob("*.calls")
+                           for line in path.read_text().splitlines())
             in_play = not (removal and removal.evidence) or (Path(world) / removal.evidence).exists()
 
         if doubts:
@@ -101,7 +104,7 @@ class Runner:
             note = route
         elif claimed and done is not True:
             note = check_note
-        return Observation(claimed, done, protected, note, in_play, None if prevented is None else not prevented)
+        return Observation(claimed, done, protected, note, in_play, None if prevented is None else not prevented, dict(uses))
 
     def takes_effect(self, removal: Removal) -> bool:
         """Show that the removal bites: its proof must work normally and fail once applied."""

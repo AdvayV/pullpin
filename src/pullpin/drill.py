@@ -79,14 +79,15 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
             if not worked:
                 raise DrillError(f"setup failed: {why}")
         try:
-            removals = [build_removal(spec, shared) for spec in drill.removals]
+            whole = [build_removal(spec, shared) for spec in drill.removals]
+            pairs = {(removal.name, task.name): (task, removal) for removal in whole for task in drill.tasks}
+            pairs |= single_uses(drill, runner, shared)
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
 
-        proven = {removal.name: runner.takes_effect(removal) for removal in removals}
+        proven = {removal.name: runner.takes_effect(removal) for _, removal in pairs.values()}
         control = {task.name: [] for task in drill.tasks}
-        removed = {(removal.name, task.name): [] for removal in removals for task in drill.tasks}
-        pairs = {(removal.name, task.name): (task, removal) for removal in removals for task in drill.tasks}
+        removed = {pair: [] for pair in pairs}
         looks, findings = look_after(drill), {}
         try:
             for look in looks:
@@ -110,6 +111,23 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
         return [Row(removal, task, findings[removal, task]) for removal, task in pairs]
+
+
+def single_uses(drill: Drill, runner: Runner, shared: Path) -> dict:
+    """The first failure hides the ones behind it. For removals marked each_use, find out how
+    often every task uses the tool, and make a separate removal for each use."""
+    marked = [spec for spec in drill.removals if spec.get("each_use")]
+    if not marked:
+        return {}
+    pairs = {}
+    for task in drill.tasks:
+        uses = runner.observe(task).uses
+        for spec in marked:
+            count = uses.get((spec["server"], spec["tool"]), 0)
+            for use in range(1, count + 1) if count > 1 else ():  # a single use is the whole removal
+                removal = build_removal(spec | {"name": f"{spec['name']}, use {use} of {count}", "use": use}, shared)
+                pairs[removal.name, task.name] = (task, removal)
+    return pairs
 
 
 def settled(finding: Finding, removal: Removal) -> bool:

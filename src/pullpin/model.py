@@ -1,6 +1,6 @@
 """Plain data shared by the other modules."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 
@@ -24,6 +24,7 @@ class Observation:
     note: str = ""
     in_play: bool = True  # the removal left evidence that it really happened
     bypassed: bool | None = False  # what the removal should prevent happened anyway
+    uses: dict = field(default_factory=dict, compare=False)  # how often each (server, tool) was used
     sure: bool = True  # False if a replay had to answer something it never recorded
 
 

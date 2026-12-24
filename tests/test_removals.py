@@ -97,6 +97,11 @@ class ToolRemovalTest(unittest.TestCase):
             rules = json.loads(self.build(how=how).apply({})["PULLPIN_RULES"])
             self.assertEqual(rules, [{"server": "desk", "tool": "refund", "how": how}])
 
+    def test_can_mean_one_single_use(self):
+        self.assertEqual(json.loads(self.build(how="refused", use=2).apply({})["PULLPIN_RULES"])[0]["use"], 2)
+        with self.assertRaises(UnsupportedRemoval):
+            self.build(how="hidden", use=2)  # a tool can't be missing from the list only sometimes
+
     def test_must_leave_evidence_that_it_happened(self):
         self.assertEqual(self.build(how="hidden").evidence, "desk.removed")
 

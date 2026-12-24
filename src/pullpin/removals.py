@@ -79,6 +79,10 @@ def build_removal(spec: dict, folder: Path) -> Removal:
         rule = {key: spec[key] for key in ("server", "tool", "how")}
         if rule["how"] not in ("hidden", "refused"):
             raise UnsupportedRemoval(f"a tool can be hidden or refused, not {rule['how']}")
+        if "use" in spec:
+            if rule["how"] != "refused":
+                raise UnsupportedRemoval("a single use can only be refused, not hidden")
+            rule["use"] = spec["use"]
         # The relay knows whether the server really has this tool, so it provides the evidence.
         return Removal(set={"PULLPIN_RULES": json.dumps([rule])}, evidence=f"{rule['server']}.removed", self_proving=True, **common)
     if spec["kind"] == "limit":

@@ -178,6 +178,11 @@ class RunnerTest(unittest.TestCase):
         self.assertFalse(self.runner().observe(Task("t", run=reach, check=OK, sealed=True)).claimed)
 
 
+    def test_counts_how_often_each_tool_was_used(self):
+        used = py("import os; open(os.environ['PULLPIN_WORLD'] + '/desk.calls', 'w').write('{\"tool\": \"a\"}\\n' * 2 + '{\"tool\": \"b\"}\\n')")
+        self.assertEqual(self.runner().observe(Task("t", run=used, check=OK)).uses, {("desk", "a"): 2, ("desk", "b"): 1})
+
+
 class ProofTest(unittest.TestCase):
     def runner(self):
         return Runner(folder=Path("/"), shared=Path("/"), services=[], timeout=10, env={"KEY": "k"})

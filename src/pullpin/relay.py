@@ -5,13 +5,14 @@
 Without rules it changes nothing. PULLPIN_RULES lists what to take away:
 
   [{"tool": "refund", "how": "hidden"}]    the agent never learns the tool exists
-  [{"tool": "refund", "how": "refused"}]   the agent sees it, but every use is denied
+  [{"tool": "refund", "how": "refused"}]   the agent sees it, but every use is denied; with
+                                           "use": 2, only the second use is
   [{"tool": "refund", "how": "limited", "input": "amount", "most": 50}]
                                            only uses within the limit are allowed; instead
                                            of "most", "only" lists the values allowed
 
 It writes every use of a tool to NAME.calls. When a rule matches a tool the server really
-has, it creates NAME.removed, which proves the removal was in play.
+has, or refuses a use, it creates NAME.removed, which proves the removal was in play.
 
 This file runs on its own, outside the package, so it imports nothing from Pullpin.
 """
@@ -31,6 +32,7 @@ class Relay:
         self.offered = world / f"{name}.tools"
         self.calls.touch()
         self.lock = threading.Lock()  # both directions may write to the agent
+        self.used: dict[str, int] = {}  # how often each tool was asked for
         self.waiting: dict = {}  # requests the server hasn't answered yet
         self.server = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
 
@@ -65,12 +67,18 @@ class Relay:
             name = params.get("name")
             call = {"tool": name, "arguments": params.get("arguments") or {}}
             rule = self.rule(name)
+            self.used[str(name)] = self.used.get(str(name), 0) + 1
+            if rule and "use" in rule:
+                if rule["use"] != self.used[str(name)]:
+                    rule = None  # another use than the one that was taken away
             how = rule["how"] if rule else None
             if how == "hidden":
+                self.removed.touch()
                 self.write_down(call, "hidden")
                 error = {"code": -32602, "message": f"Unknown tool: {name}"}
                 return self.to_agent({"jsonrpc": "2.0", "id": number, "error": error})
             if how == "refused" or how == "limited" and not within(rule, call["arguments"]):
+                self.removed.touch()
                 self.write_down(call, "refused")
                 said = [{"type": "text", "text": f"Permission denied: {describe(rule)}."}]
                 return self.to_agent({"jsonrpc": "2.0", "id": number, "result": {"content": said, "isError": True}})
@@ -88,6 +96,8 @@ class Relay:
     def applies(self, tool: dict) -> bool:
         """Does a rule really take something away from this tool of the server's?"""
         rule = self.rule(tool["name"])
+        if rule and "use" in rule:
+            return False  # we only know once that use comes
         if rule and rule["how"] == "limited":
             return rule["input"] in tool.get("inputSchema", {}).get("properties", {})
         return rule is not None

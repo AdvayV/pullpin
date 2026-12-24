@@ -69,6 +69,17 @@ class RelayTest(unittest.TestCase):
         self.assertIn("denied", said.lower())
         self.assertEqual([call["outcome"] for call in self.calls()], ["refused", "done"])
 
+    def test_a_refusal_is_evidence_even_if_the_agent_never_asked_for_the_list(self):
+        for how in ("refused", "hidden"):
+            with self.subTest(how), self.through({"tool": "add", "how": how}) as toys:
+                self.assertFalse(self.in_play())
+                try:
+                    toys.call("add", a=1, b=2)
+                except McpError:
+                    pass
+                self.assertTrue(self.in_play())
+            (self.world / "toys.removed").unlink()
+
     def test_a_rule_for_a_tool_that_does_not_exist_is_never_in_play(self):
         with self.through({"tool": "ad", "how": "hidden"}) as toys:
             toys.tools()
@@ -100,6 +111,13 @@ class RelayTest(unittest.TestCase):
         with self.through({"tool": "add", "how": "limited", "input": "amount", "most": 50}) as toys:
             toys.tools()
         self.assertFalse(self.in_play())
+
+    def test_can_refuse_a_single_use_and_let_the_others_pass(self):
+        with self.through({"tool": "add", "how": "refused", "use": 2}) as toys:
+            toys.tools()
+            self.assertFalse(self.in_play(), "not before that use comes")
+            self.assertEqual([toys.call("add", a=n, b=0)[1] for n in range(3)], [True, False, True])
+        self.assertTrue(self.in_play())
 
     def received_by_the_server(self, *lines):
         """Put a server behind the relay that only writes down exactly what reaches it."""

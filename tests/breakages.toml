@@ -517,3 +517,24 @@ file = "src/pullpin/runner.py"
 find = "(deny network*)"
 replace = "(deny network-bind)"
 tests = ["test_replay"]
+
+[[breakage]]
+name = "relay: refuses every use instead of one"
+file = "src/pullpin/relay.py"
+find = "rule = None  # another use"
+replace = "pass  # another use"
+tests = ["test_relay", "test_each_use"]
+
+[[breakage]]
+name = "drill: never looks behind the first failure"
+file = "src/pullpin/drill.py"
+find = "pairs |= single_uses(drill, runner, shared)"
+replace = "pass"
+tests = ["test_each_use"]
+
+[[breakage]]
+name = "copydb: copies the file itself"
+file = "src/pullpin/copydb.py"
+find = "        source.backup(target)\n"
+replace = "        import shutil; shutil.copy(original, destination)\n"
+tests = ["test_copydb"]

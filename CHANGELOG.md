@@ -3,6 +3,11 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p5.5 · 25 December 2026 · Copies and hidden failures
+- `each_use = true`: refuse one use of a tool at a time, to see past the first failure.
+- `copydb.py`: a consistent copy of a SQLite database, even during writes.
+- Fixed: a removal was `UNPROVEN` if the agent never asked for the list of tools.
+
 ## p5.2 · 25 December 2026 · Replay
 - `replay.py`: test an agent on recorded traffic. Writes are caught, never carried out.
 - A question that was never recorded makes the rest a guess, and the verdict `UNKNOWN`.
