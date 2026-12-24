@@ -24,8 +24,15 @@ ssl_conf = tls
 [tls]
 system_default = allowed
 [allowed]
-SignatureAlgorithms = {algorithms}
+{line}
 """
+
+# Java has its own settings: the same removals, written the way Java wants them.
+JAVA_SIGNATURES = {"RSA": "RSA, RSASSA-PSS", "ECDSA": "ECDSA", "EdDSA": "EdDSA, Ed25519, Ed448"}
+JAVA_CONFIG = """jdk.tls.disabledAlgorithms=SSLv3, TLSv1, TLSv1.1, DTLSv1.0, RC4, DES, MD5withRSA, {algorithms}
+jdk.certpath.disabledAlgorithms=MD2, MD5, {algorithms}
+"""
+CLASSIC_GROUPS = {"openssl": "X25519:P-256:P-384:P-521", "java": "x25519,secp256r1,secp384r1,secp521r1"}
 
 
 class UnsupportedRemoval(ValueError):
@@ -74,7 +81,14 @@ def build_removal(spec: dict, folder: Path) -> Removal:
         return Removal(unset=(spec["variable"],), self_proving=True, **common)
     if spec["kind"] == "tls-signature":
         config = write_openssl_config(spec["algorithm"], folder)
-        return Removal(set={"OPENSSL_CONF": str(config)}, **common)
+        java = folder / f"without-{spec['algorithm']}.java"
+        java.write_text(JAVA_CONFIG.format(algorithms=JAVA_SIGNATURES[spec["algorithm"]]))
+        return Removal(set={"OPENSSL_CONF": str(config), "JAVA_TOOL_OPTIONS": f"-Djava.security.properties={java}"}, **common)
+    if spec["kind"] == "post-quantum":
+        config = folder / "without-post-quantum.cnf"
+        config.write_text(OPENSSL_CONFIG.format(line=f"Groups = {CLASSIC_GROUPS['openssl']}"))
+        return Removal(set={"OPENSSL_CONF": str(config), "GODEBUG": "tlsmlkem=0",
+                            "JAVA_TOOL_OPTIONS": f"-Djdk.tls.namedGroups={CLASSIC_GROUPS['java']}"}, **common)
     if spec["kind"] == "tool":
         rule = {key: spec[key] for key in ("server", "tool", "how")}
         if rule["how"] not in ("hidden", "refused"):
@@ -106,5 +120,5 @@ def write_openssl_config(algorithm: str, folder: Path) -> Path:
         raise UnsupportedRemoval(f"can't remove {algorithm}; choose from {', '.join(SIGNATURES)}")
     kept = [name for family, names in SIGNATURES.items() if family != algorithm for name in names]
     path = folder / f"without-{algorithm}.cnf"
-    path.write_text(OPENSSL_CONFIG.format(algorithms=":".join(kept)))
+    path.write_text(OPENSSL_CONFIG.format(line="SignatureAlgorithms = " + ":".join(kept)))
     return path

@@ -6,9 +6,9 @@ Read this first. It is the only memory shared between work sessions.
 
 | | |
 |---|---|
-| Next package | **9.2 Java, Go and post-quantum key exchange** |
+| Next package | **9.3 SSH, then gate 2 and 10.1 Write the method first** |
 | Unfinished work | none |
-| Tests | 264 passing (the PostgreSQL one is skipped where it is missing) |
+| Tests | 272 passing (the PostgreSQL one is skipped where it is missing) |
 
 ## Done
 

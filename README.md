@@ -41,6 +41,16 @@ PYTHONPATH=src python3 -m pullpin run drills/postgres/drill.toml
 
 It starts its own throwaway server and needs PostgreSQL 18 installed.
 
+Three more, each with its limits:
+
+- **Post-quantum protection disappears without a word.** Python, Node, Java, Go and wget
+  all fall back to a classic key exchange, and nothing tells you.
+  [Details.](docs/learn/20-post-quantum.md)
+- **Apache** serves protected pages to strangers when an optional rules file goes missing.
+  [Details.](docs/learn/06-apache.md)
+- **Redis** starts without any password when its password variable isn't set.
+  [Details.](docs/learn/19-redis.md)
+
 ## AI agents too
 
 An agent reaches its tools through short messages, so Pullpin can sit in between and take

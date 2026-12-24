@@ -3,6 +3,12 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p9.2 · 25 December 2026 · Java, Go and post-quantum encryption
+- New removal `post-quantum`, which reaches OpenSSL, Node, Go and Java.
+- The wire tap can tell whether a connection used a post-quantum key exchange.
+- Five programs lose that protection without a word.
+- The RSA switch now reaches Java. Go has none that we could find.
+
 ## p9.1 · 25 December 2026 · Redis
 - Redis drills: a missing password variable leaves it open, a missing users file stops it.
 

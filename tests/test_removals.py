@@ -125,6 +125,23 @@ class LimitTest(unittest.TestCase):
                 self.rule(**extra)
 
 
+class PostQuantumTest(unittest.TestCase):
+    def test_reaches_openssl_go_and_java(self):
+        with tempfile.TemporaryDirectory() as folder:
+            env = build_removal({"name": "pq", "kind": "post-quantum"}, Path(folder)).apply({"GODEBUG": "x=1"})
+            groups = next(line for line in Path(env["OPENSSL_CONF"]).read_text().splitlines() if line.startswith("Groups"))
+        self.assertNotIn("MLKEM", groups)
+        self.assertIn("tlsmlkem=0", env["GODEBUG"])
+        self.assertNotIn("MLKEM", env["JAVA_TOOL_OPTIONS"])
+        self.assertIn("namedGroups", env["JAVA_TOOL_OPTIONS"])
+
+    def test_removing_a_signature_reaches_java_too(self):
+        with tempfile.TemporaryDirectory() as folder:
+            env = build_removal({"name": "x", "kind": "tls-signature", "algorithm": "RSA"}, Path(folder)).apply({})
+            settings = Path(env["JAVA_TOOL_OPTIONS"].split("=", 1)[1]).read_text()
+        self.assertIn("RSASSA-PSS", settings)
+
+
 class ScopeTest(unittest.TestCase):
     def test_applies_to_everything_unless_told_otherwise(self):
         everything = build_removal({"name": "k", "kind": "secret", "variable": "K"}, Path("/unused"))

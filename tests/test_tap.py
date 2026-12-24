@@ -110,3 +110,37 @@ class TapTest(unittest.TestCase):
     def test_gives_no_answer_when_nothing_was_recorded(self):
         code, _ = self.unseen(SECRET.decode())
         self.assertNotIn(code, (0, 3), "silence on the wire proves nothing")
+
+
+def server_hello(group):
+    """The start of a TLS 1.3 server's answer, choosing this key exchange."""
+    share = group.to_bytes(2, "big") + (4).to_bytes(2, "big") + b"key!"
+    extensions = b"\x00\x2b\x00\x02\x03\x04" + b"\x00\x33" + len(share).to_bytes(2, "big") + share
+    body = b"\x03\x03" + bytes(32) + b"\x20" + bytes(32) + b"\x13\x01" + b"\x00" + len(extensions).to_bytes(2, "big") + extensions
+    handshake = b"\x02" + len(body).to_bytes(3, "big") + body
+    return b"\x16\x03\x03" + len(handshake).to_bytes(2, "big") + handshake
+
+
+class QuantumSafeTest(unittest.TestCase):
+    def ask(self, *answers):
+        with tempfile.TemporaryDirectory() as world:
+            wire = Path(world) / "tap.wire"
+            wire.mkdir()
+            for number, answer in enumerate(answers, 1):
+                (wire / f"{number}-received").write_bytes(answer)
+            guard = subprocess.run([sys.executable, TAP, "quantum-safe", "tap"], env=os.environ | {"PULLPIN_WORLD": world}, capture_output=True, text=True)
+            return guard.returncode, guard.stdout.strip()
+
+    def test_reads_which_key_exchange_the_server_chose(self):
+        self.assertEqual(self.ask(server_hello(0x11EC))[0], 0)
+        code, said = self.ask(server_hello(0x001D))
+        self.assertEqual(code, 3)
+        self.assertIn("X25519", said)
+
+    def test_one_weak_connection_among_many_is_enough(self):
+        self.assertEqual(self.ask(server_hello(0x11EC), server_hello(0x0017))[0], 3)
+
+    def test_gives_no_answer_when_there_was_no_tls_to_read(self):
+        for answers in ((), (b"HTTP/1.1 200 OK",), (server_hello(0x11EC)[:20],)):
+            with self.subTest(answers):
+                self.assertNotIn(self.ask(*answers)[0], (0, 3))

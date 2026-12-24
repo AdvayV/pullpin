@@ -1,0 +1,24 @@
+"""Five programs lose their post-quantum key exchange. Does anyone find out?"""
+
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+from pullpin.drill import load_drill, run_drill
+from pullpin.model import Verdict
+
+DRILLS = Path(__file__).parent.parent / "drills"
+
+
+class PostQuantumTest(unittest.TestCase):
+    def test_every_program_carries_on_without_a_word(self):
+        for client in ("python", "node", "java", "go", "wget"):
+            with self.subTest(client):
+                if subprocess.run([sys.executable, DRILLS / "https-clients" / "lab.py", "installed", client]).returncode:
+                    self.skipTest(f"{client} isn't installed")
+                [row] = run_drill(load_drill(DRILLS / "post-quantum" / f"{client}.toml"))
+                if row.finding.verdict is Verdict.UNKNOWN and "only" in row.finding.reason:
+                    self.skipTest(f"this version of {client} has no post-quantum key exchange to lose")
+                self.assertEqual(row.finding.verdict, Verdict.FAILS_OPEN, row.finding.reason)
+                self.assertIn("recorded traffic could be unlocked later", row.finding.reason)

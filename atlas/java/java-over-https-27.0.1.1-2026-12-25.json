@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "java",
+    "version": "27.0.1.1"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "java over HTTPS",
+  "repeat": "python3 -m pullpin run drills/https-clients/java.toml",
+  "findings": [
+    {
+      "removal": "RSA signatures in TLS",
+      "task": "download",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (Exception in thread \"main\" javax.net.ssl.SSLHandshakeException: (handshake_failure) Received fatal alert: handshake_failure)",
+      "hits": 3,
+      "runs": 3
+    },
+    {
+      "removal": "the file of trusted certificates",
+      "task": "download",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (Exception in thread \"main\" java.io.FileNotFoundException: WORLD/trusted.pem (No such file or directory))",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

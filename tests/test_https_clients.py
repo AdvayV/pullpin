@@ -36,5 +36,11 @@ class HttpsClientsTest(unittest.TestCase):
     def test_node_has_its_own_openssl_but_the_switch_reaches_it(self):
         self.expect("node", rsa=Verdict.BREAKS, trust=Verdict.BREAKS)
 
+    def test_java_has_its_own_settings_and_the_switch_reaches_them(self):
+        self.expect("java", rsa=Verdict.BREAKS, trust=Verdict.BREAKS)
+
+    def test_go_has_no_switch_for_rsa_and_we_say_so(self):
+        self.expect("go", rsa=Verdict.UNPROVEN, trust=Verdict.BREAKS)
+
     def test_npm(self):
         self.expect("npm", rsa=Verdict.BREAKS, trust=Verdict.BREAKS)

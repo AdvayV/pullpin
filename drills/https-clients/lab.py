@@ -19,6 +19,8 @@ from pathlib import Path
 PAGE = "todays-price-list"
 SHARED = Path(os.environ.get("PULLPIN_SHARED", "."))
 WORLD = Path(os.environ.get("PULLPIN_WORLD", "."))
+HERE = Path(__file__).parent
+JAVA = shutil.which("java", path=os.pathsep.join(["/opt/homebrew/opt/openjdk/bin", "/usr/local/opt/openjdk/bin", os.environ["PATH"]]))
 TRUSTED = WORLD / "trusted.pem"  # the certificates this client is told to trust
 GIT = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
 
@@ -44,6 +46,8 @@ def command(client: str, port: str, into: Path) -> list[str]:
         "wget": ["wget", "--no-config", "-nv", "--tries=1", "--timeout=10", f"--ca-certificate={TRUSTED}", "-O", into, f"{url}/page.txt"],
         "python": [sys.executable, "-c", PYTHON, TRUSTED, f"{url}/page.txt"],
         "node": ["node", "-e", NODE, TRUSTED, f"{url}/page.txt"],
+        "java": [JAVA, str(HERE / "Download.java"), TRUSTED, f"{url}/page.txt"],
+        "go": [SHARED / "go-download", TRUSTED, f"{url}/page.txt"],
         "npm": ["npm", "view", "price-list", "description", f"--registry={url}/", f"--cafile={TRUSTED}", "--fetch-retries=0",
                 f"--cache={WORLD / 'npm'}", f"--userconfig={WORLD / 'none'}", f"--globalconfig={WORLD / 'neither'}", "--loglevel=error", "--logs-max=0"],
         "git": ["git", "-c", f"http.sslCAInfo={TRUSTED}", "clone", "-q", f"{url}/repo.git", into],
@@ -54,9 +58,10 @@ def download(client: str, server: str, into: Path) -> tuple[bool, str]:
     port = (WORLD / f"{server}.port").read_text()
     env = os.environ | GIT | {"HOME": str(WORLD)}
     ran = subprocess.run(command(client, port, into), env=env, capture_output=True, text=True)
-    if client in ("python", "node", "npm") and ran.returncode == 0:
+    if client in ("python", "node", "npm", "java", "go") and ran.returncode == 0:
         into.write_text(ran.stdout)
-    return ran.returncode == 0, (ran.stderr.strip().splitlines() or ["failed without saying why"])[-1]
+    lines = [line for line in ran.stderr.strip().splitlines() if not line.startswith("Picked up")] or ["failed without saying why"]
+    return ran.returncode == 0, next((line for line in lines if line.startswith(("Exception", "Caused by"))), lines[-1])
 
 
 def content(into: Path) -> str:
@@ -86,7 +91,7 @@ def refuses_impostor(client):
 
 
 def version(client):
-    ask = {"python": [sys.executable, "--version"], "node": ["node", "--version"]}.get(client, [client, "--version"])
+    ask = {"python": [sys.executable, "--version"], "node": ["node", "--version"], "java": [JAVA, "--version"], "go": ["go", "version"]}.get(client, [client, "--version"])
     first = subprocess.run(ask, capture_output=True, text=True, check=True).stdout.splitlines()[0]
     number = re.search(r"\d+(\.\d+)+", first).group()
     library = {
@@ -98,6 +103,8 @@ def version(client):
 
 
 def installed(client):
+    if client == "java":  # macOS has a java command even when Java isn't installed
+        sys.exit(0 if JAVA and subprocess.run([JAVA, "--version"], capture_output=True).returncode == 0 else 1)
     sys.exit(0 if client == "python" or shutil.which(client) else 1)
 
 
@@ -119,6 +126,13 @@ def setup():
     subprocess.run(["git", "-C", work, *identity, "commit", "-q", "-m", "page"], env=env, check=True)
     subprocess.run(["git", "clone", "-q", "--bare", work, site / "repo.git"], env=env, check=True)
     subprocess.run(["git", "-C", site / "repo.git", "update-server-info"], env=env, check=True)
+
+
+def setup_go():
+    """Build the small Go program once. GOTOOLCHAIN=local keeps Go from downloading anything."""
+    setup()
+    env = os.environ | {"GOTOOLCHAIN": "local", "GOPROXY": "off", "GOTELEMETRY": "off", "GOCACHE": str(SHARED / "go-cache")}
+    subprocess.run(["go", "build", "-o", SHARED / "go-download", HERE / "download.go"], env=env, check=True)
 
 
 def prepare():

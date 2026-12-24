@@ -678,3 +678,24 @@ file = "drills/redis/cache.py"
 find = "\"--requirepass\", os.environ.get(\"REDIS_PASSWORD\", \"\")"
 replace = "\"--requirepass\", os.environ[\"REDIS_PASSWORD\"]"
 tests = ["test_redis_drill"]
+
+[[breakage]]
+name = "tap: every key exchange is quantum safe"
+file = "src/pullpin/tap.py"
+find = "weak = [group for group in chosen if group not in POST_QUANTUM]"
+replace = "weak = []"
+tests = ["test_tap"]
+
+[[breakage]]
+name = "tap: no TLS counts as quantum safe"
+file = "src/pullpin/tap.py"
+find = "    if not chosen:\n"
+replace = "    if False:\n"
+tests = ["test_tap"]
+
+[[breakage]]
+name = "removal: post-quantum doesn't reach Go"
+file = "src/pullpin/removals.py"
+find = "\"GODEBUG\": \"tlsmlkem=0\""
+replace = "\"GODEBUG\": \"\""
+tests = ["test_removals"]
