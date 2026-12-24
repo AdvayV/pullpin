@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,6 +58,22 @@ class RunnerTest(unittest.TestCase):
         seen = self.runner(timeout=0.5).observe(Task("t", run=py("import time; time.sleep(60)"), check=OK))
         self.assertFalse(seen.claimed)
         self.assertIn("timed out", seen.note)
+
+    def test_a_failed_preparation_says_nothing_about_the_removal(self):
+        runner = Runner(folder=self.shared, shared=self.shared, services=[], env={"KEY": "k"}, prepare=py("raise SystemExit('disk full')"))
+        seen = runner.observe(Task("t", run=OK, check=OK), without("KEY"))
+        self.assertIsNone(seen.claimed)
+        self.assertIn("disk full", seen.note)
+
+    def test_a_helper_left_behind_cannot_serve_the_next_round(self):
+        """Like a password agent that keeps running and remembers the key that was taken away."""
+        helper = "import pathlib, subprocess, sys; pathlib.Path(sys.argv[1]).write_text(str(subprocess.Popen(['sleep', '60'], stdin=-3, stdout=-3, stderr=-3).pid))"
+        left = self.shared / "helper"
+        for where in ("run", "check", "prepare"):
+            commands = {"run": OK, "check": OK, "prepare": None} | {where: [*py(helper), str(left)]}
+            Runner(folder=self.shared, shared=self.shared, services=[], prepare=commands.pop("prepare")).observe(Task("t", **commands))
+            with self.subTest(where), self.assertRaises(ProcessLookupError):
+                os.kill(int(left.read_text()), 0)
 
     def test_a_what_if_runs_the_program_again_so_it_feels_the_removal(self):
         """Would it have accepted an impostor? That depends on a setting, and the setting is what's gone."""

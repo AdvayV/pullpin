@@ -140,6 +140,22 @@ class QuantumSafeTest(unittest.TestCase):
     def test_one_weak_connection_among_many_is_enough(self):
         self.assertEqual(self.ask(server_hello(0x11EC), server_hello(0x0017))[0], 3)
 
+    def test_an_older_tls_version_is_never_quantum_safe(self):
+        body = b"\x03\x03" + bytes(32) + b"\x00" + b"\xc0\x2f\x00" + b"\x00\x05\xff\x01\x00\x01\x00"  # TLS 1.2: no key share here
+        old = b"\x16\x03\x03" + (len(body) + 4).to_bytes(2, "big") + b"\x02" + len(body).to_bytes(3, "big") + body
+        for answers in ((old,), (server_hello(0x11EC), old)):
+            code, said = self.ask(*answers)
+            self.assertEqual(code, 3)
+            self.assertIn("TLS 1.2", said)
+
+    def test_one_unreadable_connection_means_no_answer(self):
+        self.assertNotIn(self.ask(server_hello(0x11EC), b"HTTP/1.1 200 OK")[0], (0, 3))
+        self.assertNotIn(self.ask(server_hello(0x11EC), server_hello(0x11EC)[:20])[0], (0, 3))
+
+    def test_connections_that_came_to_nothing_do_not_matter(self):
+        alert = b"\x15\x03\x03\x00\x02\x02\x28"
+        self.assertEqual(self.ask(server_hello(0x11EC), b"", alert)[0], 0)
+
     def test_gives_no_answer_when_there_was_no_tls_to_read(self):
         for answers in ((), (b"HTTP/1.1 200 OK",), (server_hello(0x11EC)[:20],)):
             with self.subTest(answers):

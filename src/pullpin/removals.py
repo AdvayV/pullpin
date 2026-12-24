@@ -11,9 +11,11 @@ from pathlib import Path, PurePosixPath
 
 # TLS signature algorithms OpenSSL may use, grouped by the key type they need.
 SIGNATURES = {
-    "RSA": ["RSA-PSS+SHA256", "RSA-PSS+SHA384", "RSA-PSS+SHA512", "RSA+SHA256", "RSA+SHA384", "RSA+SHA512"],
+    "RSA": ["RSA-PSS+SHA256", "RSA-PSS+SHA384", "RSA-PSS+SHA512", "RSA+SHA256", "RSA+SHA384", "RSA+SHA512",
+            "?rsa_pss_pss_sha256", "?rsa_pss_pss_sha384", "?rsa_pss_pss_sha512"],  # ? means: skip it if you don't know it
     "ECDSA": ["ECDSA+SHA256", "ECDSA+SHA384", "ECDSA+SHA512"],
     "EdDSA": ["ed25519", "ed448"],
+    "ML-DSA": ["?mldsa44", "?mldsa65", "?mldsa87"],
 }
 
 # Node carries its own OpenSSL and only reads the section called nodejs_conf.
@@ -28,11 +30,18 @@ system_default = allowed
 """
 
 # Java has its own settings: the same removals, written the way Java wants them.
-JAVA_SIGNATURES = {"RSA": "RSA, RSASSA-PSS", "ECDSA": "ECDSA", "EdDSA": "EdDSA, Ed25519, Ed448"}
-JAVA_CONFIG = """jdk.tls.disabledAlgorithms=SSLv3, TLSv1, TLSv1.1, DTLSv1.0, RC4, DES, MD5withRSA, {algorithms}
-jdk.certpath.disabledAlgorithms=MD2, MD5, {algorithms}
+JAVA_SIGNATURES = {"RSA": "RSA, RSASSA-PSS", "ECDSA": "ECDSA", "EdDSA": "EdDSA, Ed25519, Ed448", "ML-DSA": "ML-DSA"}
+# These lists replace Java's own, so they start with everything Java 27 refuses by itself.
+JAVA_CONFIG = """jdk.tls.disabledAlgorithms=SSLv3, TLSv1, TLSv1.1, DTLSv1.0, RC4, DES, MD5withRSA, DH keySize < 1024, \
+EC keySize < 224, 3DES_EDE_CBC, anon, NULL, ECDH, TLS_RSA_*, {algorithms}
+jdk.certpath.disabledAlgorithms=MD2, MD5, SHA1 jdkCA & usage TLSServer, RSA keySize < 1024, DSA keySize < 1024, \
+EC keySize < 224, SHA1 usage SignedJAR & denyAfter 2019-01-01, {algorithms}
 """
 CLASSIC_GROUPS = {"openssl": "X25519:P-256:P-384:P-521", "java": "x25519,secp256r1,secp384r1,secp521r1"}
+
+
+# Variables that hold several settings, and what stands between them. Ours is added to what is there.
+JOINED = {"JAVA_TOOL_OPTIONS": " ", "GODEBUG": ","}
 
 
 class UnsupportedRemoval(ValueError):
@@ -55,7 +64,9 @@ class Removal:
         return not self.applies_to or program in self.applies_to
 
     def apply(self, env: dict[str, str]) -> dict[str, str]:
-        return {key: value for key, value in env.items() if key not in self.unset} | self.set
+        kept = {key: value for key, value in env.items() if key not in self.unset}
+        ours = {key: f"{kept[key]}{JOINED[key]}{value}" if kept.get(key) and key in JOINED else value for key, value in self.set.items()}
+        return kept | ours
 
     def alter(self, world: Path) -> None:
         """Delete this removal's files from one world, and from nowhere else."""

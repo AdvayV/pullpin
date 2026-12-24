@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Rule } from "./rules";
+import { type Rule, sameTool } from "./rules";
 import type { Records } from "./records";
 
 export interface Server {
@@ -80,17 +80,32 @@ export function readConfig(text: string): Config {
       ...(agent.delay ?? []).map((one) => ["delay", one] as const)];
     for (const [kind, part] of parts) check(kind, `${name}'s ${kind}`, part);
     for (const server of [...agent.servers, ...parts.map(([, part]) => part.server)]) if (!Object.hasOwn(config.servers, server)) wrong(`${name} mentions an unknown server, ${server}`);
+    // A web API has no tools: what it allows is in its own list. A rule for it would never be applied.
+    for (const [kind, { server }] of parts) if (config.servers[server]!.allow) wrong(`${name} has a ${kind} for ${server}, which is a web API`);
+    for (const kind of ["approval", "delay"] as const) { // only the first of two would count, and it might be the weaker one
+      const list = agent[kind] ?? [];
+      if (list.some((one, at) => list.findIndex((other) => other.server === one.server && sameTool(other.tool, one.tool)) !== at)) wrong(`${name} has two entries in ${kind} for one tool`);
+    }
     for (const rule of agent.rules ?? []) checkRule(rule, wrong);
     for (const { recheck } of agent.approval ?? []) if (recheck) check("recheck", `${name}'s recheck`, recheck);
-    for (const { seconds } of agent.delay ?? []) if (!(seconds > 0)) wrong(`${name}'s delay needs a number of seconds`);
-    if (agent.prices && typeof agent.budget !== "number") wrong(`${name} has prices but no budget`);
+    for (const { seconds } of agent.delay ?? []) if (!(typeof seconds === "number" && seconds > 0)) wrong(`${name}'s delay needs a number of seconds`);
+    const amount = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
+    if ((agent.prices || agent.budget !== undefined) && !amount(agent.budget)) wrong(`${name} needs a budget, a number of at least 0`);
+    const priced = Object.entries(agent.prices ?? {});
+    for (const [tool, price] of priced) {
+      if (!amount(price)) wrong(`${name}'s price for ${tool} must be a number of at least 0`);
+      if (priced.filter(([other]) => sameTool(other, tool)).length > 1) wrong(`${name} has two prices for ${tool}`);
+    }
   }
+  if (!(typeof config.approvalMinutes === "number" && config.approvalMinutes >= 0)) wrong("approvalMinutes must be a number");
+  const keys = [...Object.values(config.agents).map(({ standIn }) => standIn), ...Object.values(config.approvers)];
+  if (new Set(keys).size < keys.length) wrong("two of the agents and approvers share a key"); // an agent could approve itself
   return config;
 }
 
 /** Also used for rules that a person adds while the gateway runs. */
 export function checkRule(rule: Rule, wrong: (what: string) => never): void {
   const limit = rule as { input?: unknown; most?: unknown; only?: unknown };
-  const complete = rule?.how === "refused" || (rule?.how === "limited" && typeof limit.input === "string" && (typeof limit.most === "number" || Array.isArray(limit.only)));
-  if (!complete || typeof rule.server !== "string" || typeof rule.tool !== "string") wrong("a rule must refuse a tool, or limit one of its inputs with most or only");
+  const complete = rule?.how === "refused" || (rule?.how === "limited" && typeof limit.input === "string" && (limit.only === undefined ? Number.isFinite(limit.most) : limit.most === undefined && Array.isArray(limit.only)));
+  if (!complete || typeof rule.server !== "string" || typeof rule.tool !== "string") wrong("a rule must refuse a tool, or limit one of its inputs with either most or only");
 }

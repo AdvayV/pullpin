@@ -5,7 +5,7 @@ import random
 import tempfile
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from pullpin.judge import judge, judge_random
@@ -33,33 +33,112 @@ class Drill:
     services: list[Service]
     tasks: list[Task]
     removals: list[dict]
+    inherit: list[str] = field(default_factory=list)  # variables to take over from your own shell
     subject: dict | None = None  # the real program under test: its name and a command that prints its version
 
 
-# Every field that means something. Anything else is a mistake, and a mistake in a guard, a
-# proof or a name would make things look safe that aren't.
+def text(value) -> bool:
+    return isinstance(value, str) and bool(value)
+
+
+def command(value) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(part, str) for part in value) and bool(value[0])
+
+
+def number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def count(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 1
+
+
+def switch(value) -> bool:
+    return isinstance(value, bool)
+
+
+def commands(value) -> bool:
+    return isinstance(value, list) and all(map(command, value))
+
+
+def names(value) -> bool:
+    return isinstance(value, list) and bool(value) and all(map(text, value))
+
+
+def parts(value) -> bool:
+    return isinstance(value, list) and all(isinstance(part, dict) for part in value)
+
+
+def some(value) -> bool:
+    return isinstance(value, list) and bool(value)
+
+
+def texts(value) -> bool:
+    return isinstance(value, dict) and all(isinstance(one, str) for one in value.values())
+
+
+# Every field that means something, and what it must look like. Anything else is a mistake, and a
+# mistake in a guard, a proof or a name would make things look safe that aren't.
 FIELDS = {
-    "drill": {"name", "rounds", "random", "timeout", "env", "setup", "prepare", "service", "task", "removal", "subject"},
-    "service": {"name", "command", "ready", "env"},
-    "task": set(Task.__dataclass_fields__),
-    "removal": {"name", "kind", "applies_to", "proof", "prevents", "each_use", "variable", "algorithm", "path", "server", "tool", "how", "use",
-                "input", "most", "only"},
+    "drill": {"name": text, "rounds": count, "random": switch, "timeout": number, "env": texts, "inherit": names, "setup": command, "prepare": command,
+              "service": parts, "task": some, "removal": some, "subject": lambda value: isinstance(value, dict)},
+    "service": {"name": text, "command": command, "ready": text, "env": texts},
+    "task": {"name": text, "run": command, "check": command, "guards": commands, "what_if": commands, "sealed": switch},
+    "removal": {"name": text, "kind": text, "applies_to": names, "proof": command, "prevents": command, "each_use": switch, "variable": text,
+                "algorithm": text, "path": text, "server": text, "tool": text, "how": text, "use": count, "input": text, "most": number, "only": some},
 }
 
 
-def refuse_unknown(kind: str, fields: dict) -> None:
-    unknown = fields.keys() - FIELDS[kind]
-    if unknown:
-        raise DrillError(f"{kind} '{fields.get('name', '?')}' has a field that doesn't exist: {', '.join(sorted(unknown))}")
+def check_fields(kind: str, fields: dict) -> None:
+    where = f"{kind} '{fields.get('name', '?')}'"
+    if unknown := fields.keys() - FIELDS[kind].keys():
+        raise DrillError(f"{where} has a field that doesn't exist: {', '.join(sorted(unknown))}")
+    for field, looks_right in FIELDS[kind].items():
+        if field in fields and not looks_right(fields[field]):
+            raise DrillError(f"{where}: {field} can't be {fields[field]!r}")
+
+
+def refuse_twins(what: str, given: list[dict]) -> None:
+    seen = [one["name"] for one in given]
+    if twins := {name for name in seen if seen.count(name) > 1}:
+        raise DrillError(f"two {what} are called '{min(twins)}'. A name can't be used twice: only one of them would be tested")
+
+
+SETUP_PATIENCE = 180  # seconds
+
+# What a program needs to run at all. Anything else in your shell could change the result, and
+# then the same drill would say something else on another computer.
+KEEP = {"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "TMP", "TEMP", "LANG", "TERM", "TZ"}
+
+
+def environment(drill: "Drill") -> dict[str, str]:
+    for name in drill.inherit:
+        if name not in os.environ:
+            raise DrillError(f"{name} isn't set in your shell, but this drill needs it (inherit)")
+    kept = {name: value for name, value in os.environ.items() if name in KEEP or name in drill.inherit or name.startswith(("LC_", "PULLPIN_"))}
+    return kept | drill.env
+
+
+def refuse_idle(removal: Removal, drill: "Drill", env: dict[str, str]) -> None:
+    """Taking away what isn't there changes nothing, and then everything seems to survive."""
+    reached = [env for task in drill.tasks if removal.covers(task.name)] + [env | service.env for service in drill.services if removal.covers(service.name)]
+    for variable in removal.unset:
+        if not any(variable in one for one in reached):
+            raise DrillError(f"{variable} isn't set for anything that '{removal.name}' covers, so taking it away would change nothing")
+    if "OPENSSL_CONF" in removal.set and any("OPENSSL_CONF" in one for one in reached):
+        raise DrillError(f"'{removal.name}' needs OPENSSL_CONF for itself, so the drill can't set it as well")
 
 
 def load_drill(path: Path) -> Drill:
     path = Path(path).resolve()
     try:
         data = tomllib.loads(path.read_text())
-        for kind, parts in {"drill": [data], "service": data.get("service", []), "task": data["task"], "removal": data["removal"]}.items():
-            for part in parts:
-                refuse_unknown(kind, part)
+        check_fields("drill", data)
+        for kind in ("service", "task", "removal"):
+            for part in data.get(kind, []):
+                check_fields(kind, part)
+        refuse_twins("tasks or services", data["task"] + data.get("service", []))
+        refuse_twins("removals", data["removal"])
         drill = Drill(
             name=data["name"],
             path=path,
@@ -68,6 +147,7 @@ def load_drill(path: Path) -> Drill:
             random=data.get("random", False),
             timeout=data.get("timeout", 15),
             env=data.get("env", {}),
+            inherit=data.get("inherit", []),
             setup=data.get("setup"),
             prepare=data.get("prepare"),
             services=[Service(s["name"], s["command"], s["ready"], s.get("env", {})) for s in data.get("service", [])],
@@ -96,19 +176,19 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
     jobs = jobs or min(6, os.cpu_count() or 1)
     with tempfile.TemporaryDirectory(prefix="pullpin-shared-") as folder, ThreadPoolExecutor(jobs) as pool:
         shared = Path(folder)
-        runner = Runner(drill.folder, shared, drill.services, drill.timeout, dict(os.environ) | drill.env, drill.prepare)
+        runner = Runner(drill.folder, shared, drill.services, drill.timeout, environment(drill), drill.prepare)
 
         if drill.setup:
-            worked, why = runner.succeeds(drill.setup, runner.env | {"PULLPIN_SHARED": folder})
+            patient = Runner(drill.folder, shared, [], max(drill.timeout, SETUP_PATIENCE), runner.env)  # it runs once, and may build something
+            worked, why = patient.succeeds(drill.setup, runner.env | {"PULLPIN_SHARED": folder})
             if not worked:
                 raise DrillError(f"setup failed: {why}")
         try:
             whole = [build_removal(spec, shared) for spec in drill.removals]
             pairs = {(removal.name, task.name): (task, removal) for removal in whole for task in drill.tasks if concerns(removal, task, drill)}
             pairs |= single_uses(drill, runner, shared)
-            for variable, removal in ((variable, removal) for removal in whole for variable in removal.unset):
-                if not any(variable in env for env in (runner.env, *(service.env for service in drill.services))):
-                    raise DrillError(f"{variable} isn't set, so taking it away ('{removal.name}') would change nothing")
+            for removal in whole:
+                refuse_idle(removal, drill, runner.env)
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
 
@@ -134,7 +214,7 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
                     sides = collect(control[pair[1]]), collect(removed[pair]), proven[pair[0]]
                     finding = judge_random(*sides, looks=len(looks)) if drill.random else judge(*sides)
                     if look == looks[-1] or settled(finding, pairs[pair][1]):
-                        findings[pair] = with_bypass_note(finding, pairs[pair][1])
+                        findings[pair] = with_bypass_note(finding, pairs[pair][1], sides[1])
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
         return [Row(removal, task, findings[removal, task]) for removal, task in pairs]
@@ -169,10 +249,12 @@ def settled(finding: Finding, removal: Removal) -> bool:
     return finding.settled
 
 
-def with_bypass_note(finding: Finding, removal: Removal) -> Finding:
+def with_bypass_note(finding: Finding, removal: Removal, runs: list) -> Finding:
     if not removal.prevents or finding.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED, Verdict.UNPROVEN, Verdict.UNKNOWN):
         return finding
-    return replace(finding, reason=f"{finding.reason}; never bypassed in {finding.runs} runs")
+    silent = sum(seen.bypassed is None for seen in runs)
+    note = f"couldn't tell whether it was bypassed in {silent} of {len(runs)} runs" if silent else f"never bypassed in {len(runs)} runs"
+    return replace(finding, reason=f"{finding.reason}; {note}")
 
 
 def look_after(drill: Drill) -> list[int]:

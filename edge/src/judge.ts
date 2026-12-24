@@ -37,16 +37,21 @@ export function outcome(seen: Observation): Verdict {
   return "SURVIVES";
 }
 
+const NO_EVIDENCE = "the removal left no evidence that it happened";
+/** It ran, but left no sign that anything had been taken away from it. */
+const isIdle = (seen: Observation) => seen.claimed !== null && !seen.inPlay;
+
 export function judge(control: Observation[], removed: Observation[], proven: boolean): Finding {
   if (!control.length || !removed.length) return { verdict: "UNKNOWN", reason: "nothing to compare: one side has no runs", hits: 0, runs: 0 };
   const sick = control.filter((seen) => outcome(seen) !== "SURVIVES");
   if (sick.length) return { verdict: "UNKNOWN", reason: withNote("the untouched copy was not healthy", sick[0]), hits: sick.length, runs: control.length };
-  const idle = removed.filter((seen) => !seen.inPlay);
-  if (idle.length) return { verdict: "UNPROVEN", reason: "the removal left no evidence that it happened", hits: idle.length, runs: removed.length };
-  for (const [verdict, text] of EXPLAIN) {
-    const hits = removed.filter((seen) => outcome(seen) === verdict);
+  const idle = removed.filter(isIdle);
+  for (const [verdict, text] of EXPLAIN) { // blame comes first: a lost protection stays lost
+    if (verdict === "UNKNOWN" && idle.length) break;
+    const hits = removed.filter((seen) => outcome(seen) === verdict && !isIdle(seen));
     if (hits.length) return { verdict, reason: withNote(text, hits[0]), hits: hits.length, runs: removed.length };
   }
+  if (idle.length) return { verdict: "UNPROVEN", reason: NO_EVIDENCE, hits: idle.length, runs: removed.length };
   return proven
     ? { verdict: "SURVIVES", reason: "every run still worked and stayed protected", hits: removed.length, runs: removed.length }
     : { verdict: "UNPROVEN", reason: "nothing changed, but the removal was not shown to take effect", hits: removed.length, runs: removed.length };
@@ -56,17 +61,12 @@ export function judgeRandom(
   control: Observation[], removed: Observation[], proven: boolean,
   { risk = 0.05, margin = 0.25, looks = 1 } = {},
 ): Finding {
-  const idle = removed.filter((seen) => seen.claimed !== null && !seen.inPlay);
-  if (idle.length) return { verdict: "UNPROVEN", reason: "the removal left no evidence that it happened", hits: idle.length, runs: removed.length };
-  for (const side of [control, removed]) {
-    const silent = side.filter((seen) => outcome(seen) === "UNKNOWN");
-    if (!side.length || silent.length > side.length * 0.2) {
-      return { verdict: "UNKNOWN", reason: withNote("too many runs gave no answer", silent[0]), hits: silent.length, runs: side.length };
-    }
-  }
-  const before = control.map(outcome).filter((result) => result !== "UNKNOWN");
-  const after = removed.map((seen) => ({ result: outcome(seen), seen })).filter(({ result }) => result !== "UNKNOWN");
-  const goodBefore = before.filter((result) => result === "SURVIVES").length;
+  if (!control.length || !removed.length) return { verdict: "UNKNOWN", reason: "nothing to compare", hits: 0, runs: Math.max(control.length, removed.length) };
+  const before = control.map(outcome);
+  const after = removed.map((seen) => ({ result: isIdle(seen) ? "UNKNOWN" as Verdict : outcome(seen), seen }));
+  const count = (results: Verdict[], verdict: Verdict) => results.filter((result) => result === verdict).length;
+  // A run without an answer always counts against the conclusion, whichever way it points.
+  const silentBefore = count(before, "UNKNOWN"), silentAfter = after.filter(({ result }) => result === "UNKNOWN");
 
   const strict = risk / looks;
   const badSoFar: Verdict[] = [];
@@ -74,7 +74,7 @@ export function judgeRandom(
     badSoFar.push(verdict);
     const hits = after.filter(({ result }) => badSoFar.includes(result));
     const usual = before.filter((result) => badSoFar.includes(result)).length;
-    if (pMoreOften(hits.length, after.length, usual, before.length) < strict / 3) {
+    if (pMoreOften(hits.length, after.length, usual + silentBefore, before.length) < strict / 3) {
       const example = hits.find(({ result }) => result === verdict) ?? hits[0];
       return { verdict, reason: withNote(`${explain(verdict)}, against ${usual} of ${before.length} untouched`, example?.seen), hits: hits.length, runs: after.length };
     }
@@ -83,14 +83,22 @@ export function judgeRandom(
   }
 
   const odd = after.filter(({ result }) => result === "FAILS OPEN");
-  if (odd.length && !before.includes("FAILS OPEN")) {
-    return { verdict: "UNKNOWN", reason: withNote("a protection failed, but too rarely to blame the removal", odd[0]!.seen), hits: odd.length, runs: after.length };
+  if (odd.length) {
+    const text = before.includes("FAILS OPEN") ? "the protection fails in both copies, so nothing can be said about the removal" : "a protection failed, but too rarely to blame the removal";
+    return { verdict: "UNKNOWN", reason: withNote(text, odd[0]!.seen), hits: odd.length, runs: after.length };
   }
+  if (before.includes("FAILS OPEN")) return { verdict: "UNKNOWN", reason: "the protection failed in the untouched copy too", hits: count(before, "FAILS OPEN"), runs: before.length };
+  const idle = removed.filter(isIdle);
+  if (idle.length) return { verdict: "UNPROVEN", reason: NO_EVIDENCE, hits: idle.length, runs: removed.length };
+  for (const [silent, runs] of [[silentBefore, before.length], [silentAfter.length, after.length]] as const) {
+    if (silent > runs * 0.2) return { verdict: "UNKNOWN", reason: withNote("too many runs gave no answer", silentAfter[0]?.seen), hits: silent, runs };
+  }
+  const goodBefore = count(before, "SURVIVES");
   if (goodBefore < before.length / 2) {
     return { verdict: "UNKNOWN", reason: "the untouched copy fails too often to say that anything survives", hits: before.length - goodBefore, runs: before.length };
   }
   const goodAfter = after.filter(({ result }) => result === "SURVIVES").length;
-  const drop = atMostWorse(goodBefore, before.length, goodAfter, after.length, strict);
+  const drop = atMostWorse(goodBefore + silentBefore, before.length, goodAfter, after.length, strict);
   const percent = `${Math.round(drop * 100)}%`;
   if (drop > margin) return { verdict: "UNKNOWN", reason: `more runs needed: success could still be up to ${percent} lower`, hits: after.length - goodAfter, runs: after.length };
   if (!proven) return { verdict: "UNPROVEN", reason: "nothing changed, but the removal was not shown to take effect", hits: after.length, runs: after.length };

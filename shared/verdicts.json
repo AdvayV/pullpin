@@ -136,7 +136,7 @@
    "runs": 3
   },
   {
-   "name": "no evidence that the removal happened",
+   "name": "blame rests on the runs that show the removal",
    "control": {
     "good": 3
    },
@@ -145,8 +145,8 @@
     "idle": 1
    },
    "proven": true,
-   "verdict": "UNPROVEN",
-   "hits": 1,
+   "verdict": "BREAKS",
+   "hits": 2,
    "runs": 3
   },
   {
@@ -197,6 +197,48 @@
    "proven": true,
    "verdict": "FAILS OPEN",
    "hits": 3,
+   "runs": 3
+  },
+  {
+   "name": "a lost protection counts, even if another run left no evidence",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "open": 2,
+    "idle": 1
+   },
+   "proven": true,
+   "verdict": "FAILS OPEN",
+   "hits": 2,
+   "runs": 3
+  },
+  {
+   "name": "a run that never got to try is not a run without evidence",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "good": 2,
+    "none": 1
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 1,
+   "runs": 3
+  },
+  {
+   "name": "no evidence that the removal happened",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "good": 2,
+    "idle": 1
+   },
+   "proven": true,
+   "verdict": "UNPROVEN",
+   "hits": 1,
    "runs": 3
   }
  ],
@@ -366,7 +408,7 @@
    "looks": 1
   },
   {
-   "name": "too many runs without an answer",
+   "name": "half the runs broke, whatever the others would have said",
    "control": {
     "good": 12
    },
@@ -375,13 +417,13 @@
     "none": 6
    },
    "proven": true,
-   "verdict": "UNKNOWN",
+   "verdict": "BREAKS",
    "hits": 6,
    "runs": 12,
    "looks": 1
   },
   {
-   "name": "a few runs without an answer are left out",
+   "name": "a run without an answer still counts as a run",
    "control": {
     "good": 12
    },
@@ -392,7 +434,7 @@
    "proven": true,
    "verdict": "BREAKS",
    "hits": 12,
-   "runs": 12,
+   "runs": 13,
    "looks": 1
   },
   {
@@ -409,6 +451,112 @@
    "verdict": "UNKNOWN",
    "hits": 180,
    "runs": 300,
+   "looks": 1
+  },
+  {
+   "name": "a protection that fails equally often in both copies is not 'survives'",
+   "control": {
+    "good": 67,
+    "open": 29
+   },
+   "removed": {
+    "good": 67,
+    "open": 29
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 29,
+   "runs": 96,
+   "looks": 1
+  },
+  {
+   "name": "nor if it only failed in the untouched copy",
+   "control": {
+    "good": 47,
+    "open": 1
+   },
+   "removed": {
+    "good": 48
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 1,
+   "runs": 48,
+   "looks": 1
+  },
+  {
+   "name": "runs without an answer count against 'survives'",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "good": 20,
+    "none": 4
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 4,
+   "runs": 24,
+   "looks": 1
+  },
+  {
+   "name": "they count against blame as well",
+   "control": {
+    "good": 3,
+    "none": 3
+   },
+   "removed": {
+    "broken": 6
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 3,
+   "runs": 6,
+   "looks": 1
+  },
+  {
+   "name": "too many runs without an answer",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "good": 14,
+    "none": 10
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 10,
+   "runs": 24,
+   "looks": 1
+  },
+  {
+   "name": "a lost protection counts, even if some runs were too busy to try",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "open": 18,
+    "none": 6
+   },
+   "proven": true,
+   "verdict": "FAILS OPEN",
+   "hits": 18,
+   "runs": 24,
+   "looks": 1
+  },
+  {
+   "name": "a lost protection counts, even if one run left no evidence",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "open": 23,
+    "idle": 1
+   },
+   "proven": true,
+   "verdict": "FAILS OPEN",
+   "hits": 23,
+   "runs": 24,
    "looks": 1
   }
  ]

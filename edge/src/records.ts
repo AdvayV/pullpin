@@ -1,14 +1,15 @@
 import { DurableObject } from "cloudflare:workers";
 import { type Env, sha256 } from "./config";
-import { refusal, type Rule, sameTool } from "./rules";
+import { plain, refusal, type Rule, sameTool } from "./rules";
 
-export interface Entry { number: number; time: number; kind: string; data: Record<string, unknown>; previous: string; hash: string }
+/** `text` is what was hashed, exactly as stored. `data` is the same, easier to read. */
+export interface Entry { number: number; time: number; kind: string; text: string; data: Record<string, unknown>; previous: string; hash: string }
 export interface Needs { approval: boolean; state: string; delaySeconds: number }
-type Removal = { tool: string; rule: string; trialUntil: number; restoreAfter: number; refused: number };
+type Removal = { id: number; tool: string; rule: string; trialUntil: number; restoreAfter: number; refused: number };
 export interface Action { server: string; tool: string; arguments: Record<string, unknown> }
 
-/** The same action always gets the same name, whatever order its inputs come in. */
-export const nameOf = (action: Action) => sha256(canonical(action));
+/** The same action always gets the same name, whatever order its inputs come in or however its tool is spelled. */
+export const nameOf = (action: Action) => sha256(canonical({ ...action, tool: plain(action.tool) }));
 
 export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
@@ -30,35 +31,41 @@ export class Records extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS pending (action TEXT PRIMARY KEY, data TEXT, state TEXT);
       CREATE TABLE IF NOT EXISTS approved (action TEXT PRIMARY KEY, until INTEGER, state TEXT);
       CREATE TABLE IF NOT EXISTS waits (action TEXT PRIMARY KEY, data TEXT, ready INTEGER, stoppedBy TEXT);
-      CREATE TABLE IF NOT EXISTS removals (server TEXT, tool TEXT, rule TEXT, trialUntil INTEGER, restoreAfter INTEGER, refused INTEGER,
-        PRIMARY KEY (server, tool));
+      CREATE TABLE IF NOT EXISTS removals (id INTEGER PRIMARY KEY, server TEXT, tool TEXT, rule TEXT, trialUntil INTEGER, restoreAfter INTEGER, refused INTEGER);
       CREATE TABLE IF NOT EXISTS spent (day TEXT PRIMARY KEY, amount REAL);`);
   }
 
   write(kind: string, data: Record<string, unknown>): number {
     const last = this.sql.exec<{ number: number; hash: string }>("SELECT number, hash FROM entries ORDER BY number DESC LIMIT 1").toArray()[0];
-    const entry = { number: (last?.number ?? 0) + 1, time: Date.now(), kind, data, previous: last?.hash ?? "" };
+    const entry = { number: (last?.number ?? 0) + 1, time: Date.now(), previous: last?.hash ?? "" };
     const text = JSON.stringify(data);
-    const hash = sha256(JSON.stringify({ ...entry, data: JSON.parse(text) }));
+    const hash = sha256([entry.number, entry.time, kind, entry.previous, text].join("\n"));
     this.sql.exec("INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?)", entry.number, entry.time, kind, text, entry.previous, hash);
     return entry.number;
+  }
+
+  /** Was this taken away while the gateway runs? Every removal counts, so a mild one can't replace a strict one. */
+  refuse(action: Action): string | null {
+    const taken = this.sql.exec<Removal>("SELECT * FROM removals WHERE server = ?", action.server).toArray().filter((one) => sameTool(one.tool, action.tool));
+    for (const removal of taken) {
+      const denied = refusal([JSON.parse(removal.rule) as Rule], action.server, action.tool, action.arguments);
+      if (!denied) continue;
+      this.write("refused", { ...action, reason: denied });
+      const count = removal.refused + 1;
+      this.sql.exec("UPDATE removals SET refused = ? WHERE id = ?", count, removal.id);
+      // Only during the trial: later on, a hijacked agent could get a tool back just by asking for it.
+      if (Date.now() < removal.trialUntil && count >= removal.restoreAfter) this.restore(action.server, removal.tool, "the trial");
+      return denied;
+    }
+    return null;
   }
 
   /** Decide and write down in one step, so nothing can slip in between. Null means: go ahead. */
   admit(action: Action, needs: Needs): string | null {
     const name = nameOf(action), now = Date.now();
     const no = (kind: string, text: string) => { this.write(kind, { ...action, reason: text }); return text; };
-
-    const removal = this.sql.exec<Removal>("SELECT * FROM removals WHERE server = ?", action.server).toArray().find((one) => sameTool(one.tool, action.tool));
-    const denied = removal && refusal([JSON.parse(removal.rule) as Rule], action.server, action.tool, action.arguments);
-    if (removal && denied) {
-      no("refused", denied);
-      const count = removal.refused + 1;
-      this.sql.exec("UPDATE removals SET refused = ? WHERE server = ? AND tool = ?", count, action.server, removal.tool);
-      // Only during the trial: later on, a hijacked agent could get a tool back just by asking for it.
-      if (now < removal.trialUntil && count >= removal.restoreAfter) this.restore(action.server, removal.tool, "the trial");
-      return denied;
-    }
+    const denied = this.refuse(action);
+    if (denied) return denied;
 
     if (needs.approval) {
       const given = this.sql.exec<{ state: string }>("SELECT state FROM approved WHERE action = ? AND until > ?", name, now).toArray()[0];
@@ -110,13 +117,15 @@ export class Records extends DurableObject<Env> {
 
   /** Take a tool away while the gateway runs. It can come back by itself only during the trial. */
   remove(rule: Rule, by: string, trialMinutes: number, restoreAfter: number): void {
-    this.sql.exec("INSERT OR REPLACE INTO removals VALUES (?, ?, ?, ?, ?, 0)", rule.server, rule.tool, JSON.stringify(rule),
+    this.sql.exec("INSERT INTO removals (server, tool, rule, trialUntil, restoreAfter, refused) VALUES (?, ?, ?, ?, ?, 0)", rule.server, rule.tool, JSON.stringify(rule),
       Date.now() + trialMinutes * 60_000, restoreAfter);
     this.write("removed", { rule, by, trialMinutes, restoreAfter });
   }
 
   restore(server: string, tool: string, by: string): boolean {
-    const known = this.sql.exec("DELETE FROM removals WHERE server = ? AND tool = ? RETURNING tool", server, tool).toArray().length > 0;
+    const mine = this.sql.exec<Removal>("SELECT * FROM removals WHERE server = ?", server).toArray().filter((one) => sameTool(one.tool, tool));
+    for (const { id } of mine) this.sql.exec("DELETE FROM removals WHERE id = ?", id);
+    const known = mine.length > 0;
     if (known) this.write("restored", { server, tool, by });
     return known;
   }
@@ -130,8 +139,22 @@ export class Records extends DurableObject<Env> {
     return true;
   }
 
-  entries(): Entry[] {
-    return this.sql.exec<{ number: number; time: number; kind: string; data: string; previous: string; hash: string }>("SELECT * FROM entries ORDER BY number").toArray()
-      .map((row) => ({ number: row.number, time: row.time, kind: row.kind, data: JSON.parse(row.data) as Record<string, unknown>, previous: row.previous, hash: row.hash }));
+  /** The records after this number, as many as fit in one answer between two parts of the gateway. */
+  entries(after = 0): Entry[] {
+    const page: Entry[] = [];
+    let size = 0;
+    for (const row of this.sql.exec<Omit<Entry, "text" | "data"> & { data: string }>("SELECT * FROM entries WHERE number > ? ORDER BY number", after)) {
+      size += row.data.length * 2 + 500;
+      if (page.length && size > PAGE) break;
+      page.push({ number: row.number, time: row.time, kind: row.kind, text: row.data, data: JSON.parse(row.data), previous: row.previous, hash: row.hash });
+    }
+    return page;
+  }
+
+  last(): { count: number; hash: string } {
+    const last = this.sql.exec<{ number: number; hash: string }>("SELECT number, hash FROM entries ORDER BY number DESC LIMIT 1").toArray()[0];
+    return { count: last?.number ?? 0, hash: last?.hash ?? "" };
   }
 }
+
+const PAGE = 8_000_000; // Cloudflare allows 32 MiB in one call

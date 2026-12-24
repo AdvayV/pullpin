@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 GATEWAY = "edge"  # the TypeScript gateway in edge/, if its packages are installed
-PATIENCE = 60  # seconds for one file
+PATIENCE = 180  # seconds for one file, on a busy computer
 ROOT = Path(__file__).parent.parent
 
 

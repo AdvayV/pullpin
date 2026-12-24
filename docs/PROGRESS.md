@@ -21,8 +21,8 @@ All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision
 
 | | |
 |---|---|
-| Next package | None. Everything left needs a decision from the user, see "Questions waiting for the user" |
-| Unfinished work | none |
+| Next package | **10.10 Outside review**: Sonnet subagents look for issues and test headlessly, the user asked for this on 25 December. Confirm each finding, fix it test first |
+| Unfinished work | 10.10: waiting for the reports |
 | Tests | 317 passing (tests for programs that aren't installed are skipped) |
 
 ## Done

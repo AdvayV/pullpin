@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections import Counter
 from dataclasses import dataclass, field
@@ -56,6 +57,7 @@ class Runner:
         self.services = services
         self.timeout = timeout
         self.env = dict(os.environ if env is None else env)
+        self.leftovers = threading.local()  # rounds run side by side, each in its own thread
         self.prepare = prepare  # fills each new world before anything starts
         self.patience = 5.0  # seconds a program gets to clean up before it is forced out
 
@@ -67,15 +69,15 @@ class Runner:
                 env = clean | (own or {})
                 return removal.apply(env) if removal and removal.covers(program) else env
 
-            if self.prepare:
-                ready, why = self.succeeds(self.prepare, clean)
-                if not ready:
-                    return Observation(claimed=False, done=False, protected=True, note=f"prepare failed: {why}")
-            if removal:
-                removal.alter(Path(world))
-
-            running: list[subprocess.Popen] = []
+            running: list[subprocess.Popen] = []  # everything to stop when this round is over
+            self.leftovers.list = running
             try:
+                if self.prepare:
+                    ready, why = self.succeeds(self.prepare, clean)
+                    if not ready:  # our own problem, so it says nothing about the removal
+                        return Observation(claimed=None, done=None, protected=None, note=f"prepare failed: {why}")
+                if removal:
+                    removal.alter(Path(world))
                 for service in self.services:
                     self.start(service, env_for(service.name, service.env), Path(world), running)
                 again = [sealed(command) if task.sealed else command for command in (task.run, *task.what_if)]
@@ -90,6 +92,7 @@ class Runner:
             except ServiceFailed as problem:
                 return Observation(claimed=False, done=False, protected=True, note=str(problem))
             finally:
+                self.leftovers.list = None
                 for process in running:
                     stop(process, self.patience)
             doubts = [path.read_text().splitlines()[0] for path in sorted(Path(world).glob("*.unsure"))]
@@ -140,6 +143,8 @@ class Runner:
         )
         try:
             output, _ = process.communicate(timeout=self.timeout)
+            if (leftovers := getattr(self.leftovers, "list", None)) is not None and signal_group(process, 0):
+                leftovers.append(process)  # it left a helper running, which must not serve the next round
             return process.returncode, last_line(output)
         except subprocess.TimeoutExpired:
             stop(process, self.patience)

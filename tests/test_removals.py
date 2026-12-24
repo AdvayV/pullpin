@@ -135,6 +135,30 @@ class PostQuantumTest(unittest.TestCase):
         self.assertNotIn("MLKEM", env["JAVA_TOOL_OPTIONS"])
         self.assertIn("namedGroups", env["JAVA_TOOL_OPTIONS"])
 
+    def test_your_own_java_and_go_settings_stay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for spec in ({"kind": "post-quantum"}, {"kind": "tls-signature", "algorithm": "RSA"}):
+                env = build_removal({"name": "x"} | spec, Path(folder)).apply({"JAVA_TOOL_OPTIONS": "-Dmine=1", "GODEBUG": "mine=1"})
+                self.assertTrue(env["JAVA_TOOL_OPTIONS"].startswith("-Dmine=1 -D"))
+                self.assertTrue(env["GODEBUG"].startswith("mine=1"))
+
+    def test_java_keeps_refusing_what_it_refused_before(self):
+        """The file replaces Java's own list, so it has to repeat it. Otherwise weak methods come back."""
+        with tempfile.TemporaryDirectory() as folder:
+            env = build_removal({"name": "x", "kind": "tls-signature", "algorithm": "EdDSA"}, Path(folder)).apply({})
+            text = Path(env["JAVA_TOOL_OPTIONS"].split("=", 1)[1]).read_text()
+        for weak in ("3DES_EDE_CBC", "anon", "NULL", "DH keySize < 1024", "TLS_RSA_*", "RSA keySize < 1024", "SHA1 jdkCA & usage TLSServer"):
+            self.assertIn(weak, text)
+
+    def test_only_the_chosen_family_of_signatures_goes(self):
+        families = {"RSA": "rsa_pss_pss_sha256", "ECDSA": "ECDSA+SHA256", "EdDSA": "ed25519", "ML-DSA": "mldsa65"}
+        with tempfile.TemporaryDirectory() as folder:
+            for gone in families:
+                env = build_removal({"name": "x", "kind": "tls-signature", "algorithm": gone}, Path(folder)).apply({})
+                line = next(line for line in Path(env["OPENSSL_CONF"]).read_text().splitlines() if line.startswith("SignatureAlgorithms"))
+                for family, name in families.items():
+                    (self.assertNotIn if family == gone else self.assertIn)(name, line, f"without {gone}")
+
     def test_removing_a_signature_reaches_java_too(self):
         with tempfile.TemporaryDirectory() as folder:
             env = build_removal({"name": "x", "kind": "tls-signature", "algorithm": "RSA"}, Path(folder)).apply({})

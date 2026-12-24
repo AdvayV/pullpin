@@ -7,18 +7,19 @@ from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 
+from pullpin.growth import plain
+
 
 def check_chain(records: list[dict]) -> list[str]:
     """Every record contains the fingerprint of the one before, so an edit breaks the chain."""
     problems, previous = [], ""
     for position, record in enumerate(records, 1):
-        contents = {key: value for key, value in record.items() if key != "hash"}
-        text = json.dumps(contents, separators=(",", ":"), ensure_ascii=False)
+        parts = (record["number"], record["time"], record["kind"], record["previous"], record["text"])
         if record["number"] != position:
             problems.append(f"record {position} is missing or out of place")
         elif record["previous"] != previous:
             problems.append(f"record {position} doesn't follow from the one before")
-        elif sha256(text.encode()).hexdigest() != record["hash"]:
+        elif sha256("\n".join(map(str, parts)).encode("utf-8", "surrogatepass")).hexdigest() != record["hash"] or json.loads(record["text"]) != record["data"]:
             problems.append(f"record {position} was changed")
         previous = record["hash"]
     return problems
@@ -55,7 +56,8 @@ def compare(records: list[dict], ledger: list[dict], match: dict[str, dict]) -> 
         if data.get("tool") in match and record["kind"] in ("asked", "answered"):
             how = match[data["tool"]]
             one = action(how["what"], data["arguments"], how["inputs"])
-            (asked if record["kind"] == "asked" else answered)[one] += 1
+            if record["kind"] == "asked" or data["outcome"] != "unknown":  # an unclear answer is no answer
+                (asked if record["kind"] == "asked" else answered)[one] += 1
             recorded[one] += record["kind"] == "answered" and data["outcome"] == "done"
     kinds = {how["what"]: how["inputs"] for how in match.values()}
     happened = Counter(action(event["what"], event, kinds[event["what"]]) for event in ledger if event["what"] in kinds)
@@ -71,15 +73,16 @@ def action(what: str, details: dict, inputs: list[str]) -> str:
 def stale_rules(rules: list[dict], tools: list[dict]) -> list[tuple[dict, str]]:
     """Rules that can go because they do nothing. A rule that merely never fired is not one:
     a lock nobody has tried is still a lock."""
-    offered = {tool["name"]: tool.get("inputSchema", {}).get("properties", {}) for tool in tools}
+    offered = {plain(tool["name"]): tool.get("inputSchema", {}).get("properties", {}) for tool in tools}
     found, refused = [], set()
     for rule in rules:
-        if rule["tool"] not in offered:
+        name = plain(rule["tool"])  # the gateway treats "Refund" and "refund" as the same tool, too
+        if name not in offered:
             found.append((rule, f"{rule['tool']} no longer exists"))
-        elif rule["tool"] in refused:
+        elif (rule.get("server"), name) in refused:
             found.append((rule, f"{rule['tool']} is already refused completely"))
-        elif rule["how"] == "limited" and rule["input"] not in offered[rule["tool"]]:
+        elif rule["how"] == "limited" and rule["input"] not in offered[name]:
             found.append((rule, f"{rule['tool']} has no input called {rule['input']}, so every use is refused or the rule is out of date"))
         elif rule["how"] == "refused":
-            refused.add(rule["tool"])
+            refused.add((rule.get("server"), name))
     return found

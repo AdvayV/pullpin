@@ -4,6 +4,8 @@ Only wider access is reported. Anything it doesn't recognise is reported as well
 check that stays quiet about what it doesn't understand can be walked around.
 """
 
+import unicodedata
+
 KNOWN = {"standIn", "servers", "rules", "approval", "delay", "group", "prices", "budget"}
 
 
@@ -33,7 +35,9 @@ def growth(old: dict, new: dict) -> list[str]:
 
 
 def wider(name: str, old: dict, new: dict) -> list[str]:
-    found = [f"{name} may now use server {server}" for server in new["servers"] if server not in old["servers"]]
+    found = [f"{name} now has another key: whoever holds it gets all of this"] if new["standIn"] != old["standIn"] else []
+    found += twisted(name, new)
+    found += [f"{name} may now use server {server}" for server in new["servers"] if server not in old["servers"]]
     for rule in old.get("rules", []):
         if not any(at_least_as_strict(other, rule) for other in new.get("rules", [])):
             now = next((describe(other) for other in new.get("rules", []) if same_tool(other, rule)), "no longer restricted")
@@ -55,12 +59,29 @@ def wider(name: str, old: dict, new: dict) -> list[str]:
     return found + unknown(name, new, old, KNOWN)
 
 
+def twisted(name: str, agent: dict) -> list[str]:
+    """Settings that say two things at once, or make no sense. The gateway refuses them, and so should a reviewer."""
+    found = []
+    for kind in ("approval", "delay"):
+        tools = [(one["server"], plain(one["tool"])) for one in agent.get(kind, [])]
+        found += [f"{name}: two entries in {kind} for {tool}" for _, tool in sorted({one for one in tools if tools.count(one) > 1})]
+    prices = [plain(tool) for tool in agent.get("prices", {})]
+    found += [f"{name}: two prices for {tool}" for tool in sorted({one for one in prices if prices.count(one) > 1})]
+    found += [f"{name}: the price for {tool} is negative, which refills the budget" for tool, price in agent.get("prices", {}).items() if price < 0]
+    return found + [f"{name}: a rule for {rule['tool']} has both most and only" for rule in agent.get("rules", []) if "most" in rule and "only" in rule]
+
+
+def plain(name: str) -> str:
+    """The gateway treats other spellings of a tool's name as the same tool."""
+    return unicodedata.normalize("NFKC", name).strip().lower()
+
+
 def unknown(where: str, new: dict, old: dict, known: set[str]) -> list[str]:
     return [f"{where}: unknown setting, {key}" for key in sorted(set(new) - known) if new[key] != old.get(key)]
 
 
 def same_tool(one: dict, other: dict) -> bool:
-    return (one["server"], one["tool"]) == (other["server"], other["tool"])
+    return (one["server"], plain(one["tool"])) == (other["server"], plain(other["tool"]))
 
 
 def at_least_as_strict(new: dict, old: dict) -> bool:

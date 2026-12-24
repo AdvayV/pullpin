@@ -125,8 +125,9 @@ test("each record is chained to the one before", async () => {
   const [first, second] = (await ask("/records/support", undefined, APPROVER)).json;
   expect(first.previous).toBe("");
   expect(second.previous).toBe(first.hash);
-  const { hash, ...rest } = second;
-  expect(sha(JSON.stringify(rest))).toBe(hash);
+  const { number, time, kind, previous, text, data, hash } = second;
+  expect(sha([number, time, kind, previous, text].join("\n"))).toBe(hash);
+  expect(JSON.parse(text)).toEqual(data);
 });
 
 test("no record, no key: if it can't be written down, it doesn't happen", async () => {

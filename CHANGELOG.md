@@ -3,6 +3,17 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.10 · 25 December 2026 · Review by four subagents, part 1: engine and gateway
+- 14 attacks on the gateway that worked are now tests, and blocked: `edge/test/attacks.test.ts`.
+- **The format of the gateway's records changed**: the hash now covers the stored text, so
+  JavaScript and Python always agree. Records are read page by page.
+- A message to the gateway may hold 100,000 characters, so that every action can be recorded whole.
+- Runs without a clear answer now count against the conclusion, in both judges.
+- Drill files: no two names alike, and every value must have the right form. New: `inherit`.
+- Only basic variables from your own shell reach a drill.
+- Helpers left running can't serve the next round. TLS 1.2 is never quantum safe.
+- Taking away one family of signatures leaves the others, ML-DSA included.
+
 ## p10.9 · 25 December 2026 · Review of our own code
 - **Security fix in the gateway**: no key no longer matches a missing setting.
 - The gateway and drill files refuse unknown or missing settings.

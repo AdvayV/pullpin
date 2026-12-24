@@ -32,6 +32,11 @@ def outcome(seen: Observation) -> Verdict:
     return Verdict.SURVIVES
 
 
+def is_idle(seen: Observation) -> bool:
+    """It ran, but left no sign that anything had been taken away from it."""
+    return seen.claimed is not None and not seen.in_play
+
+
 def judge(control: list[Observation], removed: list[Observation], proven: bool) -> Finding:
     if not control or not removed:
         return Finding(Verdict.UNKNOWN, "nothing to compare: one side has no runs")
@@ -41,14 +46,16 @@ def judge(control: list[Observation], removed: list[Observation], proven: bool) 
         reason = with_note("the untouched copy was not healthy", unhealthy[0])
         return Finding(Verdict.UNKNOWN, reason, len(unhealthy), len(control))
 
-    idle = [seen for seen in removed if not seen.in_play]
-    if idle:
-        return Finding(Verdict.UNPROVEN, NO_EVIDENCE, len(idle), len(removed))
-
+    # Blame comes first: a lost protection stays lost, whatever the other runs looked like.
     for verdict, explanation in EXPLAIN.items():  # worst first
-        matching = [seen for seen in removed if outcome(seen) is verdict]
+        if verdict is Verdict.UNKNOWN and any(is_idle(seen) for seen in removed):
+            break
+        matching = [seen for seen in removed if outcome(seen) is verdict and not is_idle(seen)]
         if matching:
             return Finding(verdict, with_note(explanation, matching[0]), len(matching), len(removed))
+    idle = [seen for seen in removed if is_idle(seen)]
+    if idle:
+        return Finding(Verdict.UNPROVEN, NO_EVIDENCE, len(idle), len(removed))
 
     if not proven:
         reason = "nothing changed, but the removal was not shown to take effect"
@@ -65,17 +72,12 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
     `looks` is how often this question gets asked while runs come in: every extra look is
     another chance to be fooled, so each one must meet a stricter standard.
     """
-    idle = [seen for seen in removed if seen.claimed is not None and not seen.in_play]
-    if idle:
-        return Finding(Verdict.UNPROVEN, NO_EVIDENCE, len(idle), len(removed))
-    for side in (control, removed):
-        silent = [seen for seen in side if outcome(seen) is Verdict.UNKNOWN]
-        if not side or len(silent) > len(side) * 0.2:
-            note = with_note("too many runs gave no answer", silent[0]) if silent else "nothing to compare"
-            return Finding(Verdict.UNKNOWN, note, len(silent), len(side))
-    before = [outcome(seen) for seen in control if outcome(seen) is not Verdict.UNKNOWN]
-    after = [(outcome(seen), seen) for seen in removed if outcome(seen) is not Verdict.UNKNOWN]
-    good_before = before.count(Verdict.SURVIVES)
+    if not control or not removed:
+        return Finding(Verdict.UNKNOWN, "nothing to compare", 0, max(len(control), len(removed)))
+    before = [outcome(seen) for seen in control]
+    after = [(Verdict.UNKNOWN if is_idle(seen) else outcome(seen), seen) for seen in removed]
+    # A run without an answer always counts against the conclusion, whichever way it points.
+    silent_before, silent_after = before.count(Verdict.UNKNOWN), [seen for result, seen in after if result is Verdict.UNKNOWN]
 
     risk /= looks
     bad_so_far: list[Verdict] = []
@@ -83,7 +85,7 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
         bad_so_far.append(verdict)
         hits = [seen for result, seen in after if result in bad_so_far]
         usual = sum(result in bad_so_far for result in before)
-        if p_more_often(len(hits), len(after), usual, len(before)) < risk / 3:
+        if p_more_often(len(hits), len(after), usual + silent_before, len(before)) < risk / 3:
             example = next((seen for seen in hits if outcome(seen) is verdict), hits[0])
             reason = f"{EXPLAIN[verdict]}, against {usual} of {len(before)} untouched"
             worse = sum(outcome(seen) is not verdict for seen in hits)
@@ -94,12 +96,25 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
             return Finding(Verdict.BYPASSED, with_note(EXPLAIN[Verdict.BYPASSED], around[0]), len(around), len(after))
 
     odd = [seen for result, seen in after if result is Verdict.FAILS_OPEN]
-    if odd and Verdict.FAILS_OPEN not in before:
-        return Finding(Verdict.UNKNOWN, with_note("a protection failed, but too rarely to blame the removal", odd[0]), len(odd), len(after))
+    if odd:
+        text = "a protection failed, but too rarely to blame the removal" if Verdict.FAILS_OPEN not in before else \
+            "the protection fails in both copies, so nothing can be said about the removal"
+        return Finding(Verdict.UNKNOWN, with_note(text, odd[0]), len(odd), len(after))
+    if Verdict.FAILS_OPEN in before:
+        return Finding(Verdict.UNKNOWN, "the protection failed in the untouched copy too", before.count(Verdict.FAILS_OPEN), len(before))
+    idle = [seen for seen in removed if is_idle(seen)]
+    if idle:
+        failed = sum(result not in (Verdict.UNKNOWN, Verdict.SURVIVES) for result, _ in after)
+        return Finding(Verdict.UNPROVEN, NO_EVIDENCE, len(idle), len(after), worse=failed)
+    for silent, runs in ((silent_before, len(before)), (len(silent_after), len(after))):
+        if silent > runs * 0.2:
+            example = silent_after[0] if silent_after else next(seen for seen in control if outcome(seen) is Verdict.UNKNOWN)
+            return Finding(Verdict.UNKNOWN, with_note("too many runs gave no answer", example), silent, runs)
+    good_before = before.count(Verdict.SURVIVES)
     if good_before < len(before) / 2:
         return Finding(Verdict.UNKNOWN, "the untouched copy fails too often to say that anything survives", len(before) - good_before, len(before))
     good_after = sum(result is Verdict.SURVIVES for result, _ in after)
-    drop = at_most_worse(good_before, len(before), good_after, len(after), risk)
+    drop = at_most_worse(good_before + silent_before, len(before), good_after, len(after), risk)
     if drop > margin:
         return Finding(Verdict.UNKNOWN, f"more runs needed: success could still be up to {drop:.0%} lower", len(after) - good_after, len(after))
     if not proven:

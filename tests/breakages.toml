@@ -311,16 +311,16 @@ tests = ["test_chance"]
 [[breakage]]
 name = "chance: hides a rare failure of a protection"
 file = "src/pullpin/judge.py"
-find = "if odd and Verdict.FAILS_OPEN not in before:"
-replace = "if False:"
-tests = ["test_chance"]
+find = "    if odd:\n        text"
+replace = "    if False:\n        text"
+tests = ["test_shared_verdicts"]
 
 [[breakage]]
 name = "chance: counts runs without an answer as fine"
 file = "src/pullpin/judge.py"
-find = "if not side or len(silent) > len(side) * 0.2:"
-replace = "if not side:"
-tests = ["test_chance"]
+find = "at_most_worse(good_before + silent_before, len(before), good_after, len(after), risk)"
+replace = "at_most_worse(good_before, len(before) - silent_before, good_after, len(after) - len(silent_after), risk) if len(after) > len(silent_after) else 0"
+tests = ["test_shared_verdicts"]
 
 [[breakage]]
 name = "chance: compares with a failing agent"
@@ -397,7 +397,7 @@ name = "edge: shows the real key to the agent"
 file = "edge/src/index.ts"
 find = ".replaceAll(key, \"[key removed]\")"
 replace = ""
-tests = ["gateway"]
+tests = ["attacks"]
 
 [[breakage]]
 name = "edge: follows redirects with the key"
@@ -409,9 +409,9 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: passes on the original words"
 file = "edge/src/index.ts"
-find = "const reading = JSON.stringify(message);"
-replace = "const reading = text;"
-tests = ["gateway"]
+find = "  let reading = JSON.stringify({ jsonrpc: \"2.0\", id: message.id, method: message.method, params: message.params });\n  message = JSON.parse(reading);"
+replace = "  let reading = text;"
+tests = ["attacks", "gateway"]
 
 [[breakage]]
 name = "edge: acts even if nothing can be written down"
@@ -430,8 +430,8 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: an approval covers any amount"
 file = "edge/src/records.ts"
-find = "const nameOf = (action: Action) => sha256(canonical(action));"
-replace = "const nameOf = (action: Action) => sha256(action.tool);"
+find = "sha256(canonical({ ...action, tool: plain(action.tool) }))"
+replace = "sha256(plain(action.tool))"
 tests = ["gateway"]
 
 [[breakage]]
@@ -458,9 +458,9 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: disguised paths get through"
 file = "edge/src/index.ts"
-find = "const plain = !/%2e|%2f|%5c|\\\\|\\/\\//i.test(path);"
+find = "const plain = !/%2e|%2f|%5c|%25|;|\\\\|\\/\\//i.test(path);"
 replace = "const plain = true;"
-tests = ["gateway"]
+tests = ["gateway", "attacks"]
 
 [[breakage]]
 name = "edge: a limit accepts text"
@@ -570,7 +570,7 @@ tests = ["test_advise"]
 [[breakage]]
 name = "edge: a removed tool comes back after the trial"
 file = "edge/src/records.ts"
-find = "if (now < removal.trialUntil && count"
+find = "if (Date.now() < removal.trialUntil && count"
 replace = "if (count"
 tests = ["gateway"]
 
@@ -633,8 +633,8 @@ tests = ["test_growth"]
 [[breakage]]
 name = "proof: a changed record goes unseen"
 file = "src/pullpin/proof.py"
-find = "elif sha256(text.encode()).hexdigest() != record[\"hash\"]:"
-replace = "elif False:"
+find = ".hexdigest() != record[\"hash\"] or"
+replace = ".hexdigest() == \"\" or"
 tests = ["test_proof"]
 
 [[breakage]]
@@ -668,8 +668,8 @@ tests = ["test_proof"]
 [[breakage]]
 name = "edge: the receipt counts wrong"
 file = "edge/src/index.ts"
-find = "count: entries.length,"
-replace = "count: entries.length - 1,"
+find = "JSON.stringify({ agent, count,"
+replace = "JSON.stringify({ agent, count: count + 1,"
 tests = ["gateway"]
 
 [[breakage]]
@@ -682,8 +682,8 @@ tests = ["test_redis_drill"]
 [[breakage]]
 name = "tap: every key exchange is quantum safe"
 file = "src/pullpin/tap.py"
-find = "weak = [group for group in chosen if group not in POST_QUANTUM]"
-replace = "weak = []"
+find = "found is not None and found not in POST_QUANTUM]"
+replace = "False]"
 tests = ["test_tap"]
 
 [[breakage]]
@@ -717,8 +717,8 @@ tests = ["test_runner"]
 [[breakage]]
 name = "drill: misspelled fields are ignored"
 file = "src/pullpin/drill.py"
-find = "    if unknown:\n        raise DrillError"
-replace = "    if False:\n        raise DrillError"
+find = "if unknown := fields.keys() - FIELDS[kind].keys():"
+replace = "if unknown := set():"
 tests = ["test_drill"]
 
 [[breakage]]
@@ -766,8 +766,8 @@ tests = ["test_drill"]
 [[breakage]]
 name = "drill: removes a variable that was never set"
 file = "src/pullpin/drill.py"
-find = "if not any(variable in env for env"
-replace = "if False and not any(variable in env for env"
+find = "if not any(variable in one for one in reached):"
+replace = "if False:"
 tests = ["test_drill"]
 
 [[breakage]]
@@ -818,3 +818,199 @@ file = "edge/src/records.ts"
 find = "\"SELECT state FROM approved WHERE action = ? AND until > ?\""
 replace = "\"DELETE FROM approved WHERE action = ? AND until > ? RETURNING state\""
 tests = ["gateway"]
+
+[[breakage]]
+name = "judge: one run without evidence hides a lost protection"
+file = "src/pullpin/judge.py"
+find = "        if verdict is Verdict.UNKNOWN and any(is_idle(seen) for seen in removed):"
+replace = "        if any(is_idle(seen) for seen in removed):"
+tests = ["test_shared_verdicts"]
+
+[[breakage]]
+name = "chance: ignores that the untouched copy fails open too"
+file = "src/pullpin/judge.py"
+find = "    if Verdict.FAILS_OPEN in before:"
+replace = "    if False:"
+tests = ["test_shared_verdicts"]
+
+[[breakage]]
+name = "tap: TLS 1.2 is taken for unreadable"
+file = "src/pullpin/tap.py"
+find = "return \"the one of TLS 1.2 or older\""
+replace = "return None"
+tests = ["test_tap"]
+
+[[breakage]]
+name = "tap: an unreadable connection is ignored"
+file = "src/pullpin/tap.py"
+find = "    if None in chosen:"
+replace = "    if False:"
+tests = ["test_tap"]
+
+[[breakage]]
+name = "drill: two things may have one name"
+file = "src/pullpin/drill.py"
+find = "if twins := {name for name in seen if seen.count(name) > 1}:"
+replace = "if twins := set():"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "drill: values of the wrong kind are accepted"
+file = "src/pullpin/drill.py"
+find = "if field in fields and not looks_right(fields[field]):"
+replace = "if False:"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "drill: your own shell changes the result"
+file = "src/pullpin/drill.py"
+find = "if name in KEEP or name in drill.inherit or"
+replace = "if True or name in KEEP or name in drill.inherit or"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "drill: claims it was never bypassed when nobody could tell"
+file = "src/pullpin/drill.py"
+find = "silent = sum(seen.bypassed is None for seen in runs)"
+replace = "silent = 0"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "runner: a helper serves the next round"
+file = "src/pullpin/runner.py"
+find = "is not None and signal_group(process, 0):"
+replace = "is not None and False:"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: a failed preparation is blamed on the removal"
+file = "src/pullpin/runner.py"
+find = "return Observation(claimed=None, done=None, protected=None, note=f\"prepare failed"
+replace = "return Observation(claimed=False, done=False, protected=True, note=f\"prepare failed"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "removal: throws away your own Java settings"
+file = "src/pullpin/removals.py"
+find = "if kept.get(key) and key in JOINED else value"
+replace = "if False else value"
+tests = ["test_removals"]
+
+[[breakage]]
+name = "removal: EdDSA takes ML-DSA with it"
+file = "src/pullpin/removals.py"
+find = "    \"ML-DSA\": [\"?mldsa44\", \"?mldsa65\", \"?mldsa87\"],"
+replace = "    \"ML-DSA\": [],"
+tests = ["test_removals"]
+
+[[breakage]]
+name = "removal: weak methods come back in Java"
+file = "src/pullpin/removals.py"
+find = "3DES_EDE_CBC, anon, NULL, "
+replace = ""
+tests = ["test_removals"]
+
+[[breakage]]
+name = "advise: a task that was left out is no doubt"
+file = "src/pullpin/advise.py"
+find = "if untested := ["
+replace = "if untested := [] and ["
+tests = ["test_advise"]
+
+[[breakage]]
+name = "edge: a web API has a second entrance"
+file = "edge/src/index.ts"
+find = "if ((area === \"http\") !== !!server.allow) throw"
+replace = "if (false) throw"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: anything unclear counts as done"
+file = "edge/src/index.ts"
+find = "outcome: clear ? \"done\" : \"unknown\""
+replace = "outcome: \"done\""
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a tool server gets things nobody judged"
+file = "edge/src/index.ts"
+find = "params: { name: tool, arguments: input } });"
+replace = "params: message.params });"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a mild removal replaces a strict one"
+file = "edge/src/records.ts"
+find = "      if (!denied) continue;"
+replace = "      if (!denied) return null;"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a server can hand out the key in a header"
+file = "edge/src/index.ts"
+find = "if (session?.includes(key)) throw"
+replace = "if (false) throw"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a server can hand out the key with escapes"
+file = "edge/src/index.ts"
+find = "return plain.includes(written) ?"
+replace = "return false ?"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a rule for a web API is accepted and ignored"
+file = "edge/src/config.ts"
+find = "if (config.servers[server]!.allow) wrong("
+replace = "if (false) wrong("
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a negative price refills the budget"
+file = "edge/src/config.ts"
+find = "Number.isFinite(value) && value >= 0;"
+replace = "Number.isFinite(value);"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: an agent may share a key with an approver"
+file = "edge/src/config.ts"
+find = "if (new Set(keys).size < keys.length)"
+replace = "if (false)"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: too many records can't be shown"
+file = "edge/src/records.ts"
+find = "if (page.length && size > PAGE) break;"
+replace = ""
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a lost answer is not written down"
+file = "edge/src/index.ts"
+find = "await note(visit, { ...data, outcome: \"unknown\", said });"
+replace = ""
+tests = ["attacks"]
+
+[[breakage]]
+name = "proof: shows other data than what was hashed"
+file = "src/pullpin/proof.py"
+find = "or json.loads(record[\"text\"]) != record[\"data\"]:"
+replace = "or False:"
+tests = ["test_proof"]
+
+[[breakage]]
+name = "growth: another key for an agent goes unnoticed"
+file = "src/pullpin/growth.py"
+find = "if new[\"standIn\"] != old[\"standIn\"] else []"
+replace = "if False else []"
+tests = ["test_attacks"]
+
+[[breakage]]
+name = "bridge: breaks a line inside a text"
+file = "src/pullpin/bridge.py"
+find = "line.replace(\"\\r\", \" \").replace(\"\\n\", \" \") + \"\\n\")"
+replace = "\" \".join(line.splitlines()) + \"\\n\")"
+tests = ["test_attacks"]

@@ -40,6 +40,9 @@ drill first.
 | `[[task]]` | `run`, `check`, `guards`, `what_if` |
 | `[[removal]]` | What goes missing, see below |
 | `rounds` | How often to repeat. 3 is enough if the system does the same thing every time |
+| `env` | Variables for every program in the drill |
+| `inherit` | Names of variables to take over from your own shell. Everything else, except basics like `PATH`, stays out |
+| `timeout` | Seconds one command may take: 15 if you don't say |
 | `random = true` | For systems that don't, such as AI agents: uses statistics and more rounds |
 
 Commands can be in any language. They answer with their exit code:

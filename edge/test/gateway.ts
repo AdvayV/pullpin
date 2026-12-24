@@ -51,7 +51,10 @@ export async function gateway(agent: object = {}, answer?: Answer, options: { re
   };
   const call = (tool: string, input: object, id = 1) =>
     ask("/mcp/desk", { jsonrpc: "2.0", id, method: "tools/call", params: { name: tool, arguments: input } });
-  return { ask, call, seen, stop: () => worker.dispose() };
+  const head = async (path: string, body: unknown) => Object.fromEntries((await worker.dispatchFetch(url + path, {
+    method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${STAND_IN}` }, body: JSON.stringify(body) })).headers);
+  const text = async (path: string) => (await worker.dispatchFetch(url + path, { headers: { authorization: `Bearer ${STAND_IN}` } })).text();
+  return { ask, call, head, text, seen, stop: () => worker.dispose() };
 }
 
 /** A pretend tool server that repeats back what it was asked to do. */

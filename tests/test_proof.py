@@ -13,8 +13,9 @@ def chain(*entries):
     """Records exactly as the gateway makes them."""
     made, previous = [], ""
     for number, (kind, data) in enumerate(entries, 1):
-        entry = {"number": number, "time": 1000 + number, "kind": kind, "data": data, "previous": previous}
-        previous = sha256(json.dumps(entry, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+        text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+        entry = {"number": number, "time": 1000 + number, "kind": kind, "text": text, "data": data, "previous": previous}
+        previous = sha256(f"{number}\n{1000 + number}\n{kind}\n{previous}\n{text}".encode()).hexdigest()
         made.append(entry | {"hash": previous})
     return made
 

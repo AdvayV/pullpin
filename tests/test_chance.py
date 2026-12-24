@@ -75,9 +75,10 @@ class RandomJudgeTest(unittest.TestCase):
         self.assertEqual(finding.verdict, Verdict.UNKNOWN)
         self.assertIn("fails too often", finding.reason)
 
-    def test_runs_without_an_answer_are_left_out_unless_there_are_many(self):
+    def test_a_run_without_an_answer_counts_against_the_conclusion(self):
         self.assertEqual(self.verdict(mix(good=12), mix(broken=12, none=1)), Verdict.BREAKS)
-        many = judge_random(mix(good=12), mix(broken=6, none=6), proven=True)
+        self.assertEqual(self.verdict(mix(good=12), mix(broken=6, none=6)), Verdict.BREAKS, "6 of 12 is enough, whatever the others were")
+        many = judge_random(mix(good=12), mix(good=6, none=6), proven=True)
         self.assertEqual(many.verdict, Verdict.UNKNOWN)
         self.assertIn("the service was busy", many.reason)
 

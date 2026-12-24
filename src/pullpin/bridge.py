@@ -34,7 +34,7 @@ def serve(name: str, key_variable: str, command: list[str]) -> None:
             except (ValueError, TypeError):
                 expects_answer = True  # the tool server will explain what is wrong with it
             with one_at_a_time:
-                tools.stdin.write(" ".join(line.splitlines()) + "\n")
+                tools.stdin.write(line.replace("\r", " ").replace("\n", " ") + "\n")  # splitlines() would also break at characters inside a text
                 tools.stdin.flush()
                 answer = tools.stdout.readline() if expects_answer else ""
             if expects_answer and not answer:

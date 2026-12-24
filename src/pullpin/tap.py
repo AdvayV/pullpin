@@ -70,19 +70,27 @@ CLASSIC = {0x0017: "P-256", 0x0018: "P-384", 0x0019: "P-521", 0x001D: "X25519", 
 
 def quantum_safe(name: str) -> int:
     answers = [path.read_bytes() for path in sorted((WORLD / f"{name}.wire").glob("*-received"))]
-    chosen = [group for group in map(chosen_group, answers) if group is not None]
+    chosen = [key_exchange(answer) for answer in answers if answer and answer[0] != ALERT]  # those came to nothing
     if not chosen:
-        print("no TLS 1.3 connection was seen, so there is nothing to judge")
+        print("no TLS connection was seen, so there is nothing to judge")
         return 1
-    weak = [group for group in chosen if group not in POST_QUANTUM]
+    weak = [found for found in chosen if isinstance(found, str) or found is not None and found not in POST_QUANTUM]
     if weak:
-        print(f"the key exchange was only {CLASSIC.get(weak[0], hex(weak[0]))}: recorded traffic could be unlocked later")
+        method = weak[0] if isinstance(weak[0], str) else CLASSIC.get(weak[0], hex(weak[0]))
+        print(f"the key exchange was only {method}: recorded traffic could be unlocked later")
         return 3
+    if None in chosen:
+        print("one connection could not be read, so there is no answer")
+        return 1
     return 0
 
 
-def chosen_group(answer: bytes) -> int | None:
-    """Read the key exchange from the start of a server's answer, which is never encrypted."""
+ALERT = 21  # a refusal: no connection was made
+
+
+def key_exchange(answer: bytes) -> int | str | None:
+    """Read it from the start of a server's answer, which is never encrypted: its number, words
+    for an older TLS that has no post-quantum key exchange at all, or None if this can't be read."""
     try:
         if answer[0] != 22 or answer[5] != 2:  # a handshake record that holds a ServerHello
             return None
@@ -91,14 +99,16 @@ def chosen_group(answer: bytes) -> int | None:
         at += 2 + 1  # the cipher and the compression
         end = at + 2 + int.from_bytes(answer[at:at + 2], "big")
         at += 2
+        if end > len(answer):
+            return None  # cut off in the middle
         while at < end:
             kind, length = int.from_bytes(answer[at:at + 2], "big"), int.from_bytes(answer[at + 2:at + 4], "big")
-            if kind == 0x33:  # key_share
-                return int.from_bytes(answer[at + 4:at + 6], "big") if at + 6 <= len(answer) else None
+            if kind == 0x33:  # key_share, which only TLS 1.3 has
+                return int.from_bytes(answer[at + 4:at + 6], "big")
             at += 4 + length
+        return "the one of TLS 1.2 or older"
     except IndexError:
-        pass  # cut off in the middle
-    return None
+        return None
 
 
 if __name__ == "__main__":

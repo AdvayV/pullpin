@@ -9,7 +9,7 @@ export type Rule =
 
 /** A server might treat "Refund" and "refund" as the same tool, so a rule for one covers both. */
 export const sameTool = (one: string, other: string) => plain(one) === plain(other);
-const plain = (name: string) => name.normalize("NFKC").trim().toLowerCase();
+export const plain = (name: string) => name.normalize("NFKC").trim().toLowerCase();
 
 /** Why this use isn't allowed, or null if it is. */
 export function refusal(rules: Rule[], server: string, tool: string, input: Record<string, unknown>): string | null {

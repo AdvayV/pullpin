@@ -51,6 +51,12 @@ class AdviceTest(unittest.TestCase):
             self.assertEqual(line.action, "look closer")
         self.assertEqual(self.advice([], tools={"export": ALL})["export"].action, "look closer", "never tested")
 
+    def test_a_task_that_was_left_out_is_doubt_too(self):
+        found = rows(export=[("daily", SURVIVES)])
+        line = {one.tool: one for one in advise(found, Access("desk", {"export": ALL}, tasks=["daily", "yearly audit"]))}["export"]
+        self.assertEqual(line.action, "look closer")
+        self.assertIn("yearly audit", line.why)
+
     def test_the_riskiest_suggestion_comes_first(self):
         safe = [("daily", SURVIVES)]
         lines = advise(rows(small=safe, huge=safe, middle=safe),
