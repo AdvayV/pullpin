@@ -23,7 +23,7 @@ All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision
 |---|---|
 | Next package | None after 10.13. Everything left needs a decision from the user, see "Questions waiting for the user" |
 | Unfinished work | none |
-| Tests | 400 passing (tests for programs that aren't installed are skipped) |
+| Tests | 402 passing (tests for programs that aren't installed are skipped) |
 
 ## Done
 

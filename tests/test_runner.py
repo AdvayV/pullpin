@@ -142,6 +142,16 @@ class RunnerTest(unittest.TestCase):
         self.runner([parent]).observe(Task("t", run=OK, check=OK))
         self.assertTrue((self.shared / "child").exists())
 
+    def test_a_program_of_the_system_that_refuses_to_leave_is_forced_out(self):
+        """macOS hides the environment of its own programs, so this one can't be found by the world it carries."""
+        script = 'trap "" TERM; echo $$ > "$PULLPIN_WORLD/up.tmp"; cp "$PULLPIN_WORLD/up.tmp" "$0"; mv "$PULLPIN_WORLD/up.tmp" "$PULLPIN_WORLD/up"; while true; do sleep 0.2; done'
+        left = self.shared / "pid"
+        runner = self.runner([Service("stubborn", ["/bin/sh", "-c", script, str(left)], "up")])
+        runner.patience = 0.3
+        runner.observe(Task("t", run=OK, check=OK))
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(left.read_text()), 0)
+
     def test_a_service_that_refuses_to_leave_is_forced_out(self):
         stubborn = Service("stubborn", ready="pid", command=py(
             "import os, signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"

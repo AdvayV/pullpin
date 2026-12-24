@@ -293,3 +293,12 @@ test("asking for what isn't approved doesn't touch the group's budget", async ()
   expect(honest.json.result.isError).toBe(false);
   expect(answers.every((answer) => answer.json.result.content[0].text.includes("needs approval"))).toBe(true);
 });
+
+test("waiting for a small action doesn't cover a large one", async () => {
+  const one = await start({ delay: [{ server: "desk", tool: "refund", seconds: 0.2 }] });
+  await one.call("refund", { order: "1", amount: 5 });
+  await new Promise((later) => setTimeout(later, 300));
+  expect((await one.call("refund", { order: "1", amount: 900 })).json.result.content[0].text).toContain("must wait");
+  expect(one.seen).toEqual([]);
+  expect((await one.call("refund", { order: "1", amount: 5 })).json.result.isError).toBe(false);
+});

@@ -430,8 +430,8 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: an approval covers any amount"
 file = "edge/src/records.ts"
-find = "sha256(canonical({ ...action, tool: plain(action.tool) }))"
-replace = "sha256(plain(action.tool))"
+find = "export const nameOf = (action: Action) => sha256(canonical(action));"
+replace = "export const nameOf = (action: Action) => sha256(action.tool);"
 tests = ["gateway"]
 
 [[breakage]]
@@ -1133,3 +1133,10 @@ file = "src/pullpin/cli.py"
 find = "if signal.getsignal(number) is not signal.SIG_IGN:"
 replace = "if True:"
 tests = ["test_cli"]
+
+[[breakage]]
+name = "edge: waiting for a small action covers a large one"
+file = "edge/src/records.ts"
+find = "export const looseNameOf = (action: Action) => sha256(canonical({ ...action, tool: plain(action.tool) }));"
+replace = "export const looseNameOf = (action: Action) => sha256(plain(action.tool));"
+tests = ["attacks"]
