@@ -57,7 +57,8 @@ flowchart TB
         a1["OpenSSL algorithm<br/>stage 1"]
         a2["Key or secret<br/>stage 1"]
         a3["Agent tool or permission<br/>through an MCP proxy, stage 2"]
-        a4["Network path<br/>later"]
+        a4["File, such as a certificate<br/>phase 1"]
+        a5["Network path<br/>later"]
     end
 
     drill --> runner
@@ -135,7 +136,8 @@ Two rules keep this honest:
 |---|---|---|
 | `model.py` | Plain data: observation, finding, verdict | nothing |
 | `judge.py` | Turns two sets of observations into a verdict | `model` |
-| `removals.py` | Turns a removal into environment changes | nothing |
+| `removals.py` | Turns a removal into environment changes or a deleted file | nothing |
+| `tap.py` | Records traffic, so a guard can look for data sent unencrypted | nothing; runs on its own |
 | `runner.py` | Starts services, runs tasks, checks and guards | `model`, `removals` |
 | `drill.py` | Reads the drill file, runs everything | `runner`, `judge`, `removals`, `report` |
 | `report.py` | Text and JSON output | `model` |
@@ -163,6 +165,9 @@ The third was chosen.
   model must be small. Which one gets decided by testing, not by reputation.
 
 ## Stages
+
+*These five stages were the first sketch. The full plan is in
+[MASTER_PLAN.md](MASTER_PLAN.md), which replaces them.*
 
 | Stage | Builds | Done when |
 |---|---|---|

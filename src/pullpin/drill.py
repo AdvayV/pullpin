@@ -24,7 +24,8 @@ class Drill:
     rounds: int
     timeout: float
     env: dict[str, str]
-    setup: list[str] | None
+    setup: list[str] | None  # runs once, before everything
+    prepare: list[str] | None  # runs in every new world
     services: list[Service]
     tasks: list[Task]
     removals: list[dict]
@@ -41,6 +42,7 @@ def load_drill(path: Path) -> Drill:
             timeout=data.get("timeout", 15),
             env=data.get("env", {}),
             setup=data.get("setup"),
+            prepare=data.get("prepare"),
             services=[Service(s["name"], s["command"], s["ready"]) for s in data.get("service", [])],
             tasks=[Task(t["name"], t["run"], t["check"], t.get("guards", [])) for t in data["task"]],
             removals=data["removal"],
@@ -62,7 +64,7 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
     jobs = jobs or min(6, os.cpu_count() or 1)
     with tempfile.TemporaryDirectory(prefix="pullpin-shared-") as folder, ThreadPoolExecutor(jobs) as pool:
         shared = Path(folder)
-        runner = Runner(drill.folder, shared, drill.services, drill.timeout, dict(os.environ) | drill.env)
+        runner = Runner(drill.folder, shared, drill.services, drill.timeout, dict(os.environ) | drill.env, drill.prepare)
 
         if drill.setup:
             worked, why = runner.succeeds(drill.setup, runner.env | {"PULLPIN_SHARED": folder})
@@ -79,10 +81,13 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
         control = {task.name: rounds(task) for task in drill.tasks}
         removed = {(r.name, task.name): rounds(task, r) for r in removals for task in drill.tasks}
         proven = {r.name: runner.takes_effect(r) for r in removals}
-        return [
-            Row(removal, task, judge(collect(control[task]), collect(runs), proven[removal]))
-            for (removal, task), runs in removed.items()
-        ]
+        try:
+            return [
+                Row(removal, task, judge(collect(control[task]), collect(runs), proven[removal]))
+                for (removal, task), runs in removed.items()
+            ]
+        except UnsupportedRemoval as problem:
+            raise DrillError(str(problem)) from problem
 
 
 def collect(futures: list) -> list:

@@ -58,7 +58,7 @@ Runner, judge, two removals, demo shop with planted bugs.
 | # | Package | Done when | Needs |
 |---|---|---|---|
 | 1.1 | **Wire tap**: a relay that records traffic, so a guard can prove data crossed unencrypted | It relays a TLS and a plain connection unchanged, and finds a marker only in the plain one | |
-| 1.2 | **File removal**: take away a certificate, key or settings file | Works per program; the original file is never touched | |
+| 1.2 | **File removal**: take away a certificate, key or settings file | Only the test copy changes; paths leading outside it are refused | |
 | 1.3 | **MySQL 8.4** drill (already installed; throwaway server, never the user's data) | Verdicts for removing RSA and the server's TLS key, seen on the wire | 1.1, 1.2 |
 | 1.4 | **Atlas format**: one file per result, with version, date, evidence and how to repeat it | Results from 1.3 stored, and a command lists them | 1.3 |
 | 1.5 | **Clients already on this Mac**: git, wget, curl, Python, Node | Each has a verdict or an honest `UNPROVEN` | 1.4 |

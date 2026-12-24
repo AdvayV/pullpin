@@ -89,6 +89,25 @@ class RunnerTest(unittest.TestCase):
         self.assertTrue(runner.observe(task).claimed)
 
 
+    def test_prepare_fills_every_world_and_a_removed_file_is_only_gone_from_the_test_copy(self):
+        prepare = py("import os; open(os.environ['PULLPIN_WORLD'] + '/key.pem', 'w').write('k')")
+        runner = Runner(folder=self.shared, shared=self.shared, services=[], timeout=10, prepare=prepare)
+        task = Task("t", run=py("import os; open(os.environ['PULLPIN_WORLD'] + '/key.pem')"), check=OK)
+        removal = build_removal({"name": "key", "kind": "file", "path": "key.pem"}, Path("/unused"))
+        self.assertFalse(runner.observe(task, removal).claimed)
+        self.assertTrue(runner.observe(task).claimed)
+
+    def test_a_failing_prepare_is_reported(self):
+        runner = Runner(folder=self.shared, shared=self.shared, services=[], timeout=10, prepare=py("raise SystemExit('disk full')"))
+        seen = runner.observe(Task("t", run=OK, check=OK))
+        self.assertFalse(seen.claimed)
+        self.assertIn("disk full", seen.note)
+
+    def test_commands_can_use_the_tools_that_come_with_pullpin(self):
+        seen = self.runner().observe(Task("t", run=["{python}", "{pullpin}/tap.py", "unseen", "x", "y"], check=OK))
+        self.assertIn("nothing crossed the wire", seen.note)
+
+
 class ProofTest(unittest.TestCase):
     def runner(self):
         return Runner(folder=Path("/"), shared=Path("/"), services=[], timeout=10, env={"KEY": "k"})

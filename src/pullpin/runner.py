@@ -19,6 +19,7 @@ from pullpin.model import Observation
 from pullpin.removals import Removal
 
 NO = 3
+TOOLS = str(Path(__file__).parent)  # {pullpin} in a command, for tools such as tap.py
 
 
 @dataclass(frozen=True)
@@ -41,12 +42,14 @@ class ServiceFailed(Exception):
 
 
 class Runner:
-    def __init__(self, folder: Path, shared: Path, services: list[Service], timeout: float = 15, env: dict | None = None):
+    def __init__(self, folder: Path, shared: Path, services: list[Service], timeout: float = 15,
+                 env: dict | None = None, prepare: list[str] | None = None):
         self.folder = folder  # where commands run
         self.shared = shared  # files made once and reused by every run
         self.services = services
         self.timeout = timeout
         self.env = dict(os.environ if env is None else env)
+        self.prepare = prepare  # fills each new world before anything starts
 
     def observe(self, task: Task, removal: Removal | None = None) -> Observation:
         with tempfile.TemporaryDirectory(prefix="pullpin-") as world:
@@ -54,6 +57,13 @@ class Runner:
 
             def env_for(program: str) -> dict:
                 return removal.apply(clean) if removal and removal.covers(program) else clean
+
+            if self.prepare:
+                ready, why = self.succeeds(self.prepare, clean)
+                if not ready:
+                    return Observation(claimed=False, done=False, protected=True, note=f"prepare failed: {why}")
+            if removal:
+                removal.alter(Path(world))
 
             running: list[subprocess.Popen] = []
             try:
@@ -131,7 +141,7 @@ class Runner:
         return (True, "") if unanswered is None else (None, unanswered)
 
     def fill(self, command: list[str]) -> list[str]:
-        return [part.replace("{python}", sys.executable) for part in command]
+        return [part.replace("{python}", sys.executable).replace("{pullpin}", TOOLS) for part in command]
 
 
 def stop(process: subprocess.Popen) -> None:

@@ -28,6 +28,13 @@ Without RSA signatures in TLS
 
 Add `--json` for output other programs can read.
 
+It also tests real software. This one starts a throwaway MySQL server and shows it
+sending data unencrypted after its key file goes missing (needs MySQL installed):
+
+```bash
+PYTHONPATH=src python3 -m pullpin run drills/mysql/drill.toml
+```
+
 ## Test it
 
 ```bash
@@ -42,7 +49,8 @@ and known limits. A good order for the code is `model.py`, `judge.py`,
 
 ## Status
 
-Stage 1 of 5: ordinary services work. AI agents come next, using a free model that
-runs on your own machine. Developed and tested on macOS with Python 3.15 only.
+Early. The engine works on ordinary services and on a real MySQL server. The full plan
+is in [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md), and what is done so far is in
+[docs/PROGRESS.md](docs/PROGRESS.md). Developed and tested on macOS with Python 3.15 only.
 
 Only drill systems you own or have permission to test.

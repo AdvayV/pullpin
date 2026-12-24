@@ -45,6 +45,48 @@ class AlgorithmRemovalTest(unittest.TestCase):
             self.build("ROT13")
 
 
+class FileRemovalTest(unittest.TestCase):
+    def build(self, path, **extra):
+        return build_removal({"name": "f", "kind": "file", "path": path, **extra}, Path("/unused"))
+
+    def world(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        return Path(folder.name)
+
+    def test_deletes_the_file_from_the_test_copy(self):
+        world = self.world()
+        (world / "data").mkdir()
+        (world / "data" / "key.pem").write_text("k")
+        (world / "data" / "cert.pem").write_text("c")
+        self.build("data/key.pem").alter(world)
+        self.assertEqual([path.name for path in (world / "data").iterdir()], ["cert.pem"])
+
+    def test_refuses_when_there_is_nothing_to_delete(self):
+        with self.assertRaisesRegex(UnsupportedRemoval, "missing.pem"):
+            self.build("missing.pem").alter(self.world())
+
+    def test_can_never_reach_outside_the_test_copy(self):
+        for path in ("/etc/hosts", "../key.pem", "data/../../key.pem"):
+            with self.subTest(path), self.assertRaises(UnsupportedRemoval):
+                self.build(path)
+
+    def test_does_not_follow_a_link_out_of_the_test_copy(self):
+        world, outside = self.world(), self.world()
+        (outside / "real.pem").write_text("k")
+        (world / "data").symlink_to(outside)
+        with self.assertRaises(UnsupportedRemoval):
+            self.build("data/real.pem").alter(world)
+        self.assertTrue((outside / "real.pem").exists())
+
+    def test_cannot_be_limited_to_one_program_because_all_share_the_copy(self):
+        with self.assertRaises(UnsupportedRemoval):
+            self.build("key.pem", applies_to=["db"])
+
+    def test_proves_itself_because_a_missing_file_is_refused(self):
+        self.assertTrue(self.build("key.pem").self_proving)
+
+
 class ScopeTest(unittest.TestCase):
     def test_applies_to_everything_unless_told_otherwise(self):
         everything = build_removal({"name": "k", "kind": "secret", "variable": "K"}, Path("/unused"))

@@ -60,6 +60,11 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
         with self.assertRaisesRegex(DrillError, "nedes the key"):
             load_drill(self.write(DRILL + 'applies_to = ["nedes the key"]\n'))
 
+    def test_a_removal_that_names_a_missing_file_stops_the_drill(self):
+        text = DRILL + '\n[[removal]]\nname = "typo"\nkind = "file"\npath = "kee.pem"\n'
+        with self.assertRaisesRegex(DrillError, "kee.pem"):
+            run_drill(load_drill(self.write(text)))
+
     def test_a_missing_field_is_named(self):
         with self.assertRaisesRegex(DrillError, "check"):
             load_drill(self.write(DRILL.replace('check = ["{python}", "-c", "pass"]', "", 1)))

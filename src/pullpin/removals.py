@@ -1,10 +1,11 @@
 """Ways to take one thing away from a program without changing its code.
 
-Every removal here works by changing the environment a program starts with.
+A removal changes the environment a program starts with, or deletes a file from the
+test copy's world. It never touches the original.
 """
 
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 # TLS signature algorithms OpenSSL may use, grouped by the key type they need.
 SIGNATURES = {
@@ -32,6 +33,7 @@ class Removal:
     name: str
     unset: tuple[str, ...] = ()
     set: dict[str, str] = field(default_factory=dict)
+    delete: tuple[str, ...] = ()  # files, relative to the world
     applies_to: tuple[str, ...] = ()  # empty means everything
     self_proving: bool = False
     proof: list[str] | None = None
@@ -41,6 +43,16 @@ class Removal:
 
     def apply(self, env: dict[str, str]) -> dict[str, str]:
         return {key: value for key, value in env.items() if key not in self.unset} | self.set
+
+    def alter(self, world: Path) -> None:
+        """Delete this removal's files from one world, and from nowhere else."""
+        for path in self.delete:
+            target = world / path
+            if not target.parent.resolve().is_relative_to(world.resolve()):
+                raise UnsupportedRemoval(f"{path} leads outside the test copy")
+            if not target.is_file():
+                raise UnsupportedRemoval(f"can't remove {path}: there is no such file in the test copy")
+            target.unlink()
 
 
 def build_removal(spec: dict, folder: Path) -> Removal:
@@ -56,6 +68,13 @@ def build_removal(spec: dict, folder: Path) -> Removal:
     if spec["kind"] == "tls-signature":
         config = write_openssl_config(spec["algorithm"], folder)
         return Removal(set={"OPENSSL_CONF": str(config)}, **common)
+    if spec["kind"] == "file":
+        path = PurePosixPath(spec["path"])
+        if path.is_absolute() or ".." in path.parts:
+            raise UnsupportedRemoval(f"{path} must be inside the test copy")
+        if common["applies_to"]:
+            raise UnsupportedRemoval("a file is gone for every program, so applies_to can't be used")
+        return Removal(delete=(str(path),), self_proving=True, **common)
     raise UnsupportedRemoval(f"unknown kind of removal: {spec['kind']}")
 
 
