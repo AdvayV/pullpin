@@ -58,6 +58,20 @@ class RunnerTest(unittest.TestCase):
         self.assertFalse(seen.claimed)
         self.assertIn("timed out", seen.note)
 
+    def test_a_what_if_runs_the_program_again_so_it_feels_the_removal(self):
+        """Would it have accepted an impostor? That depends on a setting, and the setting is what's gone."""
+        strict = py("import os, sys; print('trusted an impostor'); sys.exit(0 if 'STRICT' in os.environ else 3)")
+        task = Task("t", run=OK, check=OK, guards=[OK], what_if=[strict])
+        runner = self.runner(env={"STRICT": "yes"})
+        self.assertIs(runner.observe(task).protected, True)
+        seen = runner.observe(task, without("STRICT"))
+        self.assertIs(seen.protected, False)
+        self.assertEqual(seen.note, "trusted an impostor")
+
+    def test_a_what_if_for_a_sealed_task_is_sealed_too(self):
+        reach = py("import socket; socket.create_server(('127.0.0.1', 0))")
+        self.assertIsNone(self.runner().observe(Task("t", run=OK, check=OK, sealed=True, what_if=[reach])).protected)
+
     def test_a_removal_reaches_the_task_but_never_the_check_or_guards(self):
         needs_key = py("import os; os.environ['KEY']")
         seen = self.runner(env={"KEY": "k"}).observe(Task("t", run=needs_key, check=needs_key, guards=[needs_key]), without("KEY"))

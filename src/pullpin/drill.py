@@ -51,7 +51,7 @@ def load_drill(path: Path) -> Drill:
             setup=data.get("setup"),
             prepare=data.get("prepare"),
             services=[Service(s["name"], s["command"], s["ready"], s.get("env", {})) for s in data.get("service", [])],
-            tasks=[Task(t["name"], t["run"], t["check"], t.get("guards", []), t.get("sealed", False)) for t in data["task"]],
+            tasks=[read_task(task) for task in data["task"]],
             removals=data["removal"],
             subject=data.get("subject"),
         )
@@ -66,6 +66,13 @@ def load_drill(path: Path) -> Drill:
             if name not in known:
                 raise DrillError(f"removal '{removal['name']}' applies to '{name}', which isn't in this drill")
     return drill
+
+
+def read_task(fields: dict) -> Task:
+    unknown = fields.keys() - Task.__dataclass_fields__.keys()
+    if unknown:  # a misspelled guard would never run, and everything would look safe
+        raise DrillError(f"task '{fields['name']}' has a field that doesn't exist: {', '.join(sorted(unknown))}")
+    return Task(fields["name"], fields["run"], fields["check"], **{key: fields[key] for key in fields.keys() - {"name", "run", "check"}})
 
 
 def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:

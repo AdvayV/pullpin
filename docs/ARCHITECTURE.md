@@ -99,6 +99,9 @@ sequenceDiagram
 
 Checks and guards run in a clean environment, so a removal can't affect them.
 
+Some guards must run the program again: "what if an impostor had answered?" Those go under
+`what_if` instead. They run in the task's own environment, so they do feel the removal.
+
 Programs talk to Pullpin only through exit codes, so they can be written in any
 language:
 

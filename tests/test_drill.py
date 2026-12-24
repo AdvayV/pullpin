@@ -56,6 +56,14 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
         with self.assertRaisesRegex(DrillError, "no openssl"):
             run_drill(load_drill(path))
 
+    def test_a_drill_file_can_ask_what_if(self):
+        asks = """what_if = [["{python}", "-c", "import os, sys; sys.exit(0 if 'KEY' in os.environ else 3)"]]\n\n[[removal]]"""
+        self.assertEqual(self.verdicts(DRILL.replace("[[removal]]", asks))["does not"], Verdict.FAILS_OPEN)
+
+    def test_a_misspelled_field_is_refused_because_the_guard_would_silently_never_run(self):
+        with self.assertRaisesRegex(DrillError, "gaurds"):
+            load_drill(self.write(DRILL.replace("[[removal]]", 'gaurds = [["false"]]\n\n[[removal]]')))
+
     def test_a_misspelled_name_is_refused_because_the_removal_would_silently_do_nothing(self):
         with self.assertRaisesRegex(DrillError, "nedes the key"):
             load_drill(self.write(DRILL + 'applies_to = ["nedes the key"]\n'))

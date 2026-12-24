@@ -14,12 +14,13 @@ WORLD, SHARED = Path(os.environ.get("PULLPIN_WORLD", ".")), Path(os.environ.get(
 SERVER = """Port {port}
 ListenAddress 127.0.0.1
 HostKey {shared}/{name}-key
-AuthorizedKeysFile {shared}/me.pub
+AuthorizedKeysFile {world}/allowed
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 UsePAM no
 StrictModes no
 PidFile none
+Subsystem sftp internal-sftp
 """
 
 
@@ -31,13 +32,14 @@ def setup():
 def prepare():
     key = (SHARED / "real-key.pub").read_text().split()
     (WORLD / "known_hosts").write_text(f"shop {key[0]} {key[1]}\n")
+    (WORLD / "allowed").write_text((SHARED / "me.pub").read_text())
 
 
 def serve(name):
     with socket.create_server(("127.0.0.1", 0)) as probe:
         port = probe.getsockname()[1]
     settings = WORLD / f"{name}.settings"
-    settings.write_text(SERVER.format(port=port, shared=SHARED, name=name))
+    settings.write_text(SERVER.format(port=port, shared=SHARED, world=WORLD, name=name))
     server = subprocess.Popen(["/usr/sbin/sshd", "-D", "-e", "-f", settings])
     while True:
         if server.poll() is not None:

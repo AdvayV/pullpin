@@ -13,7 +13,7 @@
       "removal": "the file of trusted certificates",
       "task": "download",
       "verdict": "BREAKS",
-      "reason": "it failed and said so (fatal: unable to access 'https://localhost:58714/repo.git/': error setting certificate verify locations:  CAfile: WORLD/trusted.pem CApath: none)",
+      "reason": "it failed and said so (fatal: unable to access 'https://localhost:61512/repo.git/': error setting certificate verify locations:  CAfile: WORLD/trusted.pem CApath: none)",
       "hits": 3,
       "runs": 3
     },

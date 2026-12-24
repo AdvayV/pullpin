@@ -39,7 +39,8 @@ class Task:
     name: str
     run: list[str]
     check: list[str]
-    guards: list[list[str]] = field(default_factory=list)
+    guards: list[list[str]] = field(default_factory=list)  # attacks from outside, which a removal can't affect
+    what_if: list[list[str]] = field(default_factory=list)  # guards that run the program again, so they feel the removal
     sealed: bool = False  # run without any network
 
 
@@ -77,13 +78,14 @@ class Runner:
             try:
                 for service in self.services:
                     self.start(service, env_for(service.name, service.env), Path(world), running)
-                run = sealed(task.run) if task.sealed else task.run
-                code, note = self.execute(run, env_for(task.name))
+                again = [sealed(command) if task.sealed else command for command in (task.run, *task.what_if)]
+                code, note = self.execute(again[0], env_for(task.name))
                 if code == NEVER_TRIED:
                     return Observation(claimed=None, done=None, protected=None, note=note)
                 claimed, note = code == 0, "" if code == 0 else note
                 done, check_note = self.ask(task.check, clean)
-                protected, guard_note = self.ask_all(task.guards, clean)
+                questions = [(guard, clean) for guard in task.guards] + [(command, env_for(task.name)) for command in again[1:]]
+                protected, guard_note = self.ask_all(questions)
                 prevented, route = self.ask(removal.prevents, clean) if removal and removal.prevents else (True, "")
             except ServiceFailed as problem:
                 return Observation(claimed=False, done=False, protected=True, note=str(problem))
@@ -151,10 +153,10 @@ class Runner:
         code, line = self.execute(command, env)
         return {0: True, NO: False}.get(code), line
 
-    def ask_all(self, commands: list[list[str]], env: dict) -> tuple[bool | None, str]:
+    def ask_all(self, questions: list[tuple[list[str], dict]]) -> tuple[bool | None, str]:
         """False as soon as one guard is broken; None if one couldn't answer."""
         unanswered = None
-        for command in commands:
+        for command, env in questions:
             answer, line = self.ask(command, env)
             if answer is False:
                 return False, line

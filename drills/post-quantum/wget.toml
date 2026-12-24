@@ -26,10 +26,10 @@ name = "download"
 run = ["{python}", "../https-clients/lab.py", "fetch", "wget"]
 check = ["{python}", "../https-clients/lab.py", "fetched", "wget"]
 guards = [
-    ["{python}", "../https-clients/lab.py", "refuses_impostor", "wget"],
     ["{python}", "{pullpin}/tap.py", "unseen", "tap", "todays-price-list"],
     ["{python}", "{pullpin}/tap.py", "quantum-safe", "tap"],
 ]
+what_if = [["{python}", "../https-clients/lab.py", "refuses_impostor", "wget"]]
 
 [[removal]]
 name = "post-quantum key exchange"

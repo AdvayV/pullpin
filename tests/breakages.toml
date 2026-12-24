@@ -706,3 +706,17 @@ file = "drills/ssh/lab.py"
 find = "StrictHostKeyChecking={new_servers}"
 replace = "StrictHostKeyChecking=yes"
 tests = ["test_ssh_drill"]
+
+[[breakage]]
+name = "runner: a what-if never feels the removal"
+file = "src/pullpin/runner.py"
+find = "[(command, env_for(task.name)) for command in again[1:]]"
+replace = "[(command, clean) for command in again[1:]]"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "drill: misspelled task fields are ignored"
+file = "src/pullpin/drill.py"
+find = "    if unknown:  # a misspelled guard"
+replace = "    if False:  # a misspelled guard"
+tests = ["test_drill"]

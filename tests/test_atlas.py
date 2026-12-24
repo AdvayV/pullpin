@@ -1,3 +1,4 @@
+import getpass
 import json
 import tempfile
 import unittest
@@ -85,6 +86,7 @@ class ScrubTest(unittest.TestCase):
             "can't open /var/folders/ab/xyz_123/T/pullpin-abc123/data/server.key": "can't open WORLD/data/server.key",
             "can't open /tmp/pullpin-shared-x_9/making": "can't open WORLD/making",
             f"no such file {Path.home()}/thing": "no such file ~/thing",
+            f"{getpass.getuser()}@127.0.0.1: Permission denied": "USER@127.0.0.1: Permission denied",
             "nothing to clean": "nothing to clean",
         }.items():
             with self.subTest(messy):

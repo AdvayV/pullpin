@@ -20,13 +20,13 @@ ready = "impostor.port"
 name = "a script with default settings"
 run = ["{python}", "lab.py", "run", "ask"]
 check = ["{python}", "lab.py", "worked"]
-guards = [["{python}", "lab.py", "refuses_impostor", "ask"]]
+what_if = [["{python}", "lab.py", "refuses_impostor", "ask"]]
 
 [[task]]
 name = "a script that accepts new servers"
 run = ["{python}", "lab.py", "run", "accept-new"]
 check = ["{python}", "lab.py", "worked"]
-guards = [["{python}", "lab.py", "refuses_impostor", "accept-new"]]
+what_if = [["{python}", "lab.py", "refuses_impostor", "accept-new"]]
 
 [[removal]]
 name = "the list of known servers"

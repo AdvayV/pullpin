@@ -3,6 +3,7 @@
 One JSON file per drill, program version and day, so old results are never lost.
 """
 
+import getpass
 import json
 import platform
 import re
@@ -23,6 +24,7 @@ NOISE = [
     (re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)? \w+ \[\d+\]\s*"), ""),
     (re.compile(r"\bport \d+"), "port N"),
     (re.compile(re.escape(str(Path.home()))), "~"),
+    (re.compile(rf"\b{re.escape(getpass.getuser())}\b"), "USER"),
 ]
 
 

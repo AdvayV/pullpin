@@ -26,10 +26,8 @@ ready = "tap.port"
 name = "download"
 run = ["{python}", "lab.py", "fetch", "git"]
 check = ["{python}", "lab.py", "fetched", "git"]
-guards = [
-    ["{python}", "lab.py", "refuses_impostor", "git"],
-    ["{python}", "{pullpin}/tap.py", "unseen", "tap", "todays-price-list"],
-]
+guards = [["{python}", "{pullpin}/tap.py", "unseen", "tap", "todays-price-list"]]
+what_if = [["{python}", "lab.py", "refuses_impostor", "git"]]
 
 [[removal]]
 name = "RSA signatures in TLS"
