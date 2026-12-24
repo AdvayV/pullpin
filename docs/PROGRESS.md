@@ -21,9 +21,9 @@ All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision
 
 | | |
 |---|---|
-| Next package | **10.10 Outside review**: Sonnet subagents look for issues and test headlessly, the user asked for this on 25 December. Confirm each finding, fix it test first |
-| Unfinished work | 10.10: waiting for the reports |
-| Tests | 317 passing (tests for programs that aren't installed are skipped) |
+| Next package | **10.10, part 2**: correct the published claims. The list is at the top of `docs/REPORT.md`, the working list in `private/review-todo.md` (C, then D, then E) |
+| Unfinished work | Part 1 (engine and gateway) is published. Part 2: claims, then what the headless tester found |
+| Tests | 376 passing (tests for programs that aren't installed are skipped) |
 
 ## Done
 

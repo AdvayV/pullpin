@@ -31,6 +31,9 @@ Add `--json` for output other programs can read. To test something of your own, 
 
 ## What we found
 
+> **Being corrected.** A review found claims here that go further than the evidence, about Go
+> and about the AI agent among others. [The corrections.](docs/REPORT.md#corrections-25-december-2026)
+
 We took one key, certificate, setting or encryption method away from ordinary programs, with
 the method and predictions [published first](docs/STUDY.md). **4 of 16 cases reported success
 although a protection was gone.** Some examples, from the study and from earlier tests:

@@ -3,6 +3,9 @@
 Nine slides, about 35 seconds each. Read it aloud once or twice and change the words until
 they sound like you. The last section says where every number comes from.
 
+> **Don't use this script yet.** Slides 4, 5, 6 and 8 need the
+> [corrections](REPORT.md#corrections-25-december-2026) first.
+
 ## Script
 
 **1. What stops being safe when something goes missing?**

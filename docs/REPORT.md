@@ -3,6 +3,30 @@
 *25 December 2026. Tested on one Mac with [Pullpin](../README.md). For both studies the method
 and the predictions were published before the first run: [first](STUDY.md), [second](STUDY2.md).*
 
+## Corrections, 25 December 2026
+
+A sceptical review found that parts of this report say more than we showed. The text below is
+being rewritten. Until then, read it with these corrections:
+
+1. **Go is safe by default.** It accepted the changed package only because our lab switches
+   off Go's public checksum database, as people do for private modules. With the default
+   setting it refuses. So optional things were lost quietly 13 times out of 14, and the rule
+   was right in 25 of 32 cases.
+2. **The AI study shows less than "the wording decides".** The clear instructions *name* what
+   the hidden tool checks, such as a backup. The vague ones never mention it, so the agent
+   could not know that a backup mattered. We are testing a wording that is vague but does
+   mention it.
+3. **"Every quiet loss was of something optional" is wrong.** SQLite opened by an exact path
+   lost its data quietly too. It holds for the lost *protections* in the first study only.
+4. **Predictions in the first study: 15 right, 4 wrong**, one unsure and one that could not be
+   tested, not "16 of 20". The 16 counted cases come from 15 planned ones, because one was
+   split in two.
+5. **Pullpin rarely detects rare failures.** If a protection fails 1 time in 10, it says "can't
+   tell" in 92% of simulations, wrongly "survives" in 8%, and finds it in under 1%.
+6. **"6 of 12 exactly named files" depends on choices made after the results**: one case was
+   moved to another program, and the group was split off afterwards.
+7. The quiet results of the second study have not yet been confirmed a second way.
+
 ## In short
 
 We took one thing away from ordinary software (a key, a certificate, a setting or an
