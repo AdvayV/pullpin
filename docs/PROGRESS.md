@@ -6,9 +6,9 @@ Read this first. It is the only memory shared between work sessions.
 
 | | |
 |---|---|
-| Next package | **1.4 Atlas format** |
+| Next package | **1.5 Clients already on this Mac** |
 | Unfinished work | none |
-| Tests | 68 passing (the PostgreSQL one is skipped where it is missing) |
+| Tests | 79 passing (the PostgreSQL one is skipped where it is missing) |
 
 ## Done
 
@@ -19,6 +19,7 @@ Read this first. It is the only memory shared between work sessions.
 | 2026-12-25 | 1.1 Wire tap | Records both directions; a guard finds unencrypted text and gives no answer on silence |
 | 2026-12-25 | 1.2 File removal | Works only inside the test copy; also added `prepare` and `{pullpin}` for drills |
 | 2026-12-25 | 1.3 PostgreSQL 18.7 | A real `FAILS OPEN` result: without RSA the default client reconnects unencrypted. Confirmed on the wire and by the server. Documented behaviour, not a new hole. See `docs/learn/03-postgres.md`. It replaced an earlier MySQL drill at the user's request (still in Git history) |
+| 2026-12-25 | 1.4 Atlas | `pullpin record` saves a dated result and says what changed since last time; `pullpin atlas` lists them. `tools/break_it.py` repeats every deliberate breakage |
 
 Gate 1 looks likely to pass because of 1.3, but it is judged after 1.7.
 
@@ -30,6 +31,7 @@ Only the user's own words count. Add a line only when they say yes in a conversa
 |---|---|
 | 2026-12-25 | Large multi-session project; keep working automatically after each limit reset |
 | 2026-12-25 | Public repo on the user's GitHub, AGPL-3.0. Automatic sessions may push finished packages once all tests pass |
+| 2026-12-25 | "Keep commiting to github to keep track and check the previous version" |
 | 2026-12-25 | npm packages in this folder: Wrangler, TypeScript, Vitest, and what they depend on |
 | 2026-12-25 | Homebrew: Go, OpenJDK, PostgreSQL 18, and Redis (chosen over Valkey) |
 | 2026-12-25 | Agent tests use headless Claude Haiku (`claude -p`). The Ollama model waits for now: don't download one |

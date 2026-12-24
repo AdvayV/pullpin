@@ -29,6 +29,9 @@ def installed():
 
 if sys.argv[1] == "installed":
     sys.exit(installed())
+if sys.argv[1] == "version":
+    said = subprocess.run([program("postgres"), "--version"], capture_output=True, text=True, check=True).stdout
+    sys.exit(print(said.partition(") ")[2].strip()))  # "postgres (PostgreSQL) 18.7 (Homebrew)" -> "18.7 (Homebrew)"
 
 SHARED = Path(os.environ["PULLPIN_SHARED"])
 WORLD = Path(os.environ.get("PULLPIN_WORLD", SHARED / "making"))  # setup has no world yet

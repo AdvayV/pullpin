@@ -141,7 +141,8 @@ Two rules keep this honest:
 | `runner.py` | Starts services, runs tasks, checks and guards | `model`, `removals` |
 | `drill.py` | Reads the drill file, runs everything | `runner`, `judge`, `removals`, `report` |
 | `report.py` | Text and JSON output | `model` |
-| `cli.py` | `pullpin run drill.toml` | `drill`, `report` |
+| `atlas.py` | Saves dated results and compares them | `drill`, `report`, `runner` |
+| `cli.py` | `pullpin run`, `record` and `atlas` | `drill`, `report`, `atlas` |
 
 The judge knows nothing about processes and the runner knows nothing about
 verdicts, so each can be tested alone. A new kind of removal only adds an adapter.

@@ -2,6 +2,7 @@
 # Needs PostgreSQL 18. It makes its own throwaway server.
 
 name = "PostgreSQL"
+subject = { name = "PostgreSQL", version = ["{python}", "shop.py", "version"] }
 rounds = 3
 timeout = 40
 setup = ["{python}", "shop.py", "setup"]

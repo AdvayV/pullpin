@@ -41,11 +41,27 @@ PYTHONPATH=src python3 -m pullpin run drills/postgres/drill.toml
 
 It starts its own throwaway server and needs PostgreSQL 18 installed.
 
+## The Atlas
+
+Every result from real software is saved in [`atlas/`](atlas) with its version and date,
+so anyone can repeat it. To list them, or to run a drill again and see what changed:
+
+```bash
+PYTHONPATH=src python3 -m pullpin atlas
+PYTHONPATH=src python3 -m pullpin record drills/postgres/drill.toml
+```
+
 ## Test it
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
+python3 tools/break_it.py   # makes deliberate mistakes and checks the tests notice
 ```
+
+## Versions
+
+Each finished work package has a tag. See [CHANGELOG.md](CHANGELOG.md), or go back to an
+earlier version with, for example, `git checkout p1.3`.
 
 ## How it works
 

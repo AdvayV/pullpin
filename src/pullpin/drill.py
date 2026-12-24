@@ -20,6 +20,7 @@ class DrillError(Exception):
 @dataclass(frozen=True)
 class Drill:
     name: str
+    path: Path
     folder: Path
     rounds: int
     timeout: float
@@ -29,6 +30,7 @@ class Drill:
     services: list[Service]
     tasks: list[Task]
     removals: list[dict]
+    subject: dict | None = None  # the real program under test: its name and a command that prints its version
 
 
 def load_drill(path: Path) -> Drill:
@@ -37,6 +39,7 @@ def load_drill(path: Path) -> Drill:
         data = tomllib.loads(path.read_text())
         drill = Drill(
             name=data["name"],
+            path=path,
             folder=path.parent,
             rounds=data.get("rounds", 3),
             timeout=data.get("timeout", 15),
@@ -46,6 +49,7 @@ def load_drill(path: Path) -> Drill:
             services=[Service(s["name"], s["command"], s["ready"]) for s in data.get("service", [])],
             tasks=[Task(t["name"], t["run"], t["check"], t.get("guards", [])) for t in data["task"]],
             removals=data["removal"],
+            subject=data.get("subject"),
         )
     except (OSError, tomllib.TOMLDecodeError) as problem:
         raise DrillError(f"can't read {path}: {problem}") from problem

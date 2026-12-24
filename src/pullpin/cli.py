@@ -1,7 +1,9 @@
 import argparse
 import sys
+from datetime import date
 from pathlib import Path
 
+from pullpin import atlas
 from pullpin.drill import DrillError, load_drill, run_drill
 from pullpin.report import as_json, as_text
 
@@ -12,12 +14,43 @@ def main(arguments: list[str] | None = None) -> int:
     run = commands.add_parser("run", help="run a drill file")
     run.add_argument("drill", type=Path)
     run.add_argument("--json", action="store_true", help="print JSON instead of text")
+    run.set_defaults(do=run_command)
+
+    record = commands.add_parser("record", help="run a drill on real software and keep the result")
+    record.add_argument("drill", type=Path)
+    record.set_defaults(do=record_command)
+
+    show = commands.add_parser("atlas", help="list every recorded result, worst first")
+    show.set_defaults(do=atlas_command)
+    for command in (record, show):
+        command.add_argument("--atlas", type=Path, default=Path("atlas"), help="folder of results (default: atlas)")
+
     options = parser.parse_args(arguments)
     try:
-        drill = load_drill(options.drill)
-        rows = run_drill(drill)
+        options.do(options)
     except DrillError as problem:
         print(f"pullpin: {problem}", file=sys.stderr)
         return 2
-    print(as_json(drill.name, rows) if options.json else as_text(drill.name, rows))
     return 0
+
+
+def run_command(options) -> None:
+    drill = load_drill(options.drill)
+    rows = run_drill(drill)
+    print(as_json(drill.name, rows) if options.json else as_text(drill.name, rows))
+
+
+def record_command(options) -> None:
+    drill = load_drill(options.drill)
+    rows = run_drill(drill)
+    entry = atlas.make_entry(drill, rows, date.today())
+    before = atlas.latest_like(entry, atlas.load_all(options.atlas))
+    print(as_text(drill.name, rows))
+    print(f"\nsaved {atlas.save(entry, options.atlas)}")
+    if before:
+        changes = atlas.differences(before, entry)
+        print("changed since last time:\n  " + "\n  ".join(changes) if changes else "same verdicts as last time")
+
+
+def atlas_command(options) -> None:
+    print(atlas.listing(atlas.load_all(options.atlas)) or "the Atlas is empty")

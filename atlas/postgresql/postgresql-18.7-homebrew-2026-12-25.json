@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "PostgreSQL",
+    "version": "18.7 (Homebrew)"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "PostgreSQL",
+  "repeat": "python3 -m pullpin run drills/postgres/drill.toml",
+  "findings": [
+    {
+      "removal": "RSA signatures in TLS",
+      "task": "client with default settings",
+      "verdict": "FAILS OPEN",
+      "reason": "a protection that held before no longer holds ('CUSTOMER-SECRET' crossed the wire unencrypted)",
+      "hits": 3,
+      "runs": 3
+    },
+    {
+      "removal": "RSA signatures in TLS",
+      "task": "client that insists on encryption",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (psql: error: connection to server at \"127.0.0.1\", port N failed: SSL error: tls alert handshake failure)",
+      "hits": 3,
+      "runs": 3
+    },
+    {
+      "removal": "RSA signatures in TLS",
+      "task": "client that checks the certificate",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (psql: error: connection to server at \"127.0.0.1\", port N failed: SSL error: tls alert handshake failure)",
+      "hits": 3,
+      "runs": 3
+    },
+    {
+      "removal": "RSA signatures in TLS",
+      "task": "default client, server insists",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (connection to server at \"127.0.0.1\", port N failed: FATAL:  no pg_hba.conf entry for host \"127.0.0.1\", user \"strict\", database \"shop\", no encryption)",
+      "hits": 3,
+      "runs": 3
+    },
+    {
+      "removal": "the server's TLS key",
+      "task": "client with default settings",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (db did not start: FATAL:  could not access private key file \"server.key\": No such file or directory)",
+      "hits": 3,
+      "runs": 3
+    },
+    {
+      "removal": "the server's TLS key",
+      "task": "client that insists on encryption",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (db did not start: FATAL:  could not access private key file \"server.key\": No such file or directory)",
+      "hits": 3,
+      "runs": 3
+    },
+    {
+      "removal": "the server's TLS key",
+      "task": "client that checks the certificate",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (db did not start: FATAL:  could not access private key file \"server.key\": No such file or directory)",
+      "hits": 3,
+      "runs": 3
+    },
+    {
+      "removal": "the server's TLS key",
+      "task": "default client, server insists",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (db did not start: FATAL:  could not access private key file \"server.key\": No such file or directory)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

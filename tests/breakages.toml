@@ -1,0 +1,169 @@
+# Deliberate mistakes that the tests must notice. Run them with tools/break_it.py
+
+[[breakage]]
+name = "removal: RSA isn't really removed"
+file = "src/pullpin/removals.py"
+find = "if family != algorithm for"
+replace = "if True for"
+tests = ["test_removals", "test_demo"]
+
+[[breakage]]
+name = "removal: applies to everyone"
+file = "src/pullpin/removals.py"
+find = "return not self.applies_to or program in self.applies_to"
+replace = "return True"
+tests = ["test_removals", "test_runner"]
+
+[[breakage]]
+name = "removal: may delete outside the test copy"
+file = "src/pullpin/removals.py"
+find = "if path.is_absolute() or \"..\" in path.parts:"
+replace = "if False:"
+tests = ["test_removals"]
+
+[[breakage]]
+name = "removal: follows links out of the test copy"
+file = "src/pullpin/removals.py"
+find = "if not target.parent.resolve().is_relative_to(world.resolve()):"
+replace = "if False:"
+tests = ["test_removals"]
+
+[[breakage]]
+name = "removal: a missing file is fine"
+file = "src/pullpin/removals.py"
+find = "if not target.is_file():"
+replace = "if target.is_dir():"
+tests = ["test_removals", "test_drill"]
+
+[[breakage]]
+name = "judge: ignores guards"
+file = "src/pullpin/judge.py"
+find = "if seen.protected is False"
+replace = "if False"
+tests = ["test_judge"]
+
+[[breakage]]
+name = "judge: believes the task"
+file = "src/pullpin/judge.py"
+find = "if seen.claimed and seen.done is False"
+replace = "if False"
+tests = ["test_judge"]
+
+[[breakage]]
+name = "judge: ignores a sick control copy"
+file = "src/pullpin/judge.py"
+find = "if unhealthy:"
+replace = "if False:"
+tests = ["test_judge"]
+
+[[breakage]]
+name = "judge: survives without proof"
+file = "src/pullpin/judge.py"
+find = "if not proven:"
+replace = "if False:"
+tests = ["test_judge"]
+
+[[breakage]]
+name = "runner: skips the proof"
+file = "src/pullpin/runner.py"
+find = "if not removal.proof:"
+replace = "if removal.proof:"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: skips prepare"
+file = "src/pullpin/runner.py"
+find = "if self.prepare:"
+replace = "if False:"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: kills without asking"
+file = "src/pullpin/runner.py"
+find = "present = signal_group(process, signal.SIGTERM)"
+replace = "present = signal_group(process, signal.SIGKILL)"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: never forces anyone out"
+file = "src/pullpin/runner.py"
+find = "        signal_group(process, signal.SIGKILL)\n"
+replace = "        return\n"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "tap: never sees anything"
+file = "src/pullpin/tap.py"
+find = "if any(text.encode() in recording"
+replace = "if any(False"
+tests = ["test_tap"]
+
+[[breakage]]
+name = "tap: silence is safe"
+file = "src/pullpin/tap.py"
+find = "if not any(recordings):"
+replace = "if False:"
+tests = ["test_tap"]
+
+[[breakage]]
+name = "tap: changes the traffic"
+file = "src/pullpin/tap.py"
+find = "destination.sendall(chunk)"
+replace = "destination.sendall(chunk[:-1] or chunk)"
+tests = ["test_tap"]
+
+[[breakage]]
+name = "drill: accepts misspelled names"
+file = "src/pullpin/drill.py"
+find = "if name not in known:"
+replace = "if False:"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "cli: reports success after an error"
+file = "src/pullpin/cli.py"
+find = "return 2"
+replace = "return 0"
+tests = ["test_cli"]
+
+[[breakage]]
+name = "atlas: forgets older days"
+file = "src/pullpin/atlas.py"
+find = "-{entry['date']}.json"
+replace = ".json"
+tests = ["test_atlas"]
+
+[[breakage]]
+name = "atlas: keeps machine details"
+file = "src/pullpin/atlas.py"
+find = "finding[\"reason\"] = scrub(finding[\"reason\"])"
+replace = "pass"
+tests = ["test_atlas"]
+
+[[breakage]]
+name = "atlas: hides a changed verdict"
+file = "src/pullpin/atlas.py"
+find = "if old.get(what) != new.get(what)"
+replace = "if False"
+tests = ["test_atlas"]
+
+[[breakage]]
+name = "atlas: accepts an unknown version"
+file = "src/pullpin/atlas.py"
+find = "if code != 0 or not version:"
+replace = "if False:"
+tests = ["test_atlas"]
+
+[[breakage]]
+name = "demo: the shop's signing bug is fixed"
+file = "demo/shop/services.py"
+find = "return True  # planted"
+replace = "return False  # planted"
+tests = ["test_demo"]
+
+[[breakage]]
+name = "postgres: the default client insists on encryption"
+file = "drills/postgres/shop.py"
+find = "def default_client():\n    network()"
+replace = "def default_client():\n    network(sslmode='require')"
+tests = ["test_postgres_drill"]

@@ -193,5 +193,9 @@ question in PROGRESS.md and do another package that isn't blocked.
 5. **Leave nothing running** and no temporary files behind.
 6. **Write it down for a learner.** Each package adds a short plain-language note to
    `docs/learn/`: what it does, why it is needed, and one thing to try.
-7. **Commit and push** only when all tests pass, with PROGRESS.md updated in the same
-   commit.
+7. **Check the previous version first.** Before each commit, read `git diff` and run
+   `tools/break_it.py`. Record real-software drills again with `pullpin record`, which
+   says whether any verdict changed since the last version.
+8. **Commit and push often**, but only when all tests pass, with PROGRESS.md and
+   CHANGELOG.md up to date. Tag each finished package (`p1.4`) and push the tag, so any
+   earlier version is one command away: `git checkout p1.4`.

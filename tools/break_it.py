@@ -1,0 +1,51 @@
+"""Break Pullpin on purpose, and check that the tests notice.
+
+Each entry in tests/breakages.toml is one deliberate mistake. It is made in a temporary
+copy, never here. A breakage the tests miss means a test is missing.
+
+  python3 tools/break_it.py            all of them
+  python3 tools/break_it.py tap atlas  only those whose name contains one of these words
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+PARTS = ["src", "tests", "demo", "drills", "pyproject.toml"]
+
+
+def attempt(breakage: dict) -> str:
+    with tempfile.TemporaryDirectory(prefix="pullpin-break-") as folder:
+        for part in PARTS:
+            source, copy = ROOT / part, Path(folder) / part
+            shutil.copytree(source, copy) if source.is_dir() else shutil.copy(source, copy)
+        target = Path(folder) / breakage["file"]
+        text = target.read_text()
+        if breakage["find"] not in text:
+            return "OUT OF DATE"
+        target.write_text(text.replace(breakage["find"], breakage["replace"], 1))
+        tests = subprocess.run([sys.executable, "-m", "unittest", *[f"tests.{name}" for name in breakage["tests"]]],
+                               cwd=folder, env=os.environ | {"PYTHONPATH": "src:tests"}, capture_output=True)
+        return "MISSED" if tests.returncode == 0 else "caught"
+
+
+def main(words: list[str]) -> int:
+    breakages = tomllib.loads((ROOT / "tests" / "breakages.toml").read_text())["breakage"]
+    chosen = [b for b in breakages if not words or any(word in b["name"] for word in words)]
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(attempt, chosen))
+    for breakage, result in zip(chosen, results):
+        print(f"{result:<12} {breakage['name']}")
+    bad = sum(result != "caught" for result in results)
+    print(f"\n{len(results) - bad} of {len(results)} caught")
+    return 1 if bad or not results else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
