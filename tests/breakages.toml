@@ -538,3 +538,31 @@ file = "src/pullpin/copydb.py"
 find = "        source.backup(target)\n"
 replace = "        import shutil; shutil.copy(original, destination)\n"
 tests = ["test_copydb"]
+
+[[breakage]]
+name = "advise: a doubt becomes a suggestion"
+file = "src/pullpin/advise.py"
+find = "    if unclear := names(*DOUBT):"
+replace = "    if unclear := None:"
+tests = ["test_advise"]
+
+[[breakage]]
+name = "advise: suggests removing a protection"
+file = "src/pullpin/advise.py"
+find = "if lost := names(Verdict.FAILS_OPEN, Verdict.BYPASSED):"
+replace = "if lost := None:"
+tests = ["test_advise"]
+
+[[breakage]]
+name = "advise: forgets rare tasks"
+file = "src/pullpin/advise.py"
+find = "for row in found if row.finding.verdict in verdicts)"
+replace = "for row in found if row.finding.verdict in verdicts and row.task not in rare)"
+tests = ["test_advise"]
+
+[[breakage]]
+name = "advise: takes a cut that isn't safe"
+file = "src/pullpin/advise.py"
+find = "useful = sorted(removable & {"
+replace = "useful = sorted({"
+tests = ["test_advise"]

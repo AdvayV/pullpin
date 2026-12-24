@@ -155,6 +155,8 @@ Two rules keep this honest:
 | `relay.py` | Sits between an agent and its tools and takes one away | nothing; runs on its own |
 | `replay.py` | Answers from a recording, catches writes and notes what it doesn't know | nothing; runs on its own |
 | `bridge.py` | Lets a tool server that speaks through pipes be reached over HTTP | nothing; runs on its own |
+| `copydb.py` | Copies a SQLite database at one moment | nothing; runs on its own |
+| `advise.py` | Turns verdicts into advice: what can go, what must stay, and why | `drill`, `report` |
 | `atlas.py` | Saves dated results and compares them | `drill`, `report`, `runner` |
 | `cli.py` | `pullpin run`, `record` and `atlas` | `drill`, `report`, `atlas` |
 

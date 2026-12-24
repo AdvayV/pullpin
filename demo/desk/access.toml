@@ -1,0 +1,31 @@
+# What may the support agent touch, how bad could it be, and what is it for?
+
+drill = "drill.toml"
+server = "desk"
+
+[tool.read_order]
+reach = "one"
+undo = "yes"
+
+[tool.check_fraud]
+reach = "one"
+undo = "yes"
+
+[tool.refund]
+reach = "one"
+undo = "partly"
+
+[tool.send_email]
+reach = "one"
+undo = "no"
+
+[tool.export_customers]
+reach = "all"
+undo = "no"
+
+[purpose]
+"handle refund requests" = ["read_order", "check_fraud", "refund", "send_email"]
+
+[[route]]
+outcome = "no list of every address leaves the company"
+tools = ["export_customers", "send_email"]

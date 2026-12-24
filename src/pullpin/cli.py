@@ -1,9 +1,10 @@
 import argparse
+import json
 import sys
 from datetime import date
 from pathlib import Path
 
-from pullpin import atlas, calibration
+from pullpin import advise, atlas, calibration
 from pullpin.drill import DrillError, load_drill, run_drill
 from pullpin.report import as_json, as_text
 
@@ -27,6 +28,11 @@ def main(arguments: list[str] | None = None) -> int:
 
     calibrate = commands.add_parser("calibrate", help="measure how often Pullpin's own judgement is wrong")
     calibrate.set_defaults(do=lambda _: print(calibration.as_table()))
+
+    advice = commands.add_parser("advise", help="say which of an agent's tools can go, and which must stay")
+    advice.add_argument("access", type=Path)
+    advice.add_argument("--rules", action="store_true", help="print the rules for the gateway instead")
+    advice.set_defaults(do=advise_command)
 
     options = parser.parse_args(arguments)
     try:
@@ -53,6 +59,12 @@ def record_command(options) -> None:
     if before:
         changes = atlas.differences(before, entry)
         print("changed since last time:\n  " + "\n  ".join(changes) if changes else "same verdicts as last time")
+
+
+def advise_command(options) -> None:
+    rows, access = advise.load_access(options.access)
+    lines = advise.advise(rows, access)
+    print(json.dumps(advise.gateway_rules(lines, access.server), indent=2) if options.rules else advise.as_text(lines, access))
 
 
 def atlas_command(options) -> None:

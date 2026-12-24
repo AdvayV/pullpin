@@ -3,6 +3,11 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p6.5 · 25 December 2026 · Advice
+- `pullpin advise`: what an agent can touch, what can go, what must stay, and why.
+- It finds the smallest safe set of tools to remove so that a bad outcome has no route.
+- `--rules` prints the advice as settings for the gateway.
+
 ## p5.5 · 25 December 2026 · Copies and hidden failures
 - `each_use = true`: refuse one use of a tool at a time, to see past the first failure.
 - `copydb.py`: a consistent copy of a SQLite database, even during writes.

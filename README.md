@@ -57,6 +57,16 @@ it was **hidden** from the tool list, the agent paid the fraudster every time. N
 tool in its instructions fixed that in 24 of 24 runs.
 [What we saw, and what it doesn't show.](docs/learn/11-hidden-or-refused.md)
 
+## What can be taken away?
+
+`pullpin advise` turns the results into a short list. For the support agent it says to
+remove the customer export, which nobody needs, and to **keep** the harmless-looking fraud
+check, because taking it away removes a protection:
+
+```bash
+PYTHONPATH=src python3 -m pullpin advise demo/desk/access.toml
+```
+
 ## The gateway
 
 [`edge/`](edge) is a Cloudflare Worker that stands between agents and what they use. It
