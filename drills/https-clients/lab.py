@@ -7,6 +7,7 @@ Your own settings for these programs are never read.
 """
 
 import http.server
+import json
 import os
 import re
 import shutil
@@ -43,6 +44,8 @@ def command(client: str, port: str, into: Path) -> list[str]:
         "wget": ["wget", "--no-config", "-nv", "--tries=1", "--timeout=10", f"--ca-certificate={TRUSTED}", "-O", into, f"{url}/page.txt"],
         "python": [sys.executable, "-c", PYTHON, TRUSTED, f"{url}/page.txt"],
         "node": ["node", "-e", NODE, TRUSTED, f"{url}/page.txt"],
+        "npm": ["npm", "view", "price-list", "description", f"--registry={url}/", f"--cafile={TRUSTED}", "--fetch-retries=0",
+                f"--cache={WORLD / 'npm'}", f"--userconfig={WORLD / 'none'}", f"--globalconfig={WORLD / 'neither'}", "--loglevel=error", "--logs-max=0"],
         "git": ["git", "-c", f"http.sslCAInfo={TRUSTED}", "clone", "-q", f"{url}/repo.git", into],
     }[client]
 
@@ -51,7 +54,7 @@ def download(client: str, server: str, into: Path) -> tuple[bool, str]:
     port = (WORLD / f"{server}.port").read_text()
     env = os.environ | GIT | {"HOME": str(WORLD)}
     ran = subprocess.run(command(client, port, into), env=env, capture_output=True, text=True)
-    if client in ("python", "node") and ran.returncode == 0:
+    if client in ("python", "node", "npm") and ran.returncode == 0:
         into.write_text(ran.stdout)
     return ran.returncode == 0, (ran.stderr.strip().splitlines() or ["failed without saying why"])[-1]
 
@@ -106,6 +109,9 @@ def setup():
     site, work, env = SHARED / "site", SHARED / "work", os.environ | GIT
     site.mkdir()
     (site / "page.txt").write_text(PAGE)
+    package = {"name": "price-list", "version": "1.0.0", "description": PAGE}
+    (site / "price-list").write_text(json.dumps(
+        {"name": "price-list", "dist-tags": {"latest": "1.0.0"}, "versions": {"1.0.0": package}}))
     subprocess.run(["git", "init", "-q", "-b", "main", work], env=env, check=True)
     shutil.copy(site / "page.txt", work)
     identity = ["-c", "user.name=lab", "-c", "user.email=lab@example.invalid"]

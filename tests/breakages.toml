@@ -181,3 +181,17 @@ file = "src/pullpin/runner.py"
 find = "if protected is False or (claimed and protected is None):"
 replace = "if protected is not True:"
 tests = ["test_runner"]
+
+[[breakage]]
+name = "apache: the include is no longer optional"
+file = "drills/apache/site.py"
+find = "IncludeOptional {world}/rules/*.conf"
+replace = "Include {world}/rules/protect.conf"
+tests = ["test_apache_drill"]
+
+[[breakage]]
+name = "removal: doesn't reach Node"
+file = "src/pullpin/removals.py"
+find = "nodejs_conf = pullpin\n"
+replace = ""
+tests = ["test_https_clients"]

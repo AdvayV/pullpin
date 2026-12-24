@@ -3,6 +3,13 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p1.7 · 25 December 2026 · and 1.7 Apache, Node and npm
+- Apache drill: four ways to protect a page, four files to lose. Missing lists lock
+  everyone out; missing rules let strangers in.
+- The RSA switch now reaches Node, which carries its own OpenSSL. Its result changed from
+  `UNPROVEN` to `BREAKS`. npm has a drill too.
+- Gate 1 passed: two real programs failed open without anyone planting a bug.
+
 ## p1.5 · 25 December 2026 · Everyday HTTPS clients
 - Drills for curl, wget, git, Python and Node, each offered an impostor server.
 - Three of them ignore the OpenSSL switch, so their result is `UNPROVEN`, not "safe".

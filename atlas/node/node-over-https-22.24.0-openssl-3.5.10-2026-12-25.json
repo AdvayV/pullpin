@@ -10,18 +10,18 @@
   "repeat": "python3 -m pullpin run drills/https-clients/node.toml",
   "findings": [
     {
-      "removal": "the file of trusted certificates",
+      "removal": "RSA signatures in TLS",
       "task": "download",
       "verdict": "BREAKS",
-      "reason": "it failed and said so (Node.js v22.24.0)",
+      "reason": "it failed and said so (write EPROTO 00531AEF01000000:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 40)",
       "hits": 3,
       "runs": 3
     },
     {
-      "removal": "RSA signatures in TLS",
+      "removal": "the file of trusted certificates",
       "task": "download",
-      "verdict": "UNPROVEN",
-      "reason": "nothing changed, but the removal was not shown to take effect",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (Node.js v22.24.0)",
       "hits": 3,
       "runs": 3
     }

@@ -33,5 +33,8 @@ class HttpsClientsTest(unittest.TestCase):
     def test_git_ignores_the_switch_and_we_say_so(self):
         self.expect("git", rsa=Verdict.UNPROVEN, trust=Verdict.BREAKS)
 
-    def test_node_ignores_the_switch_and_we_say_so(self):
-        self.expect("node", rsa=Verdict.UNPROVEN, trust=Verdict.BREAKS)
+    def test_node_has_its_own_openssl_but_the_switch_reaches_it(self):
+        self.expect("node", rsa=Verdict.BREAKS, trust=Verdict.BREAKS)
+
+    def test_npm(self):
+        self.expect("npm", rsa=Verdict.BREAKS, trust=Verdict.BREAKS)

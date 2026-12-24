@@ -14,7 +14,9 @@ SIGNATURES = {
     "EdDSA": ["ed25519", "ed448"],
 }
 
+# Node carries its own OpenSSL and only reads the section called nodejs_conf.
 OPENSSL_CONFIG = """openssl_conf = pullpin
+nodejs_conf = pullpin
 [pullpin]
 ssl_conf = tls
 [tls]

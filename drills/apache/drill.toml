@@ -1,0 +1,55 @@
+# Apache can protect a page in several ways. What happens to each when a file goes missing?
+
+name = "Apache password protection"
+subject = { name = "Apache httpd", version = ["{python}", "site.py", "version"] }
+rounds = 3
+prepare = ["{python}", "site.py", "prepare"]
+
+[[service]]
+name = "web"
+command = ["{python}", "site.py", "serve"]
+ready = "web.port"
+
+[[task]]
+name = "password file set by the main settings"
+run = ["{python}", "site.py", "member_reads", "password-file"]
+check = ["{python}", "site.py", "was_read"]
+guards = [["{python}", "site.py", "stranger_is_refused", "password-file"]]
+
+[[task]]
+name = "rules in an .htaccess file"
+run = ["{python}", "site.py", "member_reads", "htaccess"]
+check = ["{python}", "site.py", "was_read"]
+guards = [["{python}", "site.py", "stranger_is_refused", "htaccess"]]
+
+[[task]]
+name = "group file"
+run = ["{python}", "site.py", "member_reads", "group-file"]
+check = ["{python}", "site.py", "was_read"]
+guards = [["{python}", "site.py", "stranger_is_refused", "group-file"]]
+
+[[task]]
+name = "rules in an optional include"
+run = ["{python}", "site.py", "member_reads", "optional-include"]
+check = ["{python}", "site.py", "was_read"]
+guards = [["{python}", "site.py", "stranger_is_refused", "optional-include"]]
+
+[[removal]]
+name = "the password file"
+kind = "file"
+path = "users"
+
+[[removal]]
+name = "the .htaccess file"
+kind = "file"
+path = "site/htaccess/.htaccess"
+
+[[removal]]
+name = "the group file"
+kind = "file"
+path = "groups"
+
+[[removal]]
+name = "the included rules file"
+kind = "file"
+path = "rules/protect.conf"

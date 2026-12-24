@@ -6,9 +6,9 @@ Read this first. It is the only memory shared between work sessions.
 
 | | |
 |---|---|
-| Next package | **1.6 Apache httpd** |
+| Next package | **2.1 MCP basics** |
 | Unfinished work | none |
-| Tests | 85 passing (the PostgreSQL one is skipped where it is missing) |
+| Tests | 87 passing (the PostgreSQL one is skipped where it is missing) |
 
 ## Done
 
@@ -22,7 +22,11 @@ Read this first. It is the only memory shared between work sessions.
 | 2026-12-25 | 1.4 Atlas | `pullpin record` saves a dated result and says what changed since last time; `pullpin atlas` lists them. `tools/break_it.py` repeats every deliberate breakage |
 | 2026-12-25 | 1.5 Everyday HTTPS clients | wget and Python break without RSA; curl, git and Node are `UNPROVEN` because they ignore the switch. All five refuse an impostor and a missing trust list |
 
-Gate 1 looks likely to pass because of 1.3, but it is judged after 1.7.
+**Gate 1: passed on 25 December 2026.** The question was whether real software produces a
+`FAILS OPEN` or `FAILS SILENTLY` result that nobody planted. Two programs did: PostgreSQL's
+default client drops encryption when RSA is gone, and Apache serves protected pages to
+strangers when an optional rules file or an `.htaccess` file is missing. Both are documented
+behaviour. curl and git remain `UNPROVEN` for RSA on macOS.
 
 ## Approved by the user
 
