@@ -1,0 +1,72 @@
+# What stops being safe when something goes missing?
+
+**The method, written before the results.** This file was committed before any of the runs
+it describes. Changes made later are listed at the end, with the reason.
+
+## The question
+
+When a key, a certificate, a password, a setting or an encryption method disappears, does
+everyday software stop, or does it carry on without the protection it had?
+
+## What counts
+
+One *case* is one program, used one way, losing one thing. It gets one of Pullpin's
+[verdicts](ARCHITECTURE.md#verdicts-worst-first). The main number is the share of cases that
+`FAIL OPEN`, out of all cases with a clear verdict.
+
+- `UNPROVEN` and `UNKNOWN` are not clear verdicts. They are counted and listed, never
+  dropped quietly.
+- Cases of the same program are not independent, so results are given per program too.
+- The programs are what was already on one Mac, plus four that were installed for this
+  project. They are **not** a random sample. Nothing here says how common this is in the world.
+
+## Rules for every case
+
+1. The program is unchanged. Only its environment, its settings or a file is.
+2. The settings are the program's defaults, or a named setting that people commonly use.
+   The case says which.
+3. The guard checks a protection that holds in the untouched copy.
+4. Three rounds on each side. All three must agree. If they don't, the case is reported as
+   mixed.
+5. The prediction is written down here first. Wrong predictions stay in the table.
+6. A `FAILS OPEN` result is confirmed a second way before it is published.
+7. If it looks like a new security hole rather than documented behaviour, it is not
+   published. The makers are told first, and that is the user's decision.
+
+## Pilot cases
+
+These were done while building Pullpin, so their results were known when this was written.
+They are reported separately and don't count as predictions: PostgreSQL, Redis, Apache,
+SSH, curl, wget, git, npm, Python, Node, Java and Go.
+
+## New cases and predictions
+
+| # | Program | Used how | What goes missing | Prediction |
+|---|---|---|---|---|
+| 1 | psql | `PGSSLMODE=require` set in the environment | that variable, while RSA is also gone | Fails open |
+| 2 | pg_dump | default settings | RSA signatures | Fails open |
+| 3 | pg_dump | `PGSSLMODE=verify-full` and its certificate file | the certificate file | Breaks |
+| 4 | uv (Rust) | `SSL_CERT_FILE` names the trusted certificates | the file | Breaks |
+| 5 | uv (Rust) | same | post-quantum key exchange | Unproven |
+| 6 | pip | `PIP_CERT` names the trusted certificates | the file | Breaks |
+| 7 | pip | same | post-quantum key exchange | Fails open |
+| 8 | Ruby (macOS) | `SSL_CERT_FILE` names the trusted certificates | the variable | Breaks |
+| 9 | Perl HTTP::Tiny (macOS) | default settings | the certificate file | Unsure: older versions don't check certificates by default |
+| 10 | redis-cli | `--tls` with a certificate file | the file | Breaks |
+| 11 | openssl s_client | default settings | the certificate file | Fails open: it reports the problem and connects anyway |
+| 12 | sftp | `accept-new` | the list of known servers | Fails open |
+| 13 | git over SSH | `GIT_SSH_COMMAND` with strict checking | that variable | Breaks, because the default refuses too |
+| 14 | rsync over SSH | `RSYNC_RSH` with strict checking | that variable | Breaks, for the same reason |
+| 15 | sshd | `AuthorizedKeysFile` | the file with allowed keys | Breaks: nobody gets in |
+| 16 | Apache | `Require ip` in an included file (`Include`) | the file | Breaks: refuses to start |
+| 17 | Apache with TLS | certificate and key files | the key | Breaks: refuses to start |
+| 18 | sqlite3 | a database opened by path | the database file | Fails silently: it makes an empty one |
+| 19 | Node server | reads its API token from the environment, compares with `===` | the variable | Fails open for a request with no token |
+| 20 | Python server | `hmac.compare_digest` with a token from the environment | the variable | Breaks: it raises an error |
+
+Cases 19 and 20 use a few lines of our own code, written the way tutorials often do. They
+are about a habit, not about Node or Python, and are reported apart from the rest.
+
+## Changes made after this was committed
+
+None yet.
