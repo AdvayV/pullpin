@@ -50,6 +50,7 @@ class Runner:
         self.timeout = timeout
         self.env = dict(os.environ if env is None else env)
         self.prepare = prepare  # fills each new world before anything starts
+        self.patience = 5.0  # seconds a program gets to clean up before it is forced out
 
     def observe(self, task: Task, removal: Removal | None = None) -> Observation:
         with tempfile.TemporaryDirectory(prefix="pullpin-") as world:
@@ -76,7 +77,7 @@ class Runner:
                 return Observation(claimed=False, done=False, protected=True, note=str(problem))
             finally:
                 for process in running:
-                    stop(process)
+                    stop(process, self.patience)
 
         if protected is not True:
             note = guard_note
@@ -118,7 +119,7 @@ class Runner:
             output, _ = process.communicate(timeout=self.timeout)
             return process.returncode, last_line(output)
         except subprocess.TimeoutExpired:
-            stop(process)
+            stop(process, self.patience)
             return None, "timed out"
 
     def succeeds(self, command: list[str], env: dict) -> tuple[bool, str]:
@@ -144,15 +145,31 @@ class Runner:
         return [part.replace("{python}", sys.executable).replace("{pullpin}", TOOLS) for part in command]
 
 
-def stop(process: subprocess.Popen) -> None:
-    """Stop a program and anything it started."""
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass
+def stop(process: subprocess.Popen, patience: float) -> None:
+    """Ask a program and everything it started to leave, then force out whatever stays.
+
+    Asking matters: PostgreSQL, for one, leaves shared memory behind if it is killed.
+    """
+    deadline = time.monotonic() + patience
+    present = signal_group(process, signal.SIGTERM)
+    while present and time.monotonic() < deadline:
+        time.sleep(0.01)
+        process.poll()  # collect the program itself, so only its children count as present
+        present = signal_group(process, 0)
+    if present:
+        signal_group(process, signal.SIGKILL)
     process.wait()
     if process.stdout:
         process.stdout.close()
+
+
+def signal_group(process: subprocess.Popen, number: int) -> bool:
+    """Signal a program and its children; False if none are left."""
+    try:
+        os.killpg(process.pid, number)
+        return True
+    except (ProcessLookupError, PermissionError):  # macOS says "not permitted" for finished ones
+        return False
 
 
 def last_line(text: str) -> str:

@@ -28,12 +28,18 @@ Without RSA signatures in TLS
 
 Add `--json` for output other programs can read.
 
-It also tests real software. This one starts a throwaway MySQL server and shows it
-sending data unencrypted after its key file goes missing (needs MySQL installed):
+## A real result
+
+With RSA switched off, PostgreSQL 18's default client doesn't stop. It reconnects
+**without encryption** and sends the data anyway, with no warning. That is documented
+behaviour, but easy to miss when moving away from RSA. [How we know, and how to prevent
+it.](docs/learn/03-postgres.md)
 
 ```bash
-PYTHONPATH=src python3 -m pullpin run drills/mysql/drill.toml
+PYTHONPATH=src python3 -m pullpin run drills/postgres/drill.toml
 ```
+
+It starts its own throwaway server and needs PostgreSQL 18 installed.
 
 ## Test it
 
@@ -49,7 +55,7 @@ and known limits. A good order for the code is `model.py`, `judge.py`,
 
 ## Status
 
-Early. The engine works on ordinary services and on a real MySQL server. The full plan
+Early. The engine works on ordinary services and on a real PostgreSQL server. The full plan
 is in [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md), and what is done so far is in
 [docs/PROGRESS.md](docs/PROGRESS.md). Developed and tested on macOS with Python 3.15 only.
 

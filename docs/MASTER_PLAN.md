@@ -59,7 +59,7 @@ Runner, judge, two removals, demo shop with planted bugs.
 |---|---|---|---|
 | 1.1 | **Wire tap**: a relay that records traffic, so a guard can prove data crossed unencrypted | It relays a TLS and a plain connection unchanged, and finds a marker only in the plain one | |
 | 1.2 | **File removal**: take away a certificate, key or settings file | Only the test copy changes; paths leading outside it are refused | |
-| 1.3 | **MySQL 8.4** drill (already installed; throwaway server, never the user's data) | Verdicts for removing RSA and the server's TLS key, seen on the wire | 1.1, 1.2 |
+| 1.3 | **PostgreSQL 18** drill (throwaway server, never the user's data) | Verdicts for removing RSA and the server's TLS key, seen on the wire | 1.1, 1.2 |
 | 1.4 | **Atlas format**: one file per result, with version, date, evidence and how to repeat it | Results from 1.3 stored, and a command lists them | 1.3 |
 | 1.5 | **Clients already on this Mac**: git, wget, curl, Python, Node | Each has a verdict or an honest `UNPROVEN` | 1.4 |
 | 1.6 | **Apache httpd** (part of macOS): remove password, access and certificate files | Verdicts stored in the Atlas | 1.2, 1.4 |
@@ -143,8 +143,8 @@ before building anything on top.
 
 ### Phase 9: More switches
 
-Java, Go, Postgres, Redis, SSH and Python's `cryptography` package: one package each,
-each with its own proof and Atlas entries. Go, Java, Postgres and Redis are approved
+Java, Go, Redis, SSH and Python's `cryptography` package: one package each,
+each with its own proof and Atlas entries. Go, Java and Redis are approved
 and installed; **ask** before installing anything else. Any time after 1.4.
 
 ### Phase 10: The study and the launch

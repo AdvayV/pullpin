@@ -1,7 +1,7 @@
-# What happens to a real MySQL server and client when encryption loses something?
-# Needs MySQL's mysqld, mysql and mysqladmin. It makes its own throwaway server.
+# What happens to a real PostgreSQL server and client when encryption loses something?
+# Needs PostgreSQL 18. It makes its own throwaway server.
 
-name = "MySQL"
+name = "PostgreSQL"
 rounds = 3
 timeout = 40
 setup = ["{python}", "shop.py", "setup"]
@@ -18,20 +18,8 @@ command = ["{python}", "{pullpin}/tap.py", "relay", "tap", "db"]
 ready = "tap.port"
 
 [[task]]
-name = "first login over the network"
-run = ["{python}", "shop.py", "first_login"]
-check = ["{python}", "shop.py", "saved"]
-guards = [["{python}", "{pullpin}/tap.py", "unseen", "tap", "CUSTOMER-SECRET"]]
-
-[[task]]
-name = "network login after a local one"
-run = ["{python}", "shop.py", "after_local_login"]
-check = ["{python}", "shop.py", "saved"]
-guards = [["{python}", "{pullpin}/tap.py", "unseen", "tap", "CUSTOMER-SECRET"]]
-
-[[task]]
-name = "client that fetches the server's public key"
-run = ["{python}", "shop.py", "fetches_public_key"]
+name = "client with default settings"
+run = ["{python}", "shop.py", "default_client"]
 check = ["{python}", "shop.py", "saved"]
 guards = [["{python}", "{pullpin}/tap.py", "unseen", "tap", "CUSTOMER-SECRET"]]
 
@@ -41,12 +29,24 @@ run = ["{python}", "shop.py", "insists"]
 check = ["{python}", "shop.py", "saved"]
 guards = [["{python}", "{pullpin}/tap.py", "unseen", "tap", "CUSTOMER-SECRET"]]
 
-[[removal]]
-name = "the server's TLS key"
-kind = "file"
-path = "data/server-key.pem"
+[[task]]
+name = "client that checks the certificate"
+run = ["{python}", "shop.py", "checks_certificate"]
+check = ["{python}", "shop.py", "saved"]
+guards = [["{python}", "{pullpin}/tap.py", "unseen", "tap", "CUSTOMER-SECRET"]]
+
+[[task]]
+name = "default client, server insists"
+run = ["{python}", "shop.py", "server_insists"]
+check = ["{python}", "shop.py", "saved"]
+guards = [["{python}", "{pullpin}/tap.py", "unseen", "tap", "CUSTOMER-SECRET"]]
 
 [[removal]]
 name = "RSA signatures in TLS"
 kind = "tls-signature"
 algorithm = "RSA"
+
+[[removal]]
+name = "the server's TLS key"
+kind = "file"
+path = "data/server.key"

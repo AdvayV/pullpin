@@ -8,7 +8,7 @@ Read this first. It is the only memory shared between work sessions.
 |---|---|
 | Next package | **1.4 Atlas format** |
 | Unfinished work | none |
-| Tests | 65 passing (the MySQL one is skipped where MySQL is missing) |
+| Tests | 68 passing (the PostgreSQL one is skipped where it is missing) |
 
 ## Done
 
@@ -18,7 +18,7 @@ Read this first. It is the only memory shared between work sessions.
 
 | 2026-12-25 | 1.1 Wire tap | Records both directions; a guard finds unencrypted text and gives no answer on silence |
 | 2026-12-25 | 1.2 File removal | Works only inside the test copy; also added `prepare` and `{pullpin}` for drills |
-| 2026-12-25 | 1.3 MySQL 8.4.13 | Two real `FAILS OPEN` results when the server's TLS key is missing. Documented behaviour of a default, not a new hole. See `docs/learn/03-mysql.md` |
+| 2026-12-25 | 1.3 PostgreSQL 18.7 | A real `FAILS OPEN` result: without RSA the default client reconnects unencrypted. Confirmed on the wire and by the server. Documented behaviour, not a new hole. See `docs/learn/03-postgres.md`. It replaced an earlier MySQL drill at the user's request (still in Git history) |
 
 Gate 1 looks likely to pass because of 1.3, but it is judged after 1.7.
 
@@ -40,14 +40,22 @@ None yet.
 
 ## Lessons
 
+- Never kill a service outright. PostgreSQL left a small block of shared memory behind each
+  time, and macOS allows only 32, so drills began to fail. `stop` in `runner.py` now asks
+  first and waits. Check with `ipcs -m` if PostgreSQL says "No space left on device".
 - Never delete through a shell variable (`rm -rf $x`); the safety check blocks it. Use a
   new folder each time (`mktemp -d`) and leave old ones in the scratch area.
-- MySQL: always pass `--no-defaults`, use a socket and port of our own, and copy the
-  prepared data folder for each run. Its log file gets `.err` added to the name.
-- MySQL's client falls back to no encryption only when the server offers none, not when
-  the TLS handshake fails.
+- PostgreSQL on macOS needs `LC_ALL=C`, or it stops with "became multithreaded". Drop all
+  `PG...` variables and point `HOME` at the world, so no personal settings are read.
+- PostgreSQL's client falls back to no encryption when the TLS handshake fails. MySQL's
+  didn't when we tried it, so never assume two programs share a default.
+- The user wants PostgreSQL used, not MySQL.
 - `OPENSSL_CONF` removes a signature type from programs that use the system's OpenSSL,
   without changing them. It works for Homebrew Python 3.15 with OpenSSL 4.1.1.
 - A guard that crashes must count as "no answer", never as a security failure.
-- macOS here has no Docker, Go or Java. MySQL 8.4 (Homebrew), Apache httpd, git, wget,
-  curl and Node 22 are already installed.
+- This Mac has no Docker. Go, OpenJDK, PostgreSQL 18, Redis, Apache httpd, git, wget, curl
+  and Node 22 are installed. PostgreSQL and OpenJDK are not on the PATH; look in
+  `/opt/homebrew/opt/<name>/bin`. Wrangler, TypeScript and Vitest are in `edge/`.
+- `claude -p PROMPT --model claude-haiku-5-5 --tools "" --strict-mcp-config
+  --setting-sources "" --no-session-persistence --output-format json` answers in about two
+  seconds. It uses the user's plan limits, so keep prompts and repeats small.

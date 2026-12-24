@@ -75,6 +75,34 @@ class RunnerTest(unittest.TestCase):
         with self.assertRaises(ProcessLookupError):
             os.kill(int((self.shared / "api.pid").read_text()), 0)
 
+    def test_a_service_may_clean_up_after_itself(self):
+        """PostgreSQL leaks shared memory if it is killed outright, until macOS runs out."""
+        tidy = Service("tidy", ready="up", command=py(
+            "import os, signal, sys, time\n"
+            "def leave(*_): time.sleep(0.2); open(os.environ['PULLPIN_SHARED'] + '/tidied', 'w'); sys.exit()\n"
+            "signal.signal(signal.SIGTERM, leave); open(os.environ['PULLPIN_WORLD'] + '/up', 'w'); time.sleep(60)"))
+        self.runner([tidy]).observe(Task("t", run=OK, check=OK))
+        self.assertTrue((self.shared / "tidied").exists())
+
+    def test_waits_for_a_child_that_outlives_its_parent(self):
+        child = ("import os, signal, sys, time\n"
+                 "def leave(*_): time.sleep(0.3); open(os.environ['PULLPIN_SHARED'] + '/child', 'w'); sys.exit()\n"
+                 "signal.signal(signal.SIGTERM, leave); open(os.environ['PULLPIN_WORLD'] + '/up', 'w'); time.sleep(60)")
+        parent = Service("parent", ready="up", command=py(f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"))
+        self.runner([parent]).observe(Task("t", run=OK, check=OK))
+        self.assertTrue((self.shared / "child").exists())
+
+    def test_a_service_that_refuses_to_leave_is_forced_out(self):
+        stubborn = Service("stubborn", ready="pid", command=py(
+            "import os, signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "open(os.environ['PULLPIN_SHARED'] + '/pid', 'w').write(str(os.getpid())); open(os.environ['PULLPIN_WORLD'] + '/pid', 'w'); time.sleep(60)"))
+        runner = self.runner([stubborn])
+        runner.patience = 0.3
+        runner.observe(Task("t", run=OK, check=OK))
+        import os
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int((self.shared / "pid").read_text()), 0)
+
     def test_a_service_that_cannot_start_is_named(self):
         service = Service("billing", ready="never", command=py("raise SystemExit('bad certificate')"))
         seen = self.runner([service]).observe(Task("t", run=OK, check=OK))
