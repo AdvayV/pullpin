@@ -64,6 +64,15 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
         with self.assertRaisesRegex(DrillError, "gaurds"):
             load_drill(self.write(DRILL.replace("[[removal]]", 'gaurds = [["false"]]\n\n[[removal]]')))
 
+    def test_tasks_that_a_removal_cannot_touch_are_left_out(self):
+        """Running them would only cost time, and with a real agent also money."""
+        self.assertEqual(self.verdicts(DRILL + 'applies_to = ["needs the key"]\n'), {"needs the key": Verdict.BREAKS})
+
+    def test_a_removal_from_a_service_concerns_every_task(self):
+        ready = "import os, pathlib, time; pathlib.Path(os.environ['PULLPIN_WORLD'], 'up').touch(); time.sleep(60)"
+        service = f'[[service]]\nname = "db"\ncommand = ["{{python}}", "-c", "{ready}"]\nready = "up"\n\n[[removal]]'
+        self.assertEqual(self.verdicts(DRILL.replace("[[removal]]", service) + 'applies_to = ["db"]\n').keys(), {"needs the key", "does not"})
+
     def test_a_misspelled_name_is_refused_because_the_removal_would_silently_do_nothing(self):
         with self.assertRaisesRegex(DrillError, "nedes the key"):
             load_drill(self.write(DRILL + 'applies_to = ["nedes the key"]\n'))

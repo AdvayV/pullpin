@@ -87,7 +87,7 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
                 raise DrillError(f"setup failed: {why}")
         try:
             whole = [build_removal(spec, shared) for spec in drill.removals]
-            pairs = {(removal.name, task.name): (task, removal) for removal in whole for task in drill.tasks}
+            pairs = {(removal.name, task.name): (task, removal) for removal in whole for task in drill.tasks if concerns(removal, task, drill)}
             pairs |= single_uses(drill, runner, shared)
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
@@ -118,6 +118,11 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
         return [Row(removal, task, findings[removal, task]) for removal, task in pairs]
+
+
+def concerns(removal: Removal, task: Task, drill: Drill) -> bool:
+    """Can this removal change this task? It can if it covers the task itself or any server the task may use."""
+    return removal.covers(task.name) or any(removal.covers(service.name) for service in drill.services)
 
 
 def single_uses(drill: Drill, runner: Runner, shared: Path) -> dict:
