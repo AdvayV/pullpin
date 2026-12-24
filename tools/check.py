@@ -6,11 +6,12 @@
 
 import os
 import re
-import signal
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from tree import stop_tree
 
 GATEWAY = "edge"  # the TypeScript gateway in edge/, if its packages are installed
 PATIENCE = 180  # seconds for one file, on a busy computer
@@ -28,7 +29,7 @@ def run(name: str) -> tuple[str, int, str]:
         _, said = tests.communicate(timeout=PATIENCE)
         return name, tests.returncode, said
     except subprocess.TimeoutExpired:
-        os.killpg(tests.pid, signal.SIGKILL)
+        stop_tree(tests)
         return name, 1, f"still running after {PATIENCE} seconds, so it was stopped\n" + tests.communicate()[1]
 
 

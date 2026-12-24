@@ -155,7 +155,7 @@ def load_drill(path: Path) -> Drill:
             removals=data["removal"],
             subject=data.get("subject"),
         )
-    except (OSError, tomllib.TOMLDecodeError) as problem:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as problem:
         raise DrillError(f"can't read {path}: {problem}") from problem
     except KeyError as missing:
         raise DrillError(f"{path.name} is missing the field {missing}") from missing
@@ -217,6 +217,9 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
                         findings[pair] = with_bypass_note(finding, pairs[pair][1], sides[1])
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
+        except KeyboardInterrupt:  # rounds that are still waiting will find that nothing starts any more
+            runner.stop_all()
+            raise
         return [Row(removal, task, findings[removal, task]) for removal, task in pairs]
 
 

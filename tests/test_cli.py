@@ -2,8 +2,11 @@ import contextlib
 import io
 import json
 import os
+import signal
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -56,6 +59,94 @@ class CommandLineTest(unittest.TestCase):
         code, out, err = self.call("run", "/no/such/drill.toml")
         self.assertEqual((code, out), (2, ""))
         self.assertIn("can't read", err)
+
+
+class OrdinaryMistakesTest(unittest.TestCase):
+    """A stranger should get one clear line and exit code 2, never a stack trace."""
+
+    def ask(self, *arguments):
+        ran = subprocess.run([sys.executable, "-m", "pullpin", *map(str, arguments)], cwd=self.folder, env=os.environ | {"PYTHONPATH": str(ROOT / "src")},
+                             capture_output=True, text=True)
+        return ran.returncode, ran.stdout + ran.stderr
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        (self.folder / "empty").write_text("")
+        (self.folder / "list.json").write_text("[1, 2]")
+        (self.folder / "odd.json").write_text('{"agents": 5, "servers": []}')
+        (self.folder / "latin.toml").write_bytes(b'name = "caf\xe9"')
+        (self.folder / "broken" / "x").mkdir(parents=True)
+        (self.folder / "broken" / "x" / "y.json").write_text("{")
+
+    def test_every_command(self):
+        good = self.folder / "good.json"
+        good.write_text('{"servers": {}, "agents": {}, "approvers": {}, "approvalMinutes": 1}')
+        for arguments in (["run", "missing.toml"], ["run", "latin.toml"], ["run", "."], ["growth", "missing", good], ["growth", "empty", good], ["growth", good, "."],
+                          ["growth", "list.json", good], ["growth", good, "odd.json"], ["verify", "missing"], ["verify", "empty"], ["verify", "list.json"], ["verify", "odd.json"],
+                          ["advise", "empty"], ["advise", "missing"], ["atlas", "--atlas", "nowhere"], ["atlas", "--atlas", "broken"], ["page", "--atlas", "nowhere"],
+                          ["page", "--atlas", ROOT / "atlas", "--out", "no/such/folder.html"], ["page", "--atlas", ROOT / "atlas"]):
+            with self.subTest(" ".join(map(str, arguments))):
+                code, said = self.ask(*arguments)
+                self.assertNotIn("Traceback", said)
+                self.assertEqual(code, 2, said)
+                self.assertTrue(said.startswith("pullpin: "), said)
+
+    def test_a_program_that_does_not_exist_is_named(self):
+        (self.folder / "drill.toml").write_text(DRILL.replace('run = ["{python}", "-c", "pass"]', 'run = ["no-such-program"]'))
+        code, said = self.ask("run", "drill.toml")
+        self.assertNotIn("Traceback", said)
+        self.assertIn("no-such-program", said)
+
+    def test_the_exit_code_says_when_nothing_could_be_judged(self):
+        (self.folder / "good.toml").write_text(DRILL)
+        self.assertEqual(self.ask("run", "good.toml")[0], 0)
+        (self.folder / "sick.toml").write_text(DRILL.replace("import os; os.environ['KEY']", "1/0").replace('run = ["{python}", "-c", "pass"]', 'run = ["false"]'))
+        self.assertEqual(self.ask("run", "sick.toml")[0], 3)
+
+
+class StoppedTest(unittest.TestCase):
+    def test_stopping_a_run_stops_everything_it_started_and_starts_nothing_new(self):
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(number), tempfile.TemporaryDirectory() as folder:
+                started = Path(folder) / "started"
+                (Path(folder) / "slow.py").write_text("import os, sys, time\nopen(sys.argv[1], 'a').write(f'{os.getpid()}\\n')\ntime.sleep(30)\n")
+                (Path(folder) / "slow.toml").write_text(f"""name = "slow"
+rounds = 40
+timeout = 60
+env = {{ KEY = "k" }}
+[[task]]
+name = "t"
+run = ["{{python}}", "slow.py", "{started}"]
+check = ["true"]
+[[removal]]
+name = "r"
+kind = "secret"
+variable = "KEY"
+""")
+                run = subprocess.Popen([sys.executable, "-m", "pullpin", "run", str(Path(folder) / "slow.toml")], env=os.environ | {"PYTHONPATH": str(ROOT / "src")},
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+                deadline = time.monotonic() + 20
+                while not started.exists() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                time.sleep(0.3)
+                run.send_signal(number)
+                try:
+                    said, _ = run.communicate(timeout=8)
+                except subprocess.TimeoutExpired:
+                    for pid in [*map(int, started.read_text().split()), run.pid]:
+                        with contextlib.suppress(ProcessLookupError):
+                            os.kill(pid, signal.SIGKILL)
+                    run.communicate()
+                    self.fail("it went on after it was told to stop")
+                self.assertNotIn("Traceback", said)
+                self.assertEqual(run.returncode, 130, said)
+                pids = [int(line) for line in started.read_text().split()]
+                self.assertLess(len(pids), 20, "queued rounds must not start any more")
+                for pid in pids:
+                    with self.assertRaises(ProcessLookupError):
+                        os.kill(pid, 0)
 
 
 class OldPythonTest(unittest.TestCase):

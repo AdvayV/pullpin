@@ -1,14 +1,17 @@
 import argparse
 import json
+import signal
 import sys
+import threading
 from datetime import date
 from pathlib import Path
 
 from pullpin import advise, atlas, calibration
 from pullpin.drill import DrillError, load_drill, run_drill
 from pullpin.growth import growth
+from pullpin.model import Verdict
 from pullpin.page import make_page
-from pullpin.proof import check_chain, check_receipt
+from pullpin.proof import CannotTell, check_chain, check_receipt
 from pullpin.report import as_json, as_text
 
 
@@ -52,24 +55,41 @@ def main(arguments: list[str] | None = None) -> int:
     verify.set_defaults(do=verify_command)
 
     options = parser.parse_args(arguments)
+    if threading.current_thread() is threading.main_thread():
+        for number in (signal.SIGTERM, signal.SIGHUP):  # treat them like Ctrl-C, so that nothing is left running
+            signal.signal(number, lambda *_: signal.raise_signal(signal.SIGINT))
     try:
         return options.do(options) or 0
-    except DrillError as problem:
+    except (DrillError, CannotTell, OSError) as problem:
         print(f"pullpin: {problem}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("pullpin: stopped", file=sys.stderr)
+        return 130
 
 
-def run_command(options) -> None:
+def read_json(path: Path, what: str, kind: type):
+    try:
+        found = json.loads(path.read_text())
+    except (OSError, ValueError) as problem:
+        raise DrillError(f"can't read {what} from {path}: {problem}") from problem
+    if not isinstance(found, kind):
+        raise DrillError(f"{path} doesn't hold {what}")
+    return found
+
+
+def run_command(options) -> int:
     drill = load_drill(options.drill)
     rows = run_drill(drill)
     print(as_json(drill.name, rows) if options.json else as_text(drill.name, rows))
+    return 3 if all(row.finding.verdict in (Verdict.UNKNOWN, Verdict.UNPROVEN) for row in rows) else 0  # nothing could be judged
 
 
 def record_command(options) -> None:
     drill = load_drill(options.drill)
     rows = run_drill(drill)
     entry = atlas.make_entry(drill, rows, date.today())
-    before = atlas.latest_like(entry, atlas.load_all(options.atlas))
+    before = atlas.latest_like(entry, atlas.load_all(options.atlas) if options.atlas.is_dir() else [])
     print(as_text(drill.name, rows))
     print(f"\nsaved {atlas.save(entry, options.atlas)}")
     if before:
@@ -78,20 +98,23 @@ def record_command(options) -> None:
 
 
 def verify_command(options) -> int:
-    records = json.loads(options.records.read_text())
-    if options.receipt:
-        if not options.key:
-            raise DrillError("--receipt needs --key")
-        problems = check_receipt(records, json.loads(options.receipt.read_text()), options.key)
-    else:
-        problems = check_chain(records)
+    records = read_json(options.records, "records from the gateway", list)
+    if options.receipt and not options.key:
+        raise DrillError("--receipt needs --key")
+    try:
+        problems = check_receipt(records, read_json(options.receipt, "a receipt", dict), options.key) if options.receipt else check_chain(records)
+    except (KeyError, TypeError, ValueError, AttributeError) as problem:
+        raise DrillError(f"{options.records} doesn't hold records from the gateway, or the receipt isn't one") from problem
     print("\n".join(problems) or f"{len(records)} records, none changed" + ("" if options.receipt else " (without a receipt, a full rewrite would go unseen)"))
     return 1 if problems else 0
 
 
 def growth_command(options) -> int:
-    old, new = (json.loads(path.read_text()) for path in (options.old, options.new))
-    found = growth(old.get("config", old), new.get("config", new))
+    old, new = (read_json(path, "the gateway's settings", dict) for path in (options.old, options.new))
+    try:
+        found = growth(old.get("config", old), new.get("config", new))
+    except (KeyError, TypeError, AttributeError) as problem:
+        raise DrillError(f"{options.old} or {options.new} doesn't hold complete settings for the gateway") from problem
     print("\n".join(["This change gives more access:", *(f"  {line}" for line in found)]) if found else "nobody gets more access")
     return 1 if found else 0
 
@@ -108,4 +131,4 @@ def page_command(options) -> None:
 
 
 def atlas_command(options) -> None:
-    print(atlas.listing(atlas.load_all(options.atlas)) or "the Atlas is empty")
+    print(atlas.listing(atlas.load_all(options.atlas)) or f"{options.atlas} holds no results")

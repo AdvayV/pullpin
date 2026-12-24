@@ -34,6 +34,17 @@ class PageTest(unittest.TestCase):
         self.assertEqual(page.count('class="result"'), 1)
         self.assertIn('data-verdict="SURVIVES"', page)
 
+    def test_counts_a_program_once_however_its_name_is_written(self):
+        one, other = entry(), entry(version="2")
+        one["subject"]["name"], other["subject"]["name"] = "Git", "git"
+        self.assertIn("results from 1 program", make_page([one, other]))
+
+    def test_the_command_to_repeat_works_when_copied(self):
+        self.assertIn("PYTHONPATH=src python3 -m pullpin run drills/x.toml", make_page([entry()]))
+
+    def test_tells_a_screen_reader_how_many_are_left(self):
+        self.assertRegex(make_page([entry()]), r'<p[^>]* aria-live="polite"')
+
     def test_works_offline(self):
         page = make_page([entry()])
         self.assertNotRegex(page, r"(?i)\ssrc=|<link|@import|url\(|fetch\(")

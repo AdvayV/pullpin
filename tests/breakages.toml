@@ -1014,3 +1014,38 @@ file = "src/pullpin/bridge.py"
 find = "line.replace(\"\\r\", \" \").replace(\"\\n\", \" \") + \"\\n\")"
 replace = "\" \".join(line.splitlines()) + \"\\n\")"
 tests = ["test_attacks"]
+
+[[breakage]]
+name = "runner: a stopped drill leaves its programs running"
+file = "src/pullpin/drill.py"
+find = "            runner.stop_all()\n"
+replace = ""
+tests = ["test_cli"]
+
+[[breakage]]
+name = "proof: an openssl that can't check is taken for a forgery"
+file = "src/pullpin/proof.py"
+find = "if checked.returncode and \"Verification Failure\" not in checked.stdout + checked.stderr:"
+replace = "if False:"
+tests = ["test_proof"]
+
+[[breakage]]
+name = "cli: nothing could be judged, but all looks well"
+file = "src/pullpin/cli.py"
+find = "return 3 if all("
+replace = "return 0 if all("
+tests = ["test_cli"]
+
+[[breakage]]
+name = "agent: no agent counts as a failure"
+file = "demo/workplaces/agent.py"
+find = "if not shutil.which(\"claude\"):"
+replace = "if False:"
+tests = ["test_agent_wrappers"]
+
+[[breakage]]
+name = "page: one program is counted twice"
+file = "src/pullpin/page.py"
+find = "{name.lower() for name, _, _ in newest}"
+replace = "{name for name, _, _ in newest}"
+tests = ["test_page"]

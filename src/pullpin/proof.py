@@ -10,6 +10,10 @@ from pathlib import Path
 from pullpin.growth import plain
 
 
+class CannotTell(Exception):
+    """The check itself wasn't possible. That is not the same as a bad result."""
+
+
 def check_chain(records: list[dict]) -> list[str]:
     """Every record contains the fingerprint of the one before, so an edit breaks the chain."""
     problems, previous = [], ""
@@ -33,7 +37,13 @@ def check_receipt(records: list[dict], receipt: dict, public_key: Path) -> list[
         text.write_bytes(receipt["text"].encode())
         signature.write_bytes(bytes.fromhex(receipt["signature"]))
         checked = subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", public_key, "-rawin", "-in", text, "-sigfile", signature],
-                                 capture_output=True)
+                                 capture_output=True, text=True, errors="replace")
+        if checked.returncode and "Verification Failure" not in checked.stdout + checked.stderr:
+            readable = subprocess.run(["openssl", "pkey", "-pubin", "-in", public_key, "-noout"], capture_output=True)
+            maker = subprocess.run(["openssl", "version"], capture_output=True, text=True).stdout.strip()
+            if readable.returncode and Path(public_key).is_file() and "LibreSSL" not in maker or not Path(public_key).is_file():
+                raise CannotTell(f"{public_key} is not a public key that can be read")
+            raise CannotTell(f"checking a receipt needs OpenSSL 3 or newer. The openssl found first here is {maker}")
     if checked.returncode:
         return ["the receipt's signature is wrong"]
     said = json.loads(receipt["text"])

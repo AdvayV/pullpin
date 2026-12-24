@@ -44,6 +44,7 @@ code { font: .875em/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere;
 section { margin-top: 2.5rem; }
 h2 { display: flex; align-items: center; gap: .625rem; font-size: 1.25rem; margin: 0 0 .25rem; }
 .result { border-top: 1px solid var(--line); }
+.result, .result summary, .result a { scroll-margin-top: 12rem; }  /* clear of the filters that stay on top */
 .result summary { cursor: pointer; padding: .75rem 0; list-style: none; display: grid; grid-template-columns: 15rem 1fr 1rem; gap: 0 1.25rem; }
 .result summary::-webkit-details-marker { display: none; }
 .result summary::after { content: "+"; color: var(--soft); text-align: right; }
@@ -62,6 +63,8 @@ dt { color: var(--soft); } dd { margin: 0; min-width: 0; overflow-wrap: anywhere
 
 # Without this script the page still shows everything; it only adds the filters.
 SCRIPT = """
+const bar = document.querySelector('.filters')
+function change() { show(); if (scrollY > bar.offsetTop) scrollTo(0, bar.offsetTop - 8) } // so the first result isn't above the screen
 const buttons = [...document.querySelectorAll('.filters button')], box = document.querySelector('.filters input')
 let only = ''
 function show() {
@@ -70,7 +73,7 @@ function show() {
   for (const section of document.querySelectorAll('section')) {
     let here = 0
     for (const result of section.querySelectorAll('.result')) {
-      const text = result.textContent.toLowerCase()
+      const text = result.querySelector('summary').textContent.toLowerCase() // not the details: python runs every drill
       result.hidden = !words.every(word => text.includes(word)) || (only && only !== section.dataset.verdict)
       here += !result.hidden
     }
@@ -78,10 +81,11 @@ function show() {
     shown += here
   }
   document.querySelector('#none').hidden = shown > 0
+  document.querySelector('#left').textContent = only || words.length ? `${shown} shown` : ''
   for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.verdict === only)
 }
-for (const button of buttons) button.onclick = () => { only = only === button.dataset.verdict ? '' : button.dataset.verdict; show() }
-box.oninput = show
+for (const button of buttons) button.onclick = () => { only = only === button.dataset.verdict ? '' : button.dataset.verdict; change() }
+box.oninput = change
 document.querySelector('.filters').hidden = false
 """
 
@@ -101,7 +105,7 @@ def make_page(entries: list[dict]) -> str:
         for finding in entry["findings"]:
             results[finding["verdict"]].append(show_result(entry, finding))
     results = {verdict: found for verdict, found in results.items() if found}
-    total, programs = sum(map(len, results.values())), len({name for name, _, _ in newest})
+    total, programs = sum(map(len, results.values())), len({name.lower() for name, _, _ in newest})
     buttons = "\n".join(f'<button type="button" data-verdict="{v}" aria-pressed="false">{sign(v)}{MEANINGS[v][0]} <span class="soft">{len(found)}</span></button>'
                         for v, found in results.items())
     sections = "\n".join(f'<section data-verdict="{v}">\n<h2>{sign(v)}{MEANINGS[v][0]}</h2>\n<p class="soft">{MEANINGS[v][2]}</p>\n{"".join(found)}</section>'
@@ -118,7 +122,7 @@ def make_page(entries: list[dict]) -> str:
 <main>
 <h1>What stops being safe when something goes missing?</h1>
 <p>Pullpin runs two copies of a program, takes one thing away from one of them, and compares.
-This page lists all {total} results from {programs} programs, worst first. Open one to see how to repeat it.</p>
+This page lists all {total} results from {programs} program{"s" * (programs != 1)}, worst first. Open one to see how to repeat it.</p>
 <p class="soft">These are the programs on one computer, not a random sample, so the counts don't say how common a
 problem is. Most of this is documented behaviour, not a security hole.
 <a href="{SOURCE}docs/REPORT.md">Read the report</a> or <a href="{SOURCE}README.md">about Pullpin</a>.</p>
@@ -126,6 +130,7 @@ problem is. Most of this is documented behaviour, not a security hole.
 {buttons}
 <input type="search" aria-label="Search the results" placeholder="Search, for example postgres or token">
 </div>
+<p id="left" class="soft" aria-live="polite"></p>
 <p id="none" hidden>No result matches. Try fewer words, or press the marked button again to see every verdict.</p>
 {sections}
 </main>
@@ -149,6 +154,6 @@ def show_result(entry: dict, finding: dict) -> str:
     return f"""<details class="result">
 <summary><span class="program">{escape(entry["subject"]["name"])}<small>{escape(entry["subject"]["version"])}</small></span>
 <span class="lost">{escape(finding["task"])}, without {escape(finding["removal"])}<span class="happened">{escape(what_happened(finding["reason"]))}</span></span></summary>
-<dl>{rows}<dt>Repeat it</dt><dd><code>{escape(entry["repeat"])}</code><br><a href="{SOURCE}{escape(drill)}">See the drill</a></dd></dl>
+<dl>{rows}<dt>Repeat it</dt><dd><code>PYTHONPATH=src {escape(entry["repeat"])}</code><br><a href="{SOURCE}{escape(drill)}">See the drill</a></dd></dl>
 </details>
 """

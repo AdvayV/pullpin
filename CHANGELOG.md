@@ -3,6 +3,16 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.12 · 25 December 2026 · For newcomers
+- Ordinary mistakes give one clear line and exit code 2, never a stack trace.
+- `pullpin run` ends with exit code 3 if nothing could be judged.
+- Stopping a run (Ctrl-C, or the system asking it to end) stops everything it started.
+- `pullpin verify` says when the `openssl` it finds is too old, instead of calling a receipt forged.
+- A missing `claude` command no longer counts as a failure of the agent.
+- The web page counts programs once, searches only what you see, keeps focus visible, and tells
+  screen readers how many results are left. Commands to repeat a result work when copied.
+- The guide explains exit code 75, `proof`, the fields of each removal and how commands run.
+
 ## p10.11 · 25 December 2026 · Corrected claims
 - The report, both studies, the README and the pitch say what was shown, and no more. The list of
   corrections is in `docs/REPORT.md`.

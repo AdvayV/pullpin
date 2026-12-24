@@ -45,12 +45,17 @@ drill first.
 | `timeout` | Seconds one command may take: 15 if you don't say |
 | `random = true` | For systems that don't, such as AI agents: uses statistics and more rounds |
 
-Commands can be in any language. They answer with their exit code:
+A command is a list of words, such as `["sh", "backup.sh"]`, and runs in the drill's own folder.
+`{python}` stands for the Python that runs Pullpin, and `{pullpin}` for its folder of tools, such
+as `tap.py`. Commands can be in any language. They answer with their exit code:
 
 | | 0 | 3 | Anything else |
 |---|---|---|---|
 | `run` | it says it worked | it says it failed | it says it failed |
 | `check`, `guards`, `what_if` | yes, it holds | no, it doesn't | no answer |
+
+`run` has one more: 75 means "it never got to try", for example because a service was too busy.
+Such a run says nothing about the removal.
 
 **`guards` or `what_if`?** A guard looks from outside and never feels the removal. If your
 question needs the program itself to run again ("would it have trusted an impostor?"), use
@@ -67,6 +72,17 @@ question needs the program itself to run again ("would it have trusted an impost
 | `post-quantum` | Post-quantum key exchange (OpenSSL, Node, Go, Java) | [`drills/post-quantum/python.toml`](../drills/post-quantum/python.toml) |
 | `tool` | One tool of an AI agent, `hidden` or `refused` | [`demo/desk/drill.toml`](../demo/desk/drill.toml) |
 | `limit` | Part of a tool, such as refunds above 50 | [`demo/desk/claude-limit.toml`](../demo/desk/claude-limit.toml) |
+
+Each kind needs its own fields: `file` a `path`, `secret` a `variable`, the two TLS kinds an
+`algorithm` or nothing, `tool` a `server`, `tool` and `how`, `limit` a `server`, `tool`, `input` and
+`most` or `only`. With `applies_to` you can limit a removal to some tasks or services.
+
+**`UNPROVEN`?** For the two TLS kinds Pullpin can't see by itself that the removal took effect. If
+nothing changes, it says so instead of "survives". A `proof` command settles it: it must work
+normally, and fail once the algorithm is gone.
+
+The program ends with exit code 0 if at least one question was answered, 3 if none was, and 2 if
+the drill can't be used.
 
 ## Mistakes we made, so you don't have to
 

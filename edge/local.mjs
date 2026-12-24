@@ -5,8 +5,10 @@
 // The settings hold CONFIG and the secrets. A url of "port:NAME" means a service whose
 // port is in NAME.port in the world. The gateway's own port goes to gateway.port.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { build } from "esbuild";
-import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+
+const missing = () => { console.error("the gateway needs its packages first: run npm install in the edge folder"); process.exit(1); };
+const { build } = await import("esbuild").catch(missing);
+const { convertV4MiniflareOptions, Miniflare } = await import("miniflare").catch(missing);
 
 const world = process.env.PULLPIN_WORLD ?? ".";
 const { config, secrets } = JSON.parse(readFileSync(process.argv[2], "utf8"));

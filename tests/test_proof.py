@@ -1,12 +1,14 @@
 import copy
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
+from unittest import mock
 
-from pullpin.proof import check_chain, check_receipt, compare, stale_rules
+from pullpin.proof import CannotTell, check_chain, check_receipt, compare, stale_rules
 
 
 def chain(*entries):
@@ -77,6 +79,15 @@ class ReceiptTest(unittest.TestCase):
         rewritten = chain(*refund("1", 3), *refund("2", 50))  # a perfect new chain with a different past
         self.assertEqual(check_chain(rewritten), [])
         self.assertTrue(self.check(rewritten, receipt))
+
+    def test_an_openssl_that_cannot_check_is_not_called_a_forgery(self):
+        """macOS comes with LibreSSL, which doesn't know this kind of signature."""
+        receipt = self.receipt(RECORDS)
+        with self.assertRaisesRegex(CannotTell, "key"):
+            check_receipt(RECORDS, receipt, self.folder / "no-such-key.pem")
+        if "LibreSSL" in subprocess.run(["/usr/bin/openssl", "version"], capture_output=True, text=True).stdout:
+            with mock.patch.dict(os.environ, {"PATH": "/usr/bin"}), self.assertRaisesRegex(CannotTell, "OpenSSL 3"):
+                self.check(RECORDS, receipt)
 
     def test_a_forged_receipt_is_noticed(self):
         receipt = self.receipt(RECORDS)

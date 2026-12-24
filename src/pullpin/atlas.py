@@ -71,7 +71,16 @@ def save(entry: dict, folder: Path) -> Path:
 
 
 def load_all(folder: Path) -> list[dict]:
-    entries = [json.loads(path.read_text()) for path in Path(folder).glob("*/*.json")]
+    if not Path(folder).is_dir():
+        raise DrillError(f"there is no folder {folder}. Run this from the project's own folder, or say where with --atlas")
+    entries = []
+    for path in Path(folder).glob("*/*.json"):
+        try:
+            entry = json.loads(path.read_text())
+            entry["subject"]["name"], entry["drill"], entry["date"], entry["findings"]
+        except (OSError, ValueError, TypeError, KeyError) as problem:
+            raise DrillError(f"{path} is not a recorded result") from problem
+        entries.append(entry)
     return sorted(entries, key=lambda entry: (entry["subject"]["name"], entry["drill"], entry["date"]))
 
 

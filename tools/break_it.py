@@ -12,13 +12,14 @@ everything, and prove nothing.
 
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from tree import stop_tree
 
 ROOT = Path(__file__).parent.parent
 PATIENCE = 60  # seconds
@@ -47,8 +48,7 @@ def attempt(breakage: dict) -> str:
         try:
             return "MISSED" if tests.wait(timeout=PATIENCE) == 0 else "caught"
         except subprocess.TimeoutExpired:
-            os.killpg(tests.pid, signal.SIGKILL)
-            tests.wait()
+            stop_tree(tests)
             return "HUNG"  # noticed, but a test should fail quickly instead
 
 

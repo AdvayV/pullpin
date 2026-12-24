@@ -122,7 +122,9 @@ def load_access(path: Path) -> tuple[list[Row], Access]:
                         [Route(route["outcome"], route["tools"]) for route in data.get("route", [])], [task.name for task in drill.tasks])
     except KeyError as missing:
         raise DrillError(f"{path.name} is missing the field {missing}") from missing
-    except (OSError, tomllib.TOMLDecodeError) as problem:
+    except (TypeError, AttributeError) as problem:
+        raise DrillError(f"{path.name} is not an access file: see demo/desk/access.toml for an example") from problem
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as problem:
         raise DrillError(f"can't read {path}: {problem}") from problem
     tool_of = {spec["name"]: spec["tool"] for spec in drill.removals
                if spec["kind"] == "tool" and spec["server"] == access.server and spec["how"] == "refused" and "use" not in spec}

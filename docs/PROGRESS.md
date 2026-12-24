@@ -21,9 +21,9 @@ All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision
 
 | | |
 |---|---|
-| Next package | **10.10, part 2**: correct the published claims. The list is at the top of `docs/REPORT.md`, the working list in `private/review-todo.md` (C, then D, then E) |
-| Unfinished work | Part 1 (engine and gateway) is published. Part 2: claims, then what the headless tester found |
-| Tests | 376 passing (tests for programs that aren't installed are skipped) |
+| Next package | None after 10.12. Everything left needs a decision from the user, see "Questions waiting for the user" |
+| Unfinished work | none |
+| Tests | 386 passing (tests for programs that aren't installed are skipped) |
 
 ## Done
 
@@ -59,6 +59,9 @@ All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision
 | 2026-12-25 | 10.7 Second study | 32 new cases, sorted and predicted first. Optional things were lost quietly 13 of 14 times (corrected in 10.10). Files named exactly: 6 of 12 (sshd, Git, npm, Java, OpenSSL, sqlite3). Options that insist: 0 of 6. The rule is a rough guide, right in 25 of 32. See `docs/STUDY2.md` |
 | 2026-12-25 | 10.8 Third study: AI agents | An agent can't miss a check that nobody told it about: it went ahead in 23 of 30 runs if the instructions never mentioned the hidden check, and in 0 of 60 if they did (corrected in 10.10, part 3). See `docs/STUDY3.md` |
 | 2026-12-25 | 10.9 Review of our own code | Found and fixed: the gateway let a stranger in when an agent's key was missing from the settings, ignored misspelled settings, and treated two failed rechecks as "no change". Pullpin accepted removing a variable that was never set. See `docs/learn/25-our-own-front-door.md` |
+| 2026-12-25 | 10.10 Review by four subagents | 14 ways past the gateway and 14 ways to a wrong verdict, all reproduced, fixed and tested. See `docs/learn/26-four-reviewers.md` |
+| 2026-12-25 | 10.11 Corrected claims | Go is safe by default, and for agents it is the naming, not vague wording. The list is in `docs/REPORT.md` |
+| 2026-12-25 | 10.12 For newcomers | Clear errors, a clean stop, honest exit codes, and a better guide and page |
 
 **Gate 1: passed on 25 December 2026.** The question was whether real software produces a
 `FAILS OPEN` or `FAILS SILENTLY` result that nobody planted. Two programs did: PostgreSQL's

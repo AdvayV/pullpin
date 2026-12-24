@@ -49,6 +49,10 @@ class ServiceFailed(Exception):
     pass
 
 
+class Stopped(Exception):
+    """The person stopped the whole drill."""
+
+
 class Runner:
     def __init__(self, folder: Path, shared: Path, services: list[Service], timeout: float = 15,
                  env: dict | None = None, prepare: list[str] | None = None):
@@ -58,8 +62,25 @@ class Runner:
         self.timeout = timeout
         self.env = dict(os.environ if env is None else env)
         self.leftovers = threading.local()  # rounds run side by side, each in its own thread
+        self.live: set[subprocess.Popen] = set()
+        self.stopping = False
         self.prepare = prepare  # fills each new world before anything starts
         self.patience = 5.0  # seconds a program gets to clean up before it is forced out
+
+    def stop_all(self) -> None:
+        """Programs run in sessions of their own, so Ctrl-C doesn't reach them by itself."""
+        self.stopping = True
+        for process in list(self.live):
+            signal_group(process, signal.SIGTERM)
+
+    def launch(self, command: list[str], env: dict, **how) -> subprocess.Popen:
+        if self.stopping:
+            raise Stopped
+        process = subprocess.Popen(self.fill(command), cwd=self.folder, env=env, stdin=subprocess.DEVNULL, start_new_session=True, **how)
+        self.live.add(process)
+        if self.stopping:  # it slipped through while we were stopping the others
+            signal_group(process, signal.SIGTERM)
+        return process
 
     def observe(self, task: Task, removal: Removal | None = None) -> Observation:
         with tempfile.TemporaryDirectory(prefix="pullpin-") as world:
@@ -95,6 +116,7 @@ class Runner:
                 self.leftovers.list = None
                 for process in running:
                     stop(process, self.patience)
+                    self.live.discard(process)
             doubts = [path.read_text().splitlines()[0] for path in sorted(Path(world).glob("*.unsure"))]
             uses = Counter((path.stem, json.loads(line)["tool"]) for path in Path(world).glob("*.calls")
                            for line in path.read_text().splitlines())
@@ -123,10 +145,10 @@ class Runner:
     def start(self, service: Service, env: dict, world: Path, running: list[subprocess.Popen]) -> None:
         log = world / f"{service.name}.log"
         with log.open("w") as output:
-            process = subprocess.Popen(
-                self.fill(service.command), cwd=self.folder, env=env,
-                stdout=output, stderr=output, stdin=subprocess.DEVNULL, start_new_session=True,
-            )
+            try:
+                process = self.launch(service.command, env, stdout=output, stderr=output)
+            except OSError as problem:
+                raise ServiceFailed(f"{service.name} can't be started: {problem.strerror}: {self.fill(service.command)[0]}") from problem
         running.append(process)
         deadline = time.monotonic() + self.timeout
         while not (world / service.ready).exists():
@@ -137,10 +159,10 @@ class Runner:
             time.sleep(0.01)
 
     def execute(self, command: list[str], env: dict) -> tuple[int | None, str]:
-        process = subprocess.Popen(
-            self.fill(command), cwd=self.folder, env=env, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
-        )
+        try:
+            process = self.launch(command, env, text=True, errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        except OSError as problem:
+            return 127, f"can't start {self.fill(command)[0]}: {problem.strerror}"
         try:
             output, _ = process.communicate(timeout=self.timeout)
             if (leftovers := getattr(self.leftovers, "list", None)) is not None and signal_group(process, 0):
@@ -149,6 +171,8 @@ class Runner:
         except subprocess.TimeoutExpired:
             stop(process, self.patience)
             return None, "timed out"
+        finally:
+            self.live.discard(process)
 
     def succeeds(self, command: list[str], env: dict) -> tuple[bool, str]:
         code, line = self.execute(command, env)
