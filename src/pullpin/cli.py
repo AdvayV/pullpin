@@ -7,6 +7,7 @@ from pathlib import Path
 from pullpin import advise, atlas, calibration
 from pullpin.drill import DrillError, load_drill, run_drill
 from pullpin.growth import growth
+from pullpin.page import make_page
 from pullpin.proof import check_chain, check_receipt
 from pullpin.report import as_json, as_text
 
@@ -25,7 +26,10 @@ def main(arguments: list[str] | None = None) -> int:
 
     show = commands.add_parser("atlas", help="list every recorded result, worst first")
     show.set_defaults(do=atlas_command)
-    for command in (record, show):
+    web = commands.add_parser("page", help="write the Atlas as one web page")
+    web.add_argument("--out", type=Path, default=Path("docs/atlas.html"), help="where to write it (default: docs/atlas.html)")
+    web.set_defaults(do=page_command)
+    for command in (record, show, web):
         command.add_argument("--atlas", type=Path, default=Path("atlas"), help="folder of results (default: atlas)")
 
     calibrate = commands.add_parser("calibrate", help="measure how often Pullpin's own judgement is wrong")
@@ -96,6 +100,11 @@ def advise_command(options) -> None:
     rows, access = advise.load_access(options.access)
     lines = advise.advise(rows, access)
     print(json.dumps(advise.gateway_rules(lines, access.server), indent=2) if options.rules else advise.as_text(lines, access))
+
+
+def page_command(options) -> None:
+    options.out.write_text(make_page(atlas.load_all(options.atlas)))
+    print(f"wrote {options.out}")
 
 
 def atlas_command(options) -> None:

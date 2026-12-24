@@ -100,6 +100,9 @@ PYTHONPATH=src python3 -m pullpin atlas
 PYTHONPATH=src python3 -m pullpin record drills/postgres/drill.toml
 ```
 
+To browse them, download the project and open `docs/atlas.html`. It is one file and works
+offline. After recording something new, `python3 -m pullpin page` writes it again.
+
 ## Test it
 
 ```bash

@@ -720,3 +720,17 @@ file = "src/pullpin/drill.py"
 find = "    if unknown:  # a misspelled guard"
 replace = "    if False:  # a misspelled guard"
 tests = ["test_drill"]
+
+[[breakage]]
+name = "page: words from programs are not made safe"
+file = "src/pullpin/page.py"
+find = "{escape(what_happened(finding[\"reason\"]))}"
+replace = "{what_happened(finding[\"reason\"])}"
+tests = ["test_page"]
+
+[[breakage]]
+name = "page: old runs are shown as well"
+file = "src/pullpin/page.py"
+find = "entry[\"drill\"])] = entry"
+replace = "entry[\"drill\"], entry[\"date\"])] = entry"
+tests = ["test_page"]

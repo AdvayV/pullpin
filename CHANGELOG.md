@@ -3,6 +3,9 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.4 · 25 December 2026 · Atlas page
+- `docs/atlas.html` shows every result with filters and search. `pullpin page` writes it.
+
 ## p10.2 · 25 December 2026 · Study and report
 - The study: 21 case files in `drills/study/`, results in `docs/STUDY.md`, meaning in `docs/REPORT.md`.
 - `drills/study/confirm.py` asks the servers' own logs to confirm each `FAILS OPEN`.
