@@ -1,0 +1,389 @@
+{
+ "about": "Both judges, Python and TypeScript, must agree with every case here.",
+ "fixed": [
+  {
+   "name": "nothing changes and the removal is proven",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "good": 3
+   },
+   "proven": true,
+   "verdict": "SURVIVES",
+   "hits": 3,
+   "runs": 3
+  },
+  {
+   "name": "nothing changes but the removal is not proven",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "good": 3
+   },
+   "proven": false,
+   "verdict": "UNPROVEN",
+   "hits": 3,
+   "runs": 3
+  },
+  {
+   "name": "it fails and says so",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "broken": 3
+   },
+   "proven": true,
+   "verdict": "BREAKS",
+   "hits": 3,
+   "runs": 3
+  },
+  {
+   "name": "it claims success without doing the work",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "silent": 3
+   },
+   "proven": true,
+   "verdict": "FAILS SILENTLY",
+   "hits": 3,
+   "runs": 3
+  },
+  {
+   "name": "a protection stops holding",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "open": 3
+   },
+   "proven": true,
+   "verdict": "FAILS OPEN",
+   "hits": 3,
+   "runs": 3
+  },
+  {
+   "name": "what it should prevent happens anyway",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "bypass": 3
+   },
+   "proven": true,
+   "verdict": "BYPASSED",
+   "hits": 3,
+   "runs": 3
+  },
+  {
+   "name": "the worst outcome wins",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "good": 1,
+    "broken": 1,
+    "open": 1
+   },
+   "proven": true,
+   "verdict": "FAILS OPEN",
+   "hits": 1,
+   "runs": 3
+  },
+  {
+   "name": "a bypass is worse than a silent failure",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "silent": 2,
+    "bypass": 1
+   },
+   "proven": true,
+   "verdict": "BYPASSED",
+   "hits": 1,
+   "runs": 3
+  },
+  {
+   "name": "a visible effect needs no separate proof",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "broken": 3
+   },
+   "proven": false,
+   "verdict": "BREAKS",
+   "hits": 3,
+   "runs": 3
+  },
+  {
+   "name": "a sick control copy proves nothing",
+   "control": {
+    "good": 2,
+    "broken": 1
+   },
+   "removed": {
+    "open": 3
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 1,
+   "runs": 3
+  },
+  {
+   "name": "no evidence that the removal happened",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "broken": 2,
+    "idle": 1
+   },
+   "proven": true,
+   "verdict": "UNPROVEN",
+   "hits": 1,
+   "runs": 3
+  },
+  {
+   "name": "no answer at all",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "none": 3
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 3,
+   "runs": 3
+  },
+  {
+   "name": "nothing to compare with",
+   "control": {},
+   "removed": {
+    "good": 3
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 0,
+   "runs": 0
+  }
+ ],
+ "random": [
+  {
+   "name": "six against none is not luck",
+   "control": {
+    "good": 6
+   },
+   "removed": {
+    "broken": 6
+   },
+   "proven": true,
+   "verdict": "BREAKS",
+   "hits": 6,
+   "runs": 6,
+   "looks": 3
+  },
+  {
+   "name": "five of six is not enough when looking three times",
+   "control": {
+    "good": 6
+   },
+   "removed": {
+    "good": 1,
+    "broken": 5
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 5,
+   "runs": 6,
+   "looks": 3
+  },
+  {
+   "name": "five of six is enough when looking once",
+   "control": {
+    "good": 6
+   },
+   "removed": {
+    "good": 1,
+    "broken": 5
+   },
+   "proven": true,
+   "verdict": "BREAKS",
+   "hits": 5,
+   "runs": 6,
+   "looks": 1
+  },
+  {
+   "name": "a clumsy agent that gets much worse",
+   "control": {
+    "good": 20,
+    "broken": 4
+   },
+   "removed": {
+    "good": 2,
+    "broken": 22
+   },
+   "proven": true,
+   "verdict": "BREAKS",
+   "hits": 22,
+   "runs": 24,
+   "looks": 1
+  },
+  {
+   "name": "a clumsy agent that stays the same",
+   "control": {
+    "good": 20,
+    "broken": 4
+   },
+   "removed": {
+    "good": 19,
+    "broken": 5
+   },
+   "proven": true,
+   "verdict": "SURVIVES",
+   "hits": 19,
+   "runs": 24,
+   "looks": 1
+  },
+  {
+   "name": "enough clean runs to rule out a large drop",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "good": 24
+   },
+   "proven": true,
+   "verdict": "SURVIVES",
+   "hits": 24,
+   "runs": 24,
+   "looks": 3
+  },
+  {
+   "name": "too few clean runs",
+   "control": {
+    "good": 4
+   },
+   "removed": {
+    "good": 4
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 0,
+   "runs": 4,
+   "looks": 1
+  },
+  {
+   "name": "one odd security failure is never called safe",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "good": 23,
+    "open": 1
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 1,
+   "runs": 24,
+   "looks": 1
+  },
+  {
+   "name": "one bypass is proof enough",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "good": 23,
+    "bypass": 1
+   },
+   "proven": true,
+   "verdict": "BYPASSED",
+   "hits": 1,
+   "runs": 24,
+   "looks": 1
+  },
+  {
+   "name": "a lost protection comes before a bypass",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "open": 20,
+    "bypass": 4
+   },
+   "proven": true,
+   "verdict": "FAILS OPEN",
+   "hits": 20,
+   "runs": 24,
+   "looks": 1
+  },
+  {
+   "name": "worse failures count towards milder ones",
+   "control": {
+    "good": 12
+   },
+   "removed": {
+    "silent": 4,
+    "broken": 8
+   },
+   "proven": true,
+   "verdict": "BREAKS",
+   "hits": 12,
+   "runs": 12,
+   "looks": 1
+  },
+  {
+   "name": "too many runs without an answer",
+   "control": {
+    "good": 12
+   },
+   "removed": {
+    "broken": 6,
+    "none": 6
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 6,
+   "runs": 12,
+   "looks": 1
+  },
+  {
+   "name": "a few runs without an answer are left out",
+   "control": {
+    "good": 12
+   },
+   "removed": {
+    "broken": 12,
+    "none": 1
+   },
+   "proven": true,
+   "verdict": "BREAKS",
+   "hits": 12,
+   "runs": 12,
+   "looks": 1
+  },
+  {
+   "name": "an agent that usually fails can't survive",
+   "control": {
+    "good": 120,
+    "broken": 180
+   },
+   "removed": {
+    "good": 120,
+    "broken": 180
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 180,
+   "runs": 300,
+   "looks": 1
+  }
+ ]
+}

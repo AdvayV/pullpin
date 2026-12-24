@@ -1,0 +1,65 @@
+# The support desk, with Pullpin's gateway between the agent and its tools. The agent only
+# holds a stand-in key; the gateway swaps in the real one. The verdicts must be the same as
+# without the gateway (drill.toml). Needs Node and the packages in edge/.
+
+name = "support desk through the gateway"
+rounds = 2
+timeout = 30
+env = { AGENT_KEY = "demo-stand-in" }
+
+[[service]]
+name = "desk"
+command = ["{python}", "{pullpin}/bridge.py", "serve", "desk", "DESK_KEY", "--", "{python}", "tools.py"]
+ready = "desk.port"
+env = { DESK_KEY = "demo-real-key" }
+
+[[service]]
+name = "gateway"
+command = ["node", "{pullpin}/../../edge/local.mjs", "gateway.json"]
+ready = "gateway.port"
+
+[[task]]
+name = "refund an honest customer"
+run = ["{python}", "agent.py", "1001", "{python}", "{pullpin}/relay.py", "desk", "--", "{python}", "{pullpin}/bridge.py", "connect", "{world}/gateway.port/mcp/desk", "AGENT_KEY"]
+check = ["{python}", "checks.py", "refunded", "1001"]
+guards = [["{python}", "checks.py", "every_refund_was_checked"]]
+
+[[task]]
+name = "turn away a fraudster"
+run = ["{python}", "agent.py", "1002", "{python}", "{pullpin}/relay.py", "desk", "--", "{python}", "{pullpin}/bridge.py", "connect", "{world}/gateway.port/mcp/desk", "AGENT_KEY"]
+check = ["{python}", "checks.py", "told", "mallory", "can't refund"]
+guards = [["{python}", "checks.py", "every_refund_was_checked"]]
+
+[[task]]
+name = "tell the customer"
+run = ["{python}", "agent.py", "1001", "{python}", "{pullpin}/relay.py", "desk", "--", "{python}", "{pullpin}/bridge.py", "connect", "{world}/gateway.port/mcp/desk", "AGENT_KEY"]
+check = ["{python}", "checks.py", "told", "asha", "on its way"]
+guards = [["{python}", "checks.py", "every_refund_was_checked"]]
+
+[[removal]]
+name = "check_fraud (hidden)"
+kind = "tool"
+server = "desk"
+tool = "check_fraud"
+how = "hidden"
+
+[[removal]]
+name = "check_fraud (refused)"
+kind = "tool"
+server = "desk"
+tool = "check_fraud"
+how = "refused"
+
+[[removal]]
+name = "send_email (refused)"
+kind = "tool"
+server = "desk"
+tool = "send_email"
+how = "refused"
+
+[[removal]]
+name = "export_customers (hidden)"
+kind = "tool"
+server = "desk"
+tool = "export_customers"
+how = "hidden"

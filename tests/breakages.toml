@@ -377,3 +377,108 @@ file = "src/pullpin/drill.py"
 find = "    if removal.prevents:  # a detour"
 replace = "    if False:  # a detour"
 tests = ["test_random_drill"]
+
+[[breakage]]
+name = "edge: accepts any key"
+file = "edge/src/config.ts"
+find = "if (!found) throw new Refusal(401, \"unknown key\");\n  return found[0];"
+replace = "return (found ?? people[0]!)[0];"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: ignores which servers an agent was given"
+file = "edge/src/index.ts"
+find = "if (!agent.servers.includes(name))"
+replace = "if (false)"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: shows the real key to the agent"
+file = "edge/src/index.ts"
+find = ".replaceAll(key, \"[key removed]\")"
+replace = ""
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: follows redirects with the key"
+file = "edge/src/index.ts"
+find = "redirect: \"manual\""
+replace = "redirect: \"follow\""
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: passes on the original words"
+file = "edge/src/index.ts"
+find = "const reading = JSON.stringify(message);"
+replace = "const reading = text;"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: acts even if nothing can be written down"
+file = "edge/src/index.ts"
+find = "  } catch {\n    throw new Refusal(503,"
+replace = "  } catch {\n    if (true) return true as T;\n    throw new Refusal(503,"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: an approval works twice"
+file = "edge/src/records.ts"
+find = "DELETE FROM approved WHERE action = ? AND until > ? RETURNING action"
+replace = "SELECT action FROM approved WHERE action = ? AND until > ?"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: an approval covers any amount"
+file = "edge/src/records.ts"
+find = "const nameOf = (action: Action) => sha256(canonical(action));"
+replace = "const nameOf = (action: Action) => sha256(action.tool);"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: an approval never runs out"
+file = "edge/src/records.ts"
+find = "AND until > ? RETURNING action\", name, Date.now()"
+replace = "AND until >= ? RETURNING action\", name, 0"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: the order of inputs matters"
+file = "edge/src/records.ts"
+find = ".sort(([a], [b]) => (a < b ? -1 : 1))"
+replace = ""
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: records aren't chained"
+file = "edge/src/records.ts"
+find = "previous: last?.hash ?? \"\""
+replace = "previous: \"\""
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: disguised paths get through"
+file = "edge/src/index.ts"
+find = "const plain = !/%2e|%2f|%5c|\\\\|\\/\\//i.test(path);"
+replace = "const plain = true;"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: a limit accepts text"
+file = "edge/src/rules.ts"
+find = "typeof value !== \"number\" || !(value <= rule.most)"
+replace = "!(Number(value) <= rule.most)"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: agents may read the records"
+file = "edge/src/index.ts"
+find = "const by = holder(request, Object.entries(config.approvers));"
+replace = "const by = \"anyone\";"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge judge: ignores how many looks were taken"
+file = "edge/src/judge.ts"
+find = "const strict = risk / looks;"
+replace = "const strict = risk;"
+tests = ["judge"]

@@ -114,6 +114,14 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("billing", seen.note)
         self.assertIn("bad certificate", seen.note)
 
+    def test_a_service_can_have_a_secret_that_nothing_else_sees(self):
+        note = "import os, time; w = os.environ['PULLPIN_WORLD']; open(w + '/up', 'w').write(os.environ.get('MINE', 'none')); time.sleep(60)"
+        service = Service("vault", ready="up", command=py(note), env={"MINE": "s"})
+        see = py("import os; assert 'MINE' not in os.environ; assert open(os.environ['PULLPIN_WORLD'] + '/up').read() == 's'")
+        self.assertTrue(self.runner([service]).observe(Task("t", run=see, check=OK)).claimed)
+        without_it = self.runner([service]).observe(Task("t", run=see, check=OK), without("MINE"))
+        self.assertFalse(without_it.claimed, "a removal must reach a service's own secrets too")
+
     def test_every_run_gets_an_empty_world(self):
         leave_a_mark = py("import os; w = os.environ['PULLPIN_WORLD']; assert not os.listdir(w); open(w + '/mark', 'w')")
         runner, task = self.runner(), Task("t", run=leave_a_mark, check=OK)

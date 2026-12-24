@@ -5,17 +5,23 @@
 """
 
 import os
+import re
 import signal
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+GATEWAY = "edge"  # the TypeScript gateway in edge/, if its packages are installed
 PATIENCE = 60  # seconds for one file
 ROOT = Path(__file__).parent.parent
 
 
 def run(name: str) -> tuple[str, int, str]:
+    if name == GATEWAY:
+        result = subprocess.run("npx tsc --noEmit && npx vitest run", shell=True, cwd=ROOT / "edge", capture_output=True, text=True)
+        passed = re.search(r"Tests .*?(\d+) passed", re.sub(r"\x1b\[\d+m", "", result.stdout))
+        return name, result.returncode, f"{result.stdout}\nRan {passed.group(1) if passed else 0} tests\nOK"
     tests = subprocess.Popen([sys.executable, "-W", "error", "-m", "unittest", f"tests.{name}"], cwd=ROOT, start_new_session=True,
                              env=os.environ | {"PYTHONPATH": "src:tests"}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     try:
@@ -28,6 +34,8 @@ def run(name: str) -> tuple[str, int, str]:
 
 def main(words: list[str]) -> int:
     names = sorted(path.stem for path in (ROOT / "tests").glob("test_*.py"))
+    if (ROOT / "edge" / "node_modules").exists():
+        names.append(GATEWAY)
     chosen = [name for name in names if not words or name.removeprefix("test_") in words]
     with ThreadPoolExecutor(4) as pool:
         results = list(pool.map(run, chosen))

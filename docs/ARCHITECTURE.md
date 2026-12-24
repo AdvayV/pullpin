@@ -159,6 +159,21 @@ Two rules keep this honest:
 The judge knows nothing about processes and the runner knows nothing about
 verdicts, so each can be tested alone. A new kind of removal only adds an adapter.
 
+## The gateway
+
+`edge/` holds a Cloudflare Worker, written in TypeScript, that sits between agents and
+their tools in real use. [How it works](learn/13-the-gateway.md).
+
+| File | Job |
+|---|---|
+| `index.ts` | Receives messages, decides, passes them on with the real key |
+| `rules.ts` | What was taken away from an agent |
+| `records.ts` | One ordered, chained record per agent, and approvals of exact actions |
+| `judge.ts` | The same judge as `judge.py`; both must pass `shared/verdicts.json` |
+| `local.mjs` | Runs it all on one computer |
+
+`bridge.py` connects tool servers that speak through pipes to the gateway's HTTP.
+
 ## Approaches considered
 
 | Approach | Good | Bad |

@@ -1,0 +1,25 @@
+{
+  "config": {
+    "servers": {
+      "desk": {
+        "url": "port:desk/mcp",
+        "secret": "DESK_KEY"
+      }
+    },
+    "agents": {
+      "support": {
+        "standIn": "6e696dedf09a487f815e846e6ff6b042abee956375b8f95a86f6eeb5264c1c4f",
+        "servers": [
+          "desk"
+        ]
+      }
+    },
+    "approvers": {
+      "asha": "62e09a13d5dff5e69890e2d16f3a5d6f2d113a7369d08a6e62eabde7cc26eda6"
+    },
+    "approvalMinutes": 10
+  },
+  "secrets": {
+    "DESK_KEY": "demo-real-key"
+  }
+}

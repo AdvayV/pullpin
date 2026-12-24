@@ -3,6 +3,13 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p4.6 · 25 December 2026 · Gateway
+- `edge/`: a gateway on Cloudflare's platform, tested in its local simulator.
+- Stand-in keys, records before actions, and approval of one exact action.
+- `shared/verdicts.json`: 27 cases that both judges, Python and TypeScript, must pass.
+- `bridge.py`: connects tool servers that speak through pipes to HTTP, and back.
+- A service in a drill can have secrets of its own.
+
 ## p3.5 · 25 December 2026 · Hidden or refused
 - Experiment: how the wording of an agent's instructions decides what a missing tool does.
 - Advice that follows from it: refuse tools instead of hiding them, and name the tools a

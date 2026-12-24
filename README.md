@@ -9,8 +9,8 @@ result is a system that keeps working with its protection switched off.
 
 ## Try it
 
-You need Python 3.11 or newer and the `openssl` command. There is nothing to
-install, no account and no paid API.
+You need Python 3.11 or newer and the `openssl` command. For this demo there is nothing
+to install, no account and no paid API.
 
 ```bash
 PYTHONPATH=src python3 -m pullpin run demo/shop/drill.toml
@@ -56,6 +56,19 @@ outcome. When the fraud check was **refused**, the agent stopped safely every ti
 it was **hidden** from the tool list, the agent paid the fraudster every time. Naming the
 tool in its instructions fixed that in 24 of 24 runs.
 [What we saw, and what it doesn't show.](docs/learn/11-hidden-or-refused.md)
+
+## The gateway
+
+[`edge/`](edge) is a Cloudflare Worker that stands between agents and what they use. It
+holds the real keys, writes every action down before it happens, and lets a person approve
+one exact action, once. It runs on your own computer without a Cloudflare account:
+
+```bash
+(cd edge && npm install)
+PYTHONPATH=src python3 -m pullpin run demo/desk/gateway.toml
+```
+
+[How it works, and what it doesn't do yet.](docs/learn/13-the-gateway.md)
 
 ## The Atlas
 

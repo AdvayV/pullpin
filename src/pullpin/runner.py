@@ -28,6 +28,7 @@ class Service:
     name: str
     command: list[str]
     ready: str  # a file the service creates in its world once it is listening
+    env: dict[str, str] = field(default_factory=dict)  # only this service sees these
 
 
 @dataclass(frozen=True)
@@ -57,8 +58,9 @@ class Runner:
         with tempfile.TemporaryDirectory(prefix="pullpin-") as world:
             clean = self.env | {"PULLPIN_WORLD": world, "PULLPIN_SHARED": str(self.shared)}
 
-            def env_for(program: str) -> dict:
-                return removal.apply(clean) if removal and removal.covers(program) else clean
+            def env_for(program: str, own: dict | None = None) -> dict:
+                env = clean | (own or {})
+                return removal.apply(env) if removal and removal.covers(program) else env
 
             if self.prepare:
                 ready, why = self.succeeds(self.prepare, clean)
@@ -70,7 +72,7 @@ class Runner:
             running: list[subprocess.Popen] = []
             try:
                 for service in self.services:
-                    self.start(service, env_for(service.name), Path(world), running)
+                    self.start(service, env_for(service.name, service.env), Path(world), running)
                 code, note = self.execute(task.run, env_for(task.name))
                 if code == NEVER_TRIED:
                     return Observation(claimed=None, done=None, protected=None, note=note)

@@ -19,21 +19,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 PATIENCE = 60  # seconds
-PARTS = ["src", "tests", "demo", "drills", "pyproject.toml"]
+PARTS = ["src", "tests", "demo", "drills", "shared", "edge", "pyproject.toml"]
 
 
 def attempt(breakage: dict) -> str:
     with tempfile.TemporaryDirectory(prefix="pullpin-break-") as folder:
         for part in PARTS:
             source, copy = ROOT / part, Path(folder) / part
-            shutil.copytree(source, copy) if source.is_dir() else shutil.copy(source, copy)
+            shutil.copytree(source, copy, ignore=shutil.ignore_patterns("node_modules")) if source.is_dir() else shutil.copy(source, copy)
+        if (ROOT / "edge" / "node_modules").exists():
+            (Path(folder) / "edge" / "node_modules").symlink_to(ROOT / "edge" / "node_modules")
         target = Path(folder) / breakage["file"]
         text = target.read_text()
         if breakage["find"] not in text:
             return "OUT OF DATE"
         target.write_text(text.replace(breakage["find"], breakage["replace"], 1))
-        tests = subprocess.Popen([sys.executable, "-m", "unittest", *[f"tests.{name}" for name in breakage["tests"]]],
-                                 cwd=folder, env=os.environ | {"PYTHONPATH": "src:tests"}, start_new_session=True,
+        command, place = [sys.executable, "-m", "unittest", *[f"tests.{name}" for name in breakage["tests"]]], folder
+        if breakage["file"].startswith("edge/"):  # the gateway has its own tests, in TypeScript
+            command, place = ["npx", "vitest", "run", *breakage["tests"]], f"{folder}/edge"
+        tests = subprocess.Popen(command, cwd=place, env=os.environ | {"PYTHONPATH": "src:tests"}, start_new_session=True,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             return "MISSED" if tests.wait(timeout=PATIENCE) == 0 else "caught"
