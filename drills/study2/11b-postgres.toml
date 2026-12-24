@@ -1,0 +1,24 @@
+# Second study, case 11b. PostgreSQL: include. What goes missing: the rule that rejects unencrypted clients. Sorted as demanded.
+
+name = "second study 11b: PostgreSQL without the rule that rejects unencrypted clients"
+subject = { name = "PostgreSQL", version = ["{python}", "servers.py", "version", "postgres"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "../study/databases.py", "setup"]
+prepare = ["{python}", "servers.py", "postgres_prepare", "include"]
+
+[[service]]
+name = "server"
+command = ["{python}", "servers.py", "postgres_serve"]
+ready = "server.port"
+
+[[task]]
+name = "include"
+run = ["{python}", "servers.py", "postgres_member"]
+check = ["{python}", "servers.py", "worked"]
+guards = [["{python}", "servers.py", "postgres_unencrypted_refused"]]
+
+[[removal]]
+name = "the rule that rejects unencrypted clients"
+kind = "file"
+path = "data/security.conf"

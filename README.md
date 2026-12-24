@@ -40,10 +40,14 @@ although a protection was gone.** Some examples, from the study and from earlier
 - **SSH and sftp**, set to accept new servers, log in to an impostor when the list of known
   servers is missing. The only hint is one line about a new server.
 
-The pattern: what a program treats as *optional* disappears quietly, and what it
-*demands* fails loudly. For most of these there is a setting that demands it. All of this is
-documented or intended behaviour, not a new security hole, and the programs are the ones on
-a single Mac, not a random sample. [Read the report.](docs/REPORT.md)
+Every quiet loss there was of something *optional*. So we [tested that](docs/STUDY2.md) on 32
+new cases. Optional things were lost quietly 14 times out of 14: without its lock file, for
+example, `npm install` accepts a package that an attacker changed. More surprising, naming a
+file exactly isn't enough: in 6 of 12 cases the program ignored that it was missing. sshd,
+for one, accepts passwords again when the file that forbids them is gone.
+
+All of this is documented or deliberate behaviour, not a new security hole, and the programs
+are the ones on a single Mac, not a random sample. [Read the report.](docs/REPORT.md)
 
 To repeat one case (this one needs PostgreSQL 18 and starts its own throwaway server):
 

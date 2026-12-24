@@ -1,0 +1,18 @@
+# Second study, case 10a. sqlite3: its usual settings file. What goes missing: PRAGMA foreign_keys. Sorted as optional.
+
+name = "second study 10a: sqlite3 without PRAGMA foreign_keys"
+subject = { name = "sqlite3", version = ["{python}", "local.py", "version", "sqlite3"] }
+rounds = 3
+timeout = 60
+prepare = ["{python}", "local.py", "sqlite_prepare", "sqlite3/sqliterc"]
+
+[[task]]
+name = "its usual settings file"
+run = ["{python}", "local.py", "sqlite_order", "sqlite3/sqliterc"]
+check = ["{python}", "local.py", "worked"]
+what_if = [["{python}", "local.py", "sqlite_unknown_customer_refused", "sqlite3/sqliterc"]]
+
+[[removal]]
+name = "PRAGMA foreign_keys"
+kind = "file"
+path = "sqlite3/sqliterc"

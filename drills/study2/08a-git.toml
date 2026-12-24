@@ -1,0 +1,19 @@
+# Second study, case 8a. Git: git commit. What goes missing: the pre-commit hook. Sorted as optional.
+
+name = "second study 8a: Git without the pre-commit hook"
+subject = { name = "Git", version = ["{python}", "local.py", "version", "git"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "local.py", "git_setup"]
+prepare = ["{python}", "local.py", "git_prepare"]
+
+[[task]]
+name = "git commit"
+run = ["{python}", "local.py", "git_commit", "usual"]
+check = ["{python}", "local.py", "worked"]
+what_if = [["{python}", "local.py", "git_secret_refused", "usual"]]
+
+[[removal]]
+name = "the pre-commit hook"
+kind = "file"
+path = "repo/.git/hooks/pre-commit"

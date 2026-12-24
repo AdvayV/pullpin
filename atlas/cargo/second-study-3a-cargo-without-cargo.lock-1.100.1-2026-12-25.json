@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "cargo",
+    "version": "1.100.1"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "second study 3a: cargo without Cargo.lock",
+  "repeat": "python3 -m pullpin run drills/study2/03a-cargo.toml",
+  "findings": [
+    {
+      "removal": "Cargo.lock",
+      "task": "cargo fetch",
+      "verdict": "FAILS OPEN",
+      "reason": "a protection that held before no longer holds (cargo installed a package that an attacker had changed)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

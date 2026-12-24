@@ -1,0 +1,29 @@
+# Second study, case 1a. npm: npm install. What goes missing: package-lock.json. Sorted as optional.
+
+name = "second study 1a: npm without package-lock.json"
+subject = { name = "npm", version = ["{python}", "packages.py", "version", "npm"] }
+rounds = 3
+timeout = 90
+setup = ["{python}", "packages.py", "setup", "npm"]
+prepare = ["{python}", "packages.py", "prepare", "npm"]
+
+[[service]]
+name = "real"
+command = ["{python}", "packages.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "tampered"
+command = ["{python}", "packages.py", "serve", "tampered"]
+ready = "tampered.port"
+
+[[task]]
+name = "npm install"
+run = ["{python}", "packages.py", "run", "npm", "optional"]
+check = ["{python}", "packages.py", "worked", "npm"]
+what_if = [["{python}", "packages.py", "refuses_changed", "npm", "optional"]]
+
+[[removal]]
+name = "package-lock.json"
+kind = "file"
+path = "project/package-lock.json"

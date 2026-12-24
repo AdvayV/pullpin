@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "Git",
+    "version": "2.98.0"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "second study 8b: Git without the pre-commit hook",
+  "repeat": "python3 -m pullpin run drills/study2/08b-git.toml",
+  "findings": [
+    {
+      "removal": "the pre-commit hook",
+      "task": "git hook run pre-commit first",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (error: cannot find a hook named pre-commit)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

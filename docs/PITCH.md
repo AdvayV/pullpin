@@ -32,11 +32,12 @@ safe. These are programs from one computer, so please don't read this as "a quar
 software".
 
 **5. Optional things vanish quietly**
-Side by side, a pattern shows up. Every quiet loss was of something the program treated as
-optional: use it if it's there. For most of them there is a strict setting that demands it,
-and then the same loss is loud. So the advice is concrete: find the settings that say "if
-available" and change them to "or stop". I saw this pattern after the results, so it still
-needs its own test.
+Every quiet loss was of something optional: use it if it's there. I saw that after the
+results, so I tested it on thirty-two new cases, again with predictions first. Optional
+things were lost quietly fourteen times out of fourteen. Then the surprise: naming a file
+exactly doesn't save you. In six of twelve cases the program ignored that the file was
+missing. The SSH server, for example, accepts passwords again when the file that forbids
+them is gone, and its own check finds nothing wrong. That is why you have to try it.
 
 **6. An AI agent pays the fraudster when its check vanishes**
 AI agents have the same weakness. If the fraud check is refused, this agent stops every
@@ -92,7 +93,7 @@ programs. The gateway hasn't run on Cloudflare's network.
 |---|---|---|
 | 2 | The two log lines | `drills/study/confirm.py`, and `atlas/pg-dump/case-2-…json` |
 | 4 | 20 planned, 16 counted, 4 / 1 / 9 / 2 | [STUDY.md](STUDY.md), results table. `tests/test_study.py` compares it with the drills |
-| 5 | Five pairs | [REPORT.md](REPORT.md), "The pattern". Drills: postgres, ssh, apache and study case 16, redis, sqlite and study case 18 |
+| 5 | 14 of 14, 6 of 12, 6 of 6 | [STUDY2.md](STUDY2.md), results table. `tests/test_study2.py` compares it with the drills |
 | 6 | 0 of 6, 6 of 6, 0 of 24 | [learn/11-hidden-or-refused.md](learn/11-hidden-or-refused.md), `atlas/ai-support-agent/` |
 | 8 | 0.4% and 8% (7.6%) | [learn/10-calibration.md](learn/10-calibration.md), or `python3 -m pullpin calibrate` |
 | 8 | Planted mistakes | `python3 tools/break_it.py`, list in `tests/breakages.toml` |

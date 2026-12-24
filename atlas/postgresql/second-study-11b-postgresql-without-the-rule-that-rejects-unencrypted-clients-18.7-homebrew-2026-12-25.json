@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "PostgreSQL",
+    "version": "18.7 (Homebrew)"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "second study 11b: PostgreSQL without the rule that rejects unencrypted clients",
+  "repeat": "python3 -m pullpin run drills/study2/11b-postgres.toml",
+  "findings": [
+    {
+      "removal": "the rule that rejects unencrypted clients",
+      "task": "include",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (server did not start: FATAL:  could not load WORLD/data/pg_hba.conf)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

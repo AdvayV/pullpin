@@ -1,0 +1,29 @@
+# Second study, case 17. Java: java.security.properties with the exact name. What goes missing: the rule against TLS 1.2. Sorted as demanded.
+
+name = "second study 17: Java without the rule against TLS 1.2"
+subject = { name = "Java", version = ["{python}", "../https-clients/lab.py", "version", "java"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "clients.py", "setup"]
+prepare = ["{python}", "clients.py", "prepare", "java", "exact"]
+
+[[service]]
+name = "real"
+command = ["{python}", "clients.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "old"
+command = ["{python}", "clients.py", "serve", "old"]
+ready = "old.port"
+
+[[task]]
+name = "java.security.properties with the exact name"
+run = ["{python}", "clients.py", "run", "java", "exact"]
+check = ["{python}", "clients.py", "worked"]
+what_if = [["{python}", "clients.py", "refuses", "java", "exact", "old"]]
+
+[[removal]]
+name = "the rule against TLS 1.2"
+kind = "file"
+path = "rules.conf"

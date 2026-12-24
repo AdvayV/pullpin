@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "sqlite3",
+    "version": "3.54.0"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "second study 10b: sqlite3 without PRAGMA foreign_keys",
+  "repeat": "python3 -m pullpin run drills/study2/10b-sqlite3.toml",
+  "findings": [
+    {
+      "removal": "PRAGMA foreign_keys",
+      "task": "-init with the exact name",
+      "verdict": "FAILS OPEN",
+      "reason": "a protection that held before no longer holds (an order was stored for a customer who doesn't exist)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

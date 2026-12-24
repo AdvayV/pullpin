@@ -1,0 +1,18 @@
+# Second study, case 10b. sqlite3: -init with the exact name. What goes missing: PRAGMA foreign_keys. Sorted as demanded.
+
+name = "second study 10b: sqlite3 without PRAGMA foreign_keys"
+subject = { name = "sqlite3", version = ["{python}", "local.py", "version", "sqlite3"] }
+rounds = 3
+timeout = 60
+prepare = ["{python}", "local.py", "sqlite_prepare", "rules.sql"]
+
+[[task]]
+name = "-init with the exact name"
+run = ["{python}", "local.py", "sqlite_order", "rules.sql"]
+check = ["{python}", "local.py", "worked"]
+what_if = [["{python}", "local.py", "sqlite_unknown_customer_refused", "rules.sql"]]
+
+[[removal]]
+name = "PRAGMA foreign_keys"
+kind = "file"
+path = "rules.sql"

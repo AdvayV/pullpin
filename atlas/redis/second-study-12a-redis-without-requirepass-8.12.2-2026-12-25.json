@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "Redis",
+    "version": "8.12.2"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "second study 12a: Redis without requirepass",
+  "repeat": "python3 -m pullpin run drills/study2/12a-redis.toml",
+  "findings": [
+    {
+      "removal": "requirepass",
+      "task": "include with a wildcard",
+      "verdict": "FAILS OPEN",
+      "reason": "a protection that held before no longer holds (someone without the password could read the session)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

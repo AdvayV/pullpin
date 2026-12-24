@@ -1,0 +1,18 @@
+# Second study, case 13b. Node: --env-file. What goes missing: the file that limits file access. Sorted as demanded.
+
+name = "second study 13b: Node without the file that limits file access"
+subject = { name = "Node", version = ["{python}", "local.py", "version", "node"] }
+rounds = 3
+timeout = 60
+prepare = ["{python}", "local.py", "node_prepare"]
+
+[[task]]
+name = "--env-file"
+run = ["{python}", "local.py", "node_page", "--env-file"]
+check = ["{python}", "local.py", "worked"]
+what_if = [["{python}", "local.py", "node_private_refused", "--env-file"]]
+
+[[removal]]
+name = "the file that limits file access"
+kind = "file"
+path = "safety.env"

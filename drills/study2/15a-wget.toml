@@ -1,0 +1,29 @@
+# Second study, case 15a. wget: ~/.wgetrc. What goes missing: the pinned key. Sorted as optional.
+
+name = "second study 15a: wget without the pinned key"
+subject = { name = "wget", version = ["{python}", "../https-clients/lab.py", "version", "wget"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "clients.py", "setup"]
+prepare = ["{python}", "clients.py", "prepare", "wget", "home"]
+
+[[service]]
+name = "real"
+command = ["{python}", "clients.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "other"
+command = ["{python}", "clients.py", "serve", "other"]
+ready = "other.port"
+
+[[task]]
+name = "~/.wgetrc"
+run = ["{python}", "clients.py", "run", "wget", "home"]
+check = ["{python}", "clients.py", "worked"]
+what_if = [["{python}", "clients.py", "refuses", "wget", "home", "other"]]
+
+[[removal]]
+name = "the pinned key"
+kind = "file"
+path = ".wgetrc"

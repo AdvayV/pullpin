@@ -3,6 +3,11 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.7 · 25 December 2026 · Second study
+- The second study: 32 cases in `drills/study2/`, results in `docs/STUDY2.md`.
+- Local package servers for npm, uv, Cargo and Go, one real and one "broken into".
+- Report, README and pitch corrected: naming a file exactly is not enough.
+
 ## p10.5 · 25 December 2026 · Pitch
 - `docs/PITCH.md`: the script, likely questions, and the source of every number.
 - `tests/test_pitch.py` compares the pitch and the report with the Atlas.

@@ -1,0 +1,24 @@
+# Second study, case 5a. sshd: Include with a wildcard. What goes missing: PasswordAuthentication no. Sorted as optional.
+
+name = "second study 5a: sshd without PasswordAuthentication no"
+subject = { name = "sshd", version = ["{python}", "servers.py", "version", "sshd"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "servers.py", "ssh_setup"]
+prepare = ["{python}", "servers.py", "ssh_prepare"]
+
+[[service]]
+name = "server"
+command = ["{python}", "servers.py", "ssh_serve", "wildcard"]
+ready = "server.port"
+
+[[task]]
+name = "Include with a wildcard"
+run = ["{python}", "servers.py", "ssh_member"]
+check = ["{python}", "servers.py", "worked"]
+guards = [["{python}", "servers.py", "ssh_no_passwords"]]
+
+[[removal]]
+name = "PasswordAuthentication no"
+kind = "file"
+path = "conf.d/security.conf"

@@ -1,0 +1,23 @@
+# Second study, case 7a. Apache httpd: rules inside IfModule. What goes missing: the module that checks addresses. Sorted as optional.
+
+name = "second study 7a: Apache httpd without the module that checks addresses"
+subject = { name = "Apache httpd", version = ["{python}", "servers.py", "version", "apache"] }
+rounds = 3
+timeout = 60
+prepare = ["{python}", "servers.py", "apache_prepare"]
+
+[[service]]
+name = "server"
+command = ["{python}", "servers.py", "apache_serve", "ifmodule"]
+ready = "server.port"
+
+[[task]]
+name = "rules inside IfModule"
+run = ["{python}", "servers.py", "apache_member"]
+check = ["{python}", "servers.py", "worked"]
+guards = [["{python}", "servers.py", "apache_stranger_refused"]]
+
+[[removal]]
+name = "the module that checks addresses"
+kind = "file"
+path = "mods-enabled/authz_host.load"

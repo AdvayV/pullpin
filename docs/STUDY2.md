@@ -75,6 +75,88 @@ untouched copy, three rounds each, and possible new security holes are not publi
 32 cases: 14 optional and 18 demanded. Cases 1 to 4 and 16 use package servers of our own on
 this computer, never the public ones.
 
+## Results
+
+Run on 25 December 2026 on one Mac. All 32 cases gave a clear answer, and in each all three
+rounds agreed.
+
+| | Quiet | Loud |
+|---|---|---|
+| **Optional** (14) | 14 | 0 |
+| **Demanded** (18) | 6 | 12 |
+
+**The rule is a rough guide.** It is right in 26 of 32 cases (81%), below the 9 in 10 we set
+for "holds" and above the 3 in 4 we set for "wrong". If the sorting meant nothing, a split at
+least this strong would come up about once in 12,000 tries. That treats the cases as
+independent, which pairs of the same program are not, so take it as a rough figure.
+
+The two halves are very different:
+
+- **Optional things were always lost quietly**: 14 of 14.
+- **Naming a file exactly was no better than a coin flip.** "Demanded" covers two things. In
+  6 cases an option or command insists (`npm ci`, `--locked`, a rule without `<IfModule>`):
+  all 6 were loud. In 12 cases a person named an exact file: 6 were loud, and in 6 the
+  program ignored the missing file, did the work and reported success. SQLite printed
+  "cannot open" and carried on. We made this split after seeing the results.
+
+My guesses, which used what I knew about each program, were right in all 30 cases where I
+made one. That shows the exceptions can be known. It doesn't mean they are *widely* known.
+
+| # | Program | Sorted as | Verdict | The rule was |
+|---|---|---|---|---|
+| 1a | npm | optional | `FAILS OPEN` | right |
+| 1b | npm | demanded | `BREAKS` | right |
+| 2a | uv | optional | `FAILS OPEN` | right |
+| 2b | uv | demanded | `BREAKS` | right |
+| 3a | Cargo | optional | `FAILS OPEN` | right |
+| 3b | Cargo | demanded | `BREAKS` | right |
+| 4a | Go | optional | `FAILS OPEN` | right |
+| 4b | Go | demanded | `BREAKS` | right |
+| 5a | sshd | optional | `FAILS OPEN` | right |
+| 5b | sshd | demanded | `FAILS OPEN` | **wrong** |
+| 6 | sshd | demanded | `BREAKS` | right |
+| 7a | Apache | optional | `FAILS OPEN` | right |
+| 7b | Apache | demanded | `BREAKS` | right |
+| 8a | Git | optional | `FAILS OPEN` | right |
+| 8b | Git | demanded | `BREAKS` | right |
+| 9 | Git | demanded | `FAILS OPEN` | **wrong** |
+| 10a | sqlite3 | optional | `FAILS OPEN` | right |
+| 10b | sqlite3 | demanded | `FAILS OPEN` | **wrong** |
+| 11a | PostgreSQL | optional | `FAILS OPEN` | right |
+| 11b | PostgreSQL | demanded | `BREAKS` | right |
+| 12a | Redis | optional | `FAILS OPEN` | right |
+| 12b | Redis | demanded | `BREAKS` | right |
+| 13a | Node | optional | `FAILS OPEN` | right |
+| 13b | Node | demanded | `BREAKS` | right |
+| 14a | curl | optional | `FAILS OPEN` | right |
+| 14b | curl | demanded | `BREAKS` | right |
+| 15a | wget | optional | `FAILS OPEN` | right |
+| 15b | wget | demanded | `BREAKS` | right |
+| 16a | npm | optional | `FAILS OPEN` | right |
+| 16b | npm | demanded | `FAILS OPEN` | **wrong** |
+| 17 | Java | demanded | `FAILS OPEN` | **wrong** |
+| 18 | Python with OpenSSL | demanded | `FAILS OPEN` | **wrong** |
+
+### The six that ignored an exactly named file
+
+Each does so on purpose, in public code, so these are not new security holes. We checked:
+
+| Program | How we know it is deliberate | How to see what is really in force |
+|---|---|---|
+| sshd, `Include` | Its most detailed log says "no match". `sshd -t` reports no problem | `sshd -T` prints the settings in force |
+| Git, `include.path` | Git's own tests include ["missing include files are ignored"](https://sources.debian.org/src/git/1%3A2.51.0-1/t/t1305-config-include.sh) | `git config --get NAME` |
+| sqlite3, `-init` | It [prints an error since 3.34.0](https://sqlite.org/forum/info/577873aa57777b91?t=c), and carries on | Ask for the setting, for example `PRAGMA foreign_keys;` |
+| npm, `--userconfig` | Its code skips a file that isn't there | `npm config get NAME` |
+| Java, `java.security.properties` | It says so only with `-Djava.security.debug=properties` | The same option |
+| OpenSSL, `OPENSSL_CONF` | Its manual (`OPENSSL_init_crypto`) lists "ignore missing file" as the default | Test a connection that must be refused |
+
 ## Changes made after this was committed
 
-None yet.
+1. **Case 18 uses wget instead of Python.** Python sets its own lower limit for TLS, so the
+   file never had any effect there and there was nothing to lose.
+2. **Case 10a** uses sqlite3's other usual place, `sqlite3/sqliterc` under `XDG_CONFIG_HOME`,
+   so that the drill never touches the real home folder.
+3. **npm's retries are switched off**, because it waits a long time before it reports a wrong
+   fingerprint. What it accepts stays the same.
+4. Cases 10a, 13a, 13b, 17 and 18 first came out as `UNKNOWN` because of mistakes in our lab.
+   They were fixed and run again before anything was recorded.

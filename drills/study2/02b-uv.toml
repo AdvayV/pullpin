@@ -1,0 +1,29 @@
+# Second study, case 2b. uv: uv sync --locked. What goes missing: uv.lock. Sorted as demanded.
+
+name = "second study 2b: uv without uv.lock"
+subject = { name = "uv", version = ["{python}", "packages.py", "version", "uv"] }
+rounds = 3
+timeout = 90
+setup = ["{python}", "packages.py", "setup", "uv"]
+prepare = ["{python}", "packages.py", "prepare", "uv"]
+
+[[service]]
+name = "real"
+command = ["{python}", "packages.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "tampered"
+command = ["{python}", "packages.py", "serve", "tampered"]
+ready = "tampered.port"
+
+[[task]]
+name = "uv sync --locked"
+run = ["{python}", "packages.py", "run", "uv", "demanded"]
+check = ["{python}", "packages.py", "worked", "uv"]
+what_if = [["{python}", "packages.py", "refuses_changed", "uv", "demanded"]]
+
+[[removal]]
+name = "uv.lock"
+kind = "file"
+path = "project/uv.lock"

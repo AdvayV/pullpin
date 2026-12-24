@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "wget",
+    "version": "1.25.0"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "second study 15a: wget without the pinned key",
+  "repeat": "python3 -m pullpin run drills/study2/15a-wget.toml",
+  "findings": [
+    {
+      "removal": "the pinned key",
+      "task": "~/.wgetrc",
+      "verdict": "FAILS OPEN",
+      "reason": "a protection that held before no longer holds (wget accepted a server with another key than the pinned one)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

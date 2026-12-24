@@ -1,0 +1,29 @@
+# Second study, case 4b. go: go build. What goes missing: go.sum. Sorted as demanded.
+
+name = "second study 4b: go without go.sum"
+subject = { name = "go", version = ["{python}", "packages.py", "version", "go"] }
+rounds = 3
+timeout = 90
+setup = ["{python}", "packages.py", "setup", "go"]
+prepare = ["{python}", "packages.py", "prepare", "go"]
+
+[[service]]
+name = "real"
+command = ["{python}", "packages.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "tampered"
+command = ["{python}", "packages.py", "serve", "tampered"]
+ready = "tampered.port"
+
+[[task]]
+name = "go build"
+run = ["{python}", "packages.py", "run", "go", "demanded"]
+check = ["{python}", "packages.py", "worked", "go"]
+what_if = [["{python}", "packages.py", "refuses_changed", "go", "demanded"]]
+
+[[removal]]
+name = "go.sum"
+kind = "file"
+path = "project/go.sum"

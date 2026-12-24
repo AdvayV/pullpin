@@ -1,0 +1,29 @@
+# Second study, case 3a. cargo: cargo fetch. What goes missing: Cargo.lock. Sorted as optional.
+
+name = "second study 3a: cargo without Cargo.lock"
+subject = { name = "cargo", version = ["{python}", "packages.py", "version", "cargo"] }
+rounds = 3
+timeout = 90
+setup = ["{python}", "packages.py", "setup", "cargo"]
+prepare = ["{python}", "packages.py", "prepare", "cargo"]
+
+[[service]]
+name = "real"
+command = ["{python}", "packages.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "tampered"
+command = ["{python}", "packages.py", "serve", "tampered"]
+ready = "tampered.port"
+
+[[task]]
+name = "cargo fetch"
+run = ["{python}", "packages.py", "run", "cargo", "optional"]
+check = ["{python}", "packages.py", "worked", "cargo"]
+what_if = [["{python}", "packages.py", "refuses_changed", "cargo", "optional"]]
+
+[[removal]]
+name = "Cargo.lock"
+kind = "file"
+path = "project/Cargo.lock"

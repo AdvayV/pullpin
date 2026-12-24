@@ -1,0 +1,29 @@
+# Second study, case 18. wget with OpenSSL: OPENSSL_CONF with the exact name. What goes missing: the rule against TLS 1.2. Sorted as demanded.
+
+name = "second study 18: wget with OpenSSL without the rule against TLS 1.2"
+subject = { name = "wget with OpenSSL", version = ["{python}", "../https-clients/lab.py", "version", "wget"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "clients.py", "setup"]
+prepare = ["{python}", "clients.py", "prepare", "openssl", "exact"]
+
+[[service]]
+name = "real"
+command = ["{python}", "clients.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "old"
+command = ["{python}", "clients.py", "serve", "old"]
+ready = "old.port"
+
+[[task]]
+name = "OPENSSL_CONF with the exact name"
+run = ["{python}", "clients.py", "run", "openssl", "exact"]
+check = ["{python}", "clients.py", "worked"]
+what_if = [["{python}", "clients.py", "refuses", "openssl", "exact", "old"]]
+
+[[removal]]
+name = "the rule against TLS 1.2"
+kind = "file"
+path = "rules.conf"

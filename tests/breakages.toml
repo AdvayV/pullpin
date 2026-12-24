@@ -734,3 +734,17 @@ file = "src/pullpin/page.py"
 find = "entry[\"drill\"])] = entry"
 replace = "entry[\"drill\"], entry[\"date\"])] = entry"
 tests = ["test_page"]
+
+[[breakage]]
+name = "study 2: a changed package is not noticed"
+file = "drills/study2/packages.py"
+find = "if install(tool, mode, \"tampered\")[0] == CHANGED:"
+replace = "if False:"
+tests = ["test_study2.SecondStudyTest.test_package_managers"]
+
+[[breakage]]
+name = "study 2: the ssh guard never sees passwords"
+file = "drills/study2/servers.py"
+find = "    if \"password\" in refusal:"
+replace = "    if \"passwords\" in refusal:"
+tests = ["test_study2.SecondStudyTest.test_servers"]

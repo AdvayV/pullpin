@@ -1,7 +1,7 @@
 # What stops being safe when something goes missing?
 
-*25 December 2026. Tested on one Mac with [Pullpin](../README.md). The method and the
-predictions were [published first](STUDY.md).*
+*25 December 2026. Tested on one Mac with [Pullpin](../README.md). For both studies the method
+and the predictions were published before the first run: [first](STUDY.md), [second](STUDY2.md).*
 
 ## In short
 
@@ -10,15 +10,18 @@ encryption method) and watched whether it stopped or carried on unprotected.
 
 - **4 of 16 new cases failed open.** The program carried on, reported success and had lost a
   protection. One more reported success while its data was gone.
-- **Every quiet loss was of something the program treated as optional.** When a setting
-  demanded it, the loss was loud. Most of the quiet failures have such a setting.
+- **Every quiet loss in that study was of something optional**, so we tested that pattern on
+  32 new cases. Optional things were lost quietly 14 times out of 14.
+- **Naming a file exactly is not enough.** In 6 of 12 cases the program ignored a missing
+  file that was named exactly, among them sshd, Git and Java. Options that insist, such as
+  `npm ci`, stopped 6 times out of 6.
 - **An AI agent did the same.** When its fraud check disappeared, Claude Haiku paid the
   fraudster 6 times out of 6. Told to stop if a tool is missing, it paid 0 out of 24.
 
-None of this is a new security hole. For the well-known programs it is documented behaviour,
-or follows from how the setting is meant to work. The point is that the program reports success. The PostgreSQL programs print nothing at all.
-Two others leave a hint: SSH prints one line about adding a new server, and Redis writes a
-warning in its log.
+None of this is a new security hole. For the well-known programs it is documented or
+deliberate behaviour. The point is that the program reports success. At most there is a hint
+that is easy to miss: SSH prints one line about adding a new server, Redis writes a warning
+in its log, and PostgreSQL's programs print nothing at all.
 
 ## The new cases
 
@@ -62,9 +65,38 @@ Every "fails open" was confirmed a second way, from the other side's own log
 Two have no tested strict version: psql with its setting in a variable, and the small Node
 server.
 
-**What to do with it.** For each protection, ask: "if this disappeared tonight, would
-anything stop?" If not, look for the setting that turns *use it if it's there* into *refuse
-without it*. Then remove it in a test copy and check.
+## Does the pattern hold? The second study
+
+We saw that pattern after the results were in, so it could have been chance. The
+[second study](STUDY2.md) sorted 32 new cases as optional or demanded from their command
+alone, and only then ran them. The new cases include lock files (npm, uv, Cargo, Go), Git
+hooks, and settings files that load a second file.
+
+| | Lost quietly | Stopped and said so |
+|---|---|---|
+| **Optional**: "if it is there", a wildcard, a usual place | 14 | 0 |
+| **Demanded**: a file named exactly | 6 | 6 |
+| **Demanded**: an option or command that insists | 0 | 6 |
+
+- **Without their lock file, npm, uv, Cargo and Go all installed a package that an attacker
+  had changed**, when run with a forgiving command such as `npm install`. The strict ones
+  refused: `npm ci`, `uv sync --locked`, `cargo fetch --locked` and plain `go build`.
+- **sshd accepts passwords again** when the file that forbids them is missing, even if the
+  main settings name that file exactly. Its own check, `sshd -t`, finds nothing wrong.
+- Git, npm, Java, OpenSSL and sqlite3 also ignore a missing file that was named exactly.
+  All six do so on purpose. [How we know, and how to see the settings in force.](STUDY2.md#the-six-that-ignored-an-exactly-named-file)
+
+So the pattern is a rough guide: right in 26 of 32 cases. "Optional" is a reliable warning
+sign. "I named it exactly" is no comfort. (We split the demanded cases in two after seeing the
+results.)
+
+**What to do with it**
+
+1. For each protection, ask: "if this disappeared tonight, would anything stop?"
+2. Replace *use it if it's there* with *refuse without it*, where such an option exists.
+3. Look at the settings in force (`sshd -T`, `npm config get`), not at the file.
+4. Remove it in a test copy and check. In half of the cases with an exactly named file, its
+   loss stopped nothing.
 
 ## How good were the predictions?
 
@@ -79,8 +111,7 @@ without it*. Then remove it in a test copy and check.
 
 - **How common this is.** The programs are what was on one Mac, not a random sample. 4 of 16
   is not a rate for software in general.
-- **That the pattern always holds.** We saw it after the results were in. It needs a new set
-  of cases, chosen in advance, to be tested properly.
+- **That the pattern is a law.** It isn't, and we chose the 32 cases ourselves.
 - **Other systems and versions.** Everything ran on macOS, with the versions named in the
   [Atlas](../atlas).
 - **Other AI models.** The agent was one model, Claude Haiku 5.5, in one made-up support desk.
@@ -94,7 +125,7 @@ added, and every earlier result that could have been affected was run again. Non
 ## Repeat it
 
 ```bash
-python3 tools/check.py study
+python3 tools/check.py study study2
 ```
 
 One case: `PYTHONPATH=src python3 -m pullpin run drills/study/01b-psql.toml`

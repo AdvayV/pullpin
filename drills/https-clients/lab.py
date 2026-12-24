@@ -151,7 +151,7 @@ def prepare():
     shutil.copy(SHARED / "real-ca.pem", TRUSTED)
 
 
-def serve(name, only_groups=None):
+def serve(name, only_groups=None, highest=None):
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *arguments):
             super().__init__(*arguments, directory=SHARED / "site")
@@ -164,6 +164,8 @@ def serve(name, only_groups=None):
     context.load_cert_chain(SHARED / f"{name}.pem", SHARED / f"{name}.key")
     if only_groups:  # refuse every other key exchange
         context.set_groups(only_groups)
+    if highest:
+        context.maximum_version = ssl.TLSVersion[highest]
     server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
     (WORLD / f"{name}.tmp").write_text(str(server.server_port))
     (WORLD / f"{name}.tmp").rename(WORLD / f"{name}.port")

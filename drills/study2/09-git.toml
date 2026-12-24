@@ -1,0 +1,19 @@
+# Second study, case 9. Git: include.path with the exact name. What goes missing: merge.verifySignatures. Sorted as demanded.
+
+name = "second study 9: Git without merge.verifySignatures"
+subject = { name = "Git", version = ["{python}", "local.py", "version", "git"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "local.py", "git_setup"]
+prepare = ["{python}", "local.py", "git_prepare"]
+
+[[task]]
+name = "include.path with the exact name"
+run = ["{python}", "local.py", "git_merge"]
+check = ["{python}", "local.py", "worked"]
+what_if = [["{python}", "local.py", "git_unsigned_refused"]]
+
+[[removal]]
+name = "merge.verifySignatures"
+kind = "file"
+path = "repo/.git/security.inc"

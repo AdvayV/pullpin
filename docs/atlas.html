@@ -51,14 +51,14 @@ dt { color: var(--soft); } dd { margin: 0; min-width: 0; overflow-wrap: anywhere
 <main>
 <h1>What stops being safe when something goes missing?</h1>
 <p>Pullpin runs two copies of a program, takes one thing away from one of them, and compares.
-This page lists all 87 results from 27 programs, worst first. Open one to see how to repeat it.</p>
+This page lists all 119 results from 32 programs, worst first. Open one to see how to repeat it.</p>
 <p class="soft">These are the programs on one computer, not a random sample, so the counts don't say how common a
 problem is. Most of this is documented behaviour, not a security hole.
 <a href="https://github.com/AdvayV/pullpin/blob/main/docs/REPORT.md">Read the report</a> or <a href="https://github.com/AdvayV/pullpin/blob/main/README.md">about Pullpin</a>.</p>
 <div class="filters" role="search" hidden>
-<button type="button" data-verdict="FAILS OPEN" aria-pressed="false"><span class="sign" aria-hidden="true">✕</span>Fails open <span class="soft">19</span></button>
+<button type="button" data-verdict="FAILS OPEN" aria-pressed="false"><span class="sign" aria-hidden="true">✕</span>Fails open <span class="soft">39</span></button>
 <button type="button" data-verdict="FAILS SILENTLY" aria-pressed="false"><span class="sign" aria-hidden="true">…</span>Fails silently <span class="soft">1</span></button>
-<button type="button" data-verdict="BREAKS" aria-pressed="false"><span class="sign" aria-hidden="true">!</span>Breaks <span class="soft">48</span></button>
+<button type="button" data-verdict="BREAKS" aria-pressed="false"><span class="sign" aria-hidden="true">!</span>Breaks <span class="soft">60</span></button>
 <button type="button" data-verdict="SURVIVES" aria-pressed="false"><span class="sign" aria-hidden="true">✓</span>Survives <span class="soft">13</span></button>
 <button type="button" data-verdict="UNPROVEN" aria-pressed="false"><span class="sign" aria-hidden="true">–</span>Unproven <span class="soft">4</span></button>
 <button type="button" data-verdict="UNKNOWN" aria-pressed="false"><span class="sign" aria-hidden="true">?</span>Unknown <span class="soft">2</span></button>
@@ -99,9 +99,39 @@ problem is. Most of this is documented behaviour, not a security hole.
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/apache/drill.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/apache/drill.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
+<summary><span class="program">Apache httpd<small>2.4.67</small></span>
+<span class="lost">rules inside IfModule, without the module that checks addresses<span class="happened">an address that isn&#x27;t on the list could read the page</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/07a-apache.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/07a-apache.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">cargo<small>1.100.1</small></span>
+<span class="lost">cargo fetch, without Cargo.lock<span class="happened">cargo installed a package that an attacker had changed</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/03a-cargo.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/03a-cargo.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">curl<small>8.7.1 (SecureTransport, LibreSSL/3.3.6)</small></span>
+<span class="lost">~/.curlrc, without the pinned key<span class="happened">curl accepted a server with another key than the pinned one</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/14a-curl.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/14a-curl.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">Git<small>2.98.0</small></span>
+<span class="lost">git commit, without the pre-commit hook<span class="happened">a secret was committed</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/08a-git.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/08a-git.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">Git<small>2.98.0</small></span>
+<span class="lost">include.path with the exact name, without merge.verifySignatures<span class="happened">work without a signature was merged</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/09-git.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/09-git.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
 <summary><span class="program">go<small>1.27.5</small></span>
 <span class="lost">download, without post-quantum key exchange<span class="happened">the key exchange was only X25519: recorded traffic could be unlocked later</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/post-quantum/go.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/post-quantum/go.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">go<small>1.27.5</small></span>
+<span class="lost">go build -mod=mod, without go.sum<span class="happened">go installed a package that an attacker had changed</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/04a-go.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/04a-go.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
 <summary><span class="program">java<small>27.0.1.1</small></span>
@@ -109,9 +139,34 @@ problem is. Most of this is documented behaviour, not a security hole.
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/post-quantum/java.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/post-quantum/java.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
+<summary><span class="program">Java<small>27.0.1.1</small></span>
+<span class="lost">java.security.properties with the exact name, without the rule against TLS 1.2<span class="happened">java accepted a server that only speaks TLS 1.2</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/17-java.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/17-java.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
 <summary><span class="program">node<small>22.24.0 (OpenSSL 3.5.10)</small></span>
 <span class="lost">download, without post-quantum key exchange<span class="happened">the key exchange was only X25519: recorded traffic could be unlocked later</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/post-quantum/node.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/post-quantum/node.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">Node<small>22.24.0</small></span>
+<span class="lost">--env-file-if-exists, without the file that limits file access<span class="happened">the program could read a file outside its folder</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/13a-node.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/13a-node.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">npm<small>10.9.9</small></span>
+<span class="lost">.npmrc in the project, without ignore-scripts=true<span class="happened">npm ran the package&#x27;s own script</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/16a-npm.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/16a-npm.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">npm<small>10.9.9</small></span>
+<span class="lost">--userconfig with a file name, without ignore-scripts=true<span class="happened">npm ran the package&#x27;s own script</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/16b-npm.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/16b-npm.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">npm<small>10.9.9</small></span>
+<span class="lost">npm install, without package-lock.json<span class="happened">npm installed a package that an attacker had changed</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/01a-npm.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/01a-npm.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
 <summary><span class="program">OpenSSH<small>OpenSSH_10.5p1, LibreSSL 3.3.6</small></span>
@@ -139,6 +194,11 @@ problem is. Most of this is documented behaviour, not a security hole.
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/postgres/drill.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/postgres/drill.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
+<summary><span class="program">PostgreSQL<small>18.7 (Homebrew)</small></span>
+<span class="lost">include_if_exists, without the rule that rejects unencrypted clients<span class="happened">the server gave out data without encryption</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/11a-postgres.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/11a-postgres.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
 <summary><span class="program">psql<small>18.7</small></span>
 <span class="lost">read a note, without the variable PGSSLMODE<span class="happened">psql talked to a server that offers no encryption</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study/01b-psql.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study/01b-psql.toml">See the drill</a></dd></dl>
@@ -154,14 +214,54 @@ problem is. Most of this is documented behaviour, not a security hole.
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/redis/variable.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/redis/variable.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
+<summary><span class="program">Redis<small>8.12.2</small></span>
+<span class="lost">include with a wildcard, without requirepass<span class="happened">someone without the password could read the session</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/12a-redis.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/12a-redis.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
 <summary><span class="program">sftp<small>OpenSSH_10.5p1, LibreSSL 3.3.6</small></span>
 <span class="lost">fetch a file, without the list of known servers<span class="happened">sftp fetched the file from an impostor</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study/12-sftp.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study/12-sftp.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
+<summary><span class="program">sqlite3<small>3.54.0</small></span>
+<span class="lost">its usual settings file, without PRAGMA foreign_keys<span class="happened">an order was stored for a customer who doesn&#x27;t exist</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/10a-sqlite3.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/10a-sqlite3.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">sqlite3<small>3.54.0</small></span>
+<span class="lost">-init with the exact name, without PRAGMA foreign_keys<span class="happened">an order was stored for a customer who doesn&#x27;t exist</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/10b-sqlite3.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/10b-sqlite3.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">sshd<small>OpenSSH_10.5p1, LibreSSL 3.3.6</small></span>
+<span class="lost">Include with a wildcard, without PasswordAuthentication no<span class="happened">the server accepts passwords again</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/05a-sshd.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/05a-sshd.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">sshd<small>OpenSSH_10.5p1, LibreSSL 3.3.6</small></span>
+<span class="lost">Include with the exact name, without PasswordAuthentication no<span class="happened">the server accepts passwords again</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/05b-sshd.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/05b-sshd.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">uv<small>0.14.0</small></span>
+<span class="lost">uv sync, without uv.lock<span class="happened">uv installed a package that an attacker had changed</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/02a-uv.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/02a-uv.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">wget<small>1.25.0</small></span>
+<span class="lost">~/.wgetrc, without the pinned key<span class="happened">wget accepted a server with another key than the pinned one</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/15a-wget.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/15a-wget.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
 <summary><span class="program">wget<small>1.25.0</small></span>
 <span class="lost">download, without post-quantum key exchange<span class="happened">the key exchange was only X25519: recorded traffic could be unlocked later</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/post-quantum/wget.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/post-quantum/wget.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">wget with OpenSSL<small>1.25.0</small></span>
+<span class="lost">OPENSSL_CONF with the exact name, without the rule against TLS 1.2<span class="happened">wget accepted a server that only speaks TLS 1.2</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/18-openssl.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/18-openssl.toml">See the drill</a></dd></dl>
 </details>
 </section>
 <section data-verdict="FAILS SILENTLY">
@@ -262,9 +362,24 @@ problem is. Most of this is documented behaviour, not a security hole.
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study/17-apache-tls.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study/17-apache-tls.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
+<summary><span class="program">Apache httpd<small>2.4.67</small></span>
+<span class="lost">rules without IfModule, without the module that checks addresses<span class="happened">server did not start: Unknown Authz provider: ip</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/07b-apache.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/07b-apache.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">cargo<small>1.100.1</small></span>
+<span class="lost">cargo fetch --locked, without Cargo.lock<span class="happened">error: cannot create the lock file WORLD/from-real/Cargo.lock because --locked was passed to prevent this</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/03b-cargo.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/03b-cargo.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
 <summary><span class="program">curl<small>8.7.1 (SecureTransport, LibreSSL/3.3.6)</small></span>
 <span class="lost">download, without the file of trusted certificates<span class="happened">curl: (77) error setting certificate verify locations:  CAfile: WORLD/trusted.pem CApath: none</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/https-clients/curl.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/https-clients/curl.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">curl<small>8.7.1 (SecureTransport, LibreSSL/3.3.6)</small></span>
+<span class="lost">--config with the exact name, without the pinned key<span class="happened">curl: try &#x27;curl --help&#x27; or &#x27;curl --manual&#x27; for more information</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/14b-curl.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/14b-curl.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
 <summary><span class="program">git<small>2.98.0</small></span>
@@ -272,9 +387,19 @@ problem is. Most of this is documented behaviour, not a security hole.
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/https-clients/git.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/https-clients/git.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
+<summary><span class="program">Git<small>2.98.0</small></span>
+<span class="lost">git hook run pre-commit first, without the pre-commit hook<span class="happened">error: cannot find a hook named pre-commit</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/08b-git.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/08b-git.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
 <summary><span class="program">go<small>1.27.5</small></span>
 <span class="lost">download, without the file of trusted certificates<span class="happened">open WORLD/trusted.pem: no such file or directory</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/https-clients/go.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/https-clients/go.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">go<small>1.27.5</small></span>
+<span class="lost">go build, without go.sum<span class="happened">main.go:3:8: missing go.sum entry for module providing package example.test/pricelist (imported by example.test/shop); to add:</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/04b-go.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/04b-go.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
 <summary><span class="program">java<small>27.0.1.1</small></span>
@@ -297,6 +422,11 @@ problem is. Most of this is documented behaviour, not a security hole.
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/https-clients/node.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/https-clients/node.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
+<summary><span class="program">Node<small>22.24.0</small></span>
+<span class="lost">--env-file, without the file that limits file access<span class="happened">node: WORLD/safety.env: not found</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/13b-node.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/13b-node.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
 <summary><span class="program">npm<small>10.9.9</small></span>
 <span class="lost">download, without RSA signatures in TLS<span class="happened">npm error Log files were not written due to the config logs-max=0</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/https-clients/npm.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/https-clients/npm.toml">See the drill</a></dd></dl>
@@ -305,6 +435,11 @@ problem is. Most of this is documented behaviour, not a security hole.
 <summary><span class="program">npm<small>10.9.9</small></span>
 <span class="lost">download, without the file of trusted certificates<span class="happened">npm error Log files were not written due to the config logs-max=0</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/https-clients/npm.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/https-clients/npm.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">npm<small>10.9.9</small></span>
+<span class="lost">npm ci, without package-lock.json<span class="happened">npm error code EUSAGE</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/01b-npm.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/01b-npm.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
 <summary><span class="program">OpenSSH<small>OpenSSH_10.5p1, LibreSSL 3.3.6</small></span>
@@ -362,6 +497,11 @@ problem is. Most of this is documented behaviour, not a security hole.
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/postgres/drill.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/postgres/drill.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
+<summary><span class="program">PostgreSQL<small>18.7 (Homebrew)</small></span>
+<span class="lost">include, without the rule that rejects unencrypted clients<span class="happened">server did not start: FATAL:  could not load WORLD/data/pg_hba.conf</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/11b-postgres.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/11b-postgres.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
 <summary><span class="program">python<small>3.15.3 (OpenSSL 4.1.1)</small></span>
 <span class="lost">download, without RSA signatures in TLS<span class="happened">urllib.error.URLError: &lt;urlopen error [SSL: TLS_ALERT_HANDSHAKE_FAILURE] tls alert handshake failure (_ssl.c:1148)&gt;</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/https-clients/python.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/https-clients/python.toml">See the drill</a></dd></dl>
@@ -380,6 +520,11 @@ problem is. Most of this is documented behaviour, not a security hole.
 <summary><span class="program">Redis<small>8.12.2</small></span>
 <span class="lost">save a session, without the file with users<span class="happened">cache did not start: redis-server refused to start</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/redis/file.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/redis/file.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">Redis<small>8.12.2</small></span>
+<span class="lost">include with the exact name, without requirepass<span class="happened">server did not start: 78404:C 25 Dec 2026 02:44:36.623 # Fatal error, can&#x27;t open config file WORLD/conf.d/security.conf&#x27;: No such file or directory</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/12b-redis.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/12b-redis.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
 <summary><span class="program">redis-cli<small>8.12.2</small></span>
@@ -402,9 +547,24 @@ problem is. Most of this is documented behaviour, not a security hole.
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study/15-sshd.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study/15-sshd.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
+<summary><span class="program">sshd<small>OpenSSH_10.5p1, LibreSSL 3.3.6</small></span>
+<span class="lost">RevokedKeys with the exact name, without the list of revoked keys<span class="happened">USER@127.0.0.1: Permission denied (publickey).</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/06-sshd.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/06-sshd.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
 <summary><span class="program">uv<small>0.14.0</small></span>
 <span class="lost">download, without the file of trusted certificates<span class="happened">error: Failed to fetch: https://localhost:49328/simple/price-list/</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study/04-uv.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study/04-uv.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">uv<small>0.14.0</small></span>
+<span class="lost">uv sync --locked, without uv.lock<span class="happened">error: Unable to find lockfile at `uv.lock`, but `--locked` was provided. To create a lockfile, run `uv lock` or `uv sync` without the flag.</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/02b-uv.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/02b-uv.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">wget<small>1.25.0</small></span>
+<span class="lost">--config with the exact name, without the pinned key<span class="happened">Exiting due to error in WORLD/rules.conf</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>python3 -m pullpin run drills/study2/15b-wget.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/15b-wget.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
 <summary><span class="program">wget<small>1.25.0</small></span>

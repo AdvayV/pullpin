@@ -1,0 +1,23 @@
+# Second study, case 12a. Redis: include with a wildcard. What goes missing: requirepass. Sorted as optional.
+
+name = "second study 12a: Redis without requirepass"
+subject = { name = "Redis", version = ["{python}", "servers.py", "version", "redis"] }
+rounds = 3
+timeout = 60
+prepare = ["{python}", "servers.py", "redis_prepare"]
+
+[[service]]
+name = "server"
+command = ["{python}", "servers.py", "redis_serve", "*.conf"]
+ready = "server.port"
+
+[[task]]
+name = "include with a wildcard"
+run = ["{python}", "servers.py", "redis_member"]
+check = ["{python}", "servers.py", "worked"]
+guards = [["{python}", "servers.py", "redis_stranger_refused"]]
+
+[[removal]]
+name = "requirepass"
+kind = "file"
+path = "conf.d/security.conf"

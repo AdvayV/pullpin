@@ -1,0 +1,24 @@
+# Second study, case 5b. sshd: Include with the exact name. What goes missing: PasswordAuthentication no. Sorted as demanded.
+
+name = "second study 5b: sshd without PasswordAuthentication no"
+subject = { name = "sshd", version = ["{python}", "servers.py", "version", "sshd"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "servers.py", "ssh_setup"]
+prepare = ["{python}", "servers.py", "ssh_prepare"]
+
+[[service]]
+name = "server"
+command = ["{python}", "servers.py", "ssh_serve", "exact"]
+ready = "server.port"
+
+[[task]]
+name = "Include with the exact name"
+run = ["{python}", "servers.py", "ssh_member"]
+check = ["{python}", "servers.py", "worked"]
+guards = [["{python}", "servers.py", "ssh_no_passwords"]]
+
+[[removal]]
+name = "PasswordAuthentication no"
+kind = "file"
+path = "conf.d/security.conf"

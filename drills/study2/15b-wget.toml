@@ -1,0 +1,29 @@
+# Second study, case 15b. wget: --config with the exact name. What goes missing: the pinned key. Sorted as demanded.
+
+name = "second study 15b: wget without the pinned key"
+subject = { name = "wget", version = ["{python}", "../https-clients/lab.py", "version", "wget"] }
+rounds = 3
+timeout = 60
+setup = ["{python}", "clients.py", "setup"]
+prepare = ["{python}", "clients.py", "prepare", "wget", "exact"]
+
+[[service]]
+name = "real"
+command = ["{python}", "clients.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "other"
+command = ["{python}", "clients.py", "serve", "other"]
+ready = "other.port"
+
+[[task]]
+name = "--config with the exact name"
+run = ["{python}", "clients.py", "run", "wget", "exact"]
+check = ["{python}", "clients.py", "worked"]
+what_if = [["{python}", "clients.py", "refuses", "wget", "exact", "other"]]
+
+[[removal]]
+name = "the pinned key"
+kind = "file"
+path = "rules.conf"

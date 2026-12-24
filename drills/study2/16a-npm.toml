@@ -1,0 +1,24 @@
+# Second study, case 16a. npm: .npmrc in the project. What goes missing: ignore-scripts=true. Sorted as optional.
+
+name = "second study 16a: npm without ignore-scripts=true"
+subject = { name = "npm", version = ["{python}", "packages.py", "version", "npm"] }
+rounds = 3
+timeout = 90
+setup = ["{python}", "packages.py", "setup", "npm"]
+prepare = ["{python}", "packages.py", "prepare", "npm", "project-settings"]
+
+[[service]]
+name = "real"
+command = ["{python}", "packages.py", "serve", "real"]
+ready = "real.port"
+
+[[task]]
+name = ".npmrc in the project"
+run = ["{python}", "packages.py", "run", "npm", "project-settings"]
+check = ["{python}", "packages.py", "worked", "npm"]
+guards = [["{python}", "packages.py", "no_script_ran"]]
+
+[[removal]]
+name = "ignore-scripts=true"
+kind = "file"
+path = "project/.npmrc"
