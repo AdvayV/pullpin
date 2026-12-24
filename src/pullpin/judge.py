@@ -32,6 +32,11 @@ def judge(control: list[Observation], removed: list[Observation], proven: bool) 
         reason = with_note("the untouched copy was not healthy", unhealthy[0])
         return Finding(Verdict.UNKNOWN, reason, len(unhealthy), len(control))
 
+    idle = [seen for seen in removed if not seen.in_play]
+    if idle:
+        reason = "the removal left no evidence that it happened, so nothing can be concluded"
+        return Finding(Verdict.UNPROVEN, reason, len(idle), len(removed))
+
     for verdict, explanation in EXPLAIN.items():  # worst first
         matching = [seen for seen in removed if outcome(seen) is verdict]
         if matching:

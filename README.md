@@ -41,6 +41,16 @@ PYTHONPATH=src python3 -m pullpin run drills/postgres/drill.toml
 
 It starts its own throwaway server and needs PostgreSQL 18 installed.
 
+## AI agents too
+
+An agent reaches its tools through short messages, so Pullpin can sit in between and take
+one tool away. In this demo a support agent loses its fraud check. It pays the fraudster
+and reports the ticket as closed:
+
+```bash
+PYTHONPATH=src python3 -m pullpin run demo/desk/drill.toml
+```
+
 ## The Atlas
 
 Every result from real software is saved in [`atlas/`](atlas) with its version and date,

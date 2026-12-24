@@ -78,12 +78,13 @@ class Runner:
             finally:
                 for process in running:
                     stop(process, self.patience)
+            in_play = not (removal and removal.evidence) or (Path(world) / removal.evidence).exists()
 
         if protected is False or (claimed and protected is None):
             note = guard_note
         elif claimed and done is not True:
             note = check_note
-        return Observation(claimed, done, protected, note)
+        return Observation(claimed, done, protected, note, in_play)
 
     def takes_effect(self, removal: Removal) -> bool:
         """Show that the removal bites: its proof must work normally and fail once applied."""

@@ -3,7 +3,14 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
-## p1.7 · 25 December 2026 · and 1.7 Apache, Node and npm
+## p2.4 · 25 December 2026 · to 2.4 Agent tools
+- `mcp.py`: the small part of the Model Context Protocol that Pullpin needs.
+- `relay.py`: sits between an agent and its tools, writes down every use, and can hide or
+  refuse one tool. It can't be bypassed with batches or doubled names.
+- A removal must leave evidence that it happened; otherwise the verdict is `UNPROVEN`.
+- Demo: a support desk agent with five tools and two planted bugs.
+
+## p1.7 · 25 December 2026 · Apache, Node and npm (packages 1.6 and 1.7)
 - Apache drill: four ways to protect a page, four files to lose. Missing lists lock
   everyone out; missing rules let strangers in.
 - The RSA switch now reaches Node, which carries its own OpenSSL. Its result changed from

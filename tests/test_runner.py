@@ -140,6 +140,14 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("nothing crossed the wire", seen.note)
 
 
+    def test_a_removal_that_leaves_no_evidence_was_not_in_play(self):
+        from dataclasses import replace
+        leave = py("import os; open(os.environ['PULLPIN_WORLD'] + '/desk.removed', 'w')")
+        removal = replace(without("KEY"), evidence="desk.removed")
+        self.assertTrue(self.runner().observe(Task("t", run=leave, check=OK), removal).in_play)
+        self.assertFalse(self.runner().observe(Task("t", run=OK, check=OK), removal).in_play)
+
+
 class ProofTest(unittest.TestCase):
     def runner(self):
         return Runner(folder=Path("/"), shared=Path("/"), services=[], timeout=10, env={"KEY": "k"})

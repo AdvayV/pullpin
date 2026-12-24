@@ -6,9 +6,9 @@ Read this first. It is the only memory shared between work sessions.
 
 | | |
 |---|---|
-| Next package | **2.1 MCP basics** |
+| Next package | **2.5 Narrower removals** |
 | Unfinished work | none |
-| Tests | 87 passing (the PostgreSQL one is skipped where it is missing) |
+| Tests | 109 passing (the PostgreSQL one is skipped where it is missing) |
 
 ## Done
 

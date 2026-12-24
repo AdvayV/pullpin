@@ -118,7 +118,7 @@ hole.
 | `FAILS SILENTLY` | It claimed success, but the work wasn't done |
 | `BREAKS` | It failed and said so |
 | `SURVIVES` | Everything still worked, and the removal is proven to have taken effect |
-| `UNPROVEN` | Nothing changed, but we can't show the removal took effect |
+| `UNPROVEN` | We can't show the removal took effect, so nothing can be concluded |
 | `UNKNOWN` | The control copy was unhealthy, or a check or guard couldn't give an answer |
 
 Two rules keep this honest:
@@ -141,6 +141,8 @@ Two rules keep this honest:
 | `runner.py` | Starts services, runs tasks, checks and guards | `model`, `removals` |
 | `drill.py` | Reads the drill file, runs everything | `runner`, `judge`, `removals`, `report` |
 | `report.py` | Text and JSON output | `model` |
+| `mcp.py` | The messages agents and tool servers exchange | nothing |
+| `relay.py` | Sits between an agent and its tools and takes one away | nothing; runs on its own |
 | `atlas.py` | Saves dated results and compares them | `drill`, `report`, `runner` |
 | `cli.py` | `pullpin run`, `record` and `atlas` | `drill`, `report`, `atlas` |
 
@@ -184,6 +186,8 @@ Stage 5 is what makes this worth showing: original results other people can repe
 
 - It only sees what the tasks exercise. A yearly job that never runs in a drill
   stays invisible.
+- One proof command covers a whole drill, so keep a drill to programs that share a
+  runtime, or leave the proof out and accept `UNPROVEN`.
 - `SURVIVES` doesn't say whether the thing was needed or never used.
 - A proof command shows that the switch works for that program's runtime, not for
   every library inside it.

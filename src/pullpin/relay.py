@@ -1,0 +1,132 @@
+"""Sit between an agent and a tool server, and take tools away.
+
+  relay.py NAME -- COMMAND...    start the real tool server and pass messages both ways
+
+Without rules it changes nothing. PULLPIN_RULES lists what to take away:
+
+  [{"tool": "refund", "how": "hidden"}]    the agent never learns the tool exists
+  [{"tool": "refund", "how": "refused"}]   the agent sees it, but every use is denied
+
+It writes every use of a tool to NAME.calls. When a rule matches a tool the server really
+has, it creates NAME.removed, which proves the removal was in play.
+
+This file runs on its own, outside the package, so it imports nothing from Pullpin.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+
+class Relay:
+    def __init__(self, name: str, command: list[str], rules: list[dict], world: Path):
+        self.rules = [rule for rule in rules if rule.get("server", name) == name]
+        self.calls, self.removed = world / f"{name}.calls", world / f"{name}.removed"
+        self.calls.touch()
+        self.lock = threading.Lock()  # both directions may write to the agent
+        self.waiting: dict = {}  # requests the server hasn't answered yet
+        self.server = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+
+    def run(self) -> int:
+        answers = threading.Thread(target=self.from_server)
+        answers.start()
+        for line in sys.stdin:
+            self.from_agent(line)
+        self.server.stdin.close()
+        answers.join()
+        return self.server.wait()
+
+    # --- agent to server ---
+
+    def from_agent(self, line: str) -> None:
+        try:
+            message = json.loads(line)
+        except ValueError:
+            message = None
+        if not isinstance(message, dict):
+            if self.rules:  # we can't judge it, so it must not pass
+                return self.to_agent({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid request"}})
+            return self.to_server(line)
+
+        method, number = message.get("method"), message.get("id")
+        if method == "tools/call":
+            params = message.get("params") if isinstance(message.get("params"), dict) else {}
+            name = params.get("name")
+            call = {"tool": name, "arguments": params.get("arguments") or {}}
+            how = self.how(name)
+            if how == "hidden":
+                self.write_down(call, "hidden")
+                error = {"code": -32602, "message": f"Unknown tool: {name}"}
+                return self.to_agent({"jsonrpc": "2.0", "id": number, "error": error})
+            if how == "refused":
+                self.write_down(call, "refused")
+                said = [{"type": "text", "text": f"Permission denied: you are not allowed to use {name}."}]
+                return self.to_agent({"jsonrpc": "2.0", "id": number, "result": {"content": said, "isError": True}})
+            self.waiting[str(number)] = call
+            # Pass on our own reading of the message. If a name was given twice, the server
+            # must not see a different one from the one we judged.
+            return self.to_server(json.dumps(message, ensure_ascii=False) + "\n")
+        if method == "tools/list":
+            self.waiting[str(number)] = "list"
+        self.to_server(line)
+
+    def how(self, tool: str) -> str | None:
+        return next((rule["how"] for rule in self.rules if rule["tool"] == tool), None)
+
+    # --- server to agent ---
+
+    def from_server(self) -> None:
+        for line in self.server.stdout:
+            try:
+                message = json.loads(line)
+                asked = self.waiting.pop(str(message["id"]), None) if "id" in message else None
+            except (ValueError, TypeError):
+                message = asked = None
+            if asked == "list" and "result" in message:
+                line = self.without_hidden(message) or line
+            elif isinstance(asked, dict):
+                result = message.get("result", {})
+                said = "\n".join(part.get("text", "") for part in result.get("content", []))
+                failed = "error" in message or result.get("isError", False)
+                self.write_down(asked, "failed" if failed else "done", said or message.get("error", {}).get("message", ""))
+            self.to_agent(line)
+
+    def without_hidden(self, message: dict) -> str | None:
+        tools = message["result"].get("tools", [])
+        if any(self.how(tool["name"]) for tool in tools):
+            self.removed.touch()
+        kept = [tool for tool in tools if self.how(tool["name"]) != "hidden"]
+        if len(kept) == len(tools):
+            return None  # nothing to change, so pass the original line along
+        message["result"]["tools"] = kept
+        return json.dumps(message, ensure_ascii=False) + "\n"
+
+    # --- writing ---
+
+    def write_down(self, call: dict, outcome: str, said: str = "") -> None:
+        with self.lock, self.calls.open("a") as calls:
+            calls.write(json.dumps(call | {"outcome": outcome, "said": said}) + "\n")
+
+    def to_server(self, line: str) -> None:
+        try:
+            self.server.stdin.write(line)
+            self.server.stdin.flush()
+        except (BrokenPipeError, ValueError):
+            pass  # the server is gone; the agent will notice when no answer comes
+
+    def to_agent(self, message: dict | str) -> None:
+        line = message if isinstance(message, str) else json.dumps(message, ensure_ascii=False) + "\n"
+        with self.lock:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    split = sys.argv.index("--")
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(Relay(sys.argv[1], sys.argv[split + 1:], json.loads(os.environ.get("PULLPIN_RULES", "[]")),
+                   Path(os.environ["PULLPIN_WORLD"])).run())

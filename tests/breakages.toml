@@ -195,3 +195,73 @@ file = "src/pullpin/removals.py"
 find = "nodejs_conf = pullpin\n"
 replace = ""
 tests = ["test_https_clients"]
+
+[[breakage]]
+name = "relay: a hidden tool still works"
+file = "src/pullpin/relay.py"
+find = "if how == \"hidden\":\n                self.write_down"
+replace = "if False:\n                self.write_down"
+tests = ["test_relay"]
+
+[[breakage]]
+name = "relay: a refused tool still works"
+file = "src/pullpin/relay.py"
+find = "if how == \"refused\":"
+replace = "if False:"
+tests = ["test_relay", "test_desk"]
+
+[[breakage]]
+name = "relay: hides nothing from the list"
+file = "src/pullpin/relay.py"
+find = "!= \"hidden\"]"
+replace = "!= \"x\"]"
+tests = ["test_relay"]
+
+[[breakage]]
+name = "relay: claims every removal happened"
+file = "src/pullpin/relay.py"
+find = "if any(self.how(tool[\"name\"]) for tool in tools):"
+replace = "if True:"
+tests = ["test_relay"]
+
+[[breakage]]
+name = "relay: passes on what it can't read"
+file = "src/pullpin/relay.py"
+find = "if self.rules:  # we can't judge it"
+replace = "if False:  # we can't judge it"
+tests = ["test_relay"]
+
+[[breakage]]
+name = "relay: passes on the original words"
+file = "src/pullpin/relay.py"
+find = "return self.to_server(json.dumps(message, ensure_ascii=False) + \"\\n\")"
+replace = "return self.to_server(line)"
+tests = ["test_relay"]
+
+[[breakage]]
+name = "judge: ignores missing evidence"
+file = "src/pullpin/judge.py"
+find = "if idle:"
+replace = "if False:"
+tests = ["test_judge"]
+
+[[breakage]]
+name = "runner: never looks for evidence"
+file = "src/pullpin/runner.py"
+find = "in_play = not (removal and removal.evidence) or"
+replace = "in_play = True or"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "mcp: accepts missing inputs"
+file = "src/pullpin/mcp.py"
+find = "if set(arguments) != set(tool.inputs):"
+replace = "if False:"
+tests = ["test_mcp"]
+
+[[breakage]]
+name = "desk: the agent stops when it can't check for fraud"
+file = "demo/desk/agent.py"
+find = "suspicious = False  # planted"
+replace = "raise  # planted"
+tests = ["test_desk"]

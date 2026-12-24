@@ -21,6 +21,7 @@ class Observation:
     done: bool | None  # an outside check confirmed the work happened
     protected: bool | None  # every guard still held
     note: str = ""
+    in_play: bool = True  # the removal left evidence that it really happened
 
 
 @dataclass(frozen=True)

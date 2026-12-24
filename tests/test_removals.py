@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -85,6 +86,23 @@ class FileRemovalTest(unittest.TestCase):
 
     def test_proves_itself_because_a_missing_file_is_refused(self):
         self.assertTrue(self.build("key.pem").self_proving)
+
+
+class ToolRemovalTest(unittest.TestCase):
+    def build(self, **extra):
+        return build_removal({"name": "t", "kind": "tool", "server": "desk", "tool": "refund", **extra}, Path("/unused"))
+
+    def test_tells_the_relay_which_tool_and_how(self):
+        for how in ("hidden", "refused"):
+            rules = json.loads(self.build(how=how).apply({})["PULLPIN_RULES"])
+            self.assertEqual(rules, [{"server": "desk", "tool": "refund", "how": how}])
+
+    def test_must_leave_evidence_that_it_happened(self):
+        self.assertEqual(self.build(how="hidden").evidence, "desk.removed")
+
+    def test_unknown_way_is_refused(self):
+        with self.assertRaises(UnsupportedRemoval):
+            self.build(how="politely")
 
 
 class ScopeTest(unittest.TestCase):

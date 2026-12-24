@@ -47,6 +47,12 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(finding.verdict, Verdict.UNKNOWN)
         self.assertIn("service did not start", finding.reason)
 
+    def test_unproven_when_the_removal_was_never_in_play(self):
+        """For example, the tool name was misspelled, so nothing was taken away."""
+        for kind in (seen(), seen(claimed=False, done=False)):
+            removed = [Observation(kind.claimed, kind.done, kind.protected, in_play=False)] * 3
+            self.assertEqual(judge(HEALTHY, removed, proven=True).verdict, Verdict.UNPROVEN)
+
     def test_unknown_when_a_guard_could_not_give_an_answer(self):
         removed = [seen(protected=None, note="guard crashed")] * 3
         finding = judge(HEALTHY, removed, proven=True)

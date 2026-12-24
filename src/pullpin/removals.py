@@ -1,9 +1,11 @@
 """Ways to take one thing away from a program without changing its code.
 
-A removal changes the environment a program starts with, or deletes a file from the
-test copy's world. It never touches the original.
+A removal changes the environment a program starts with, deletes a file from the test
+copy's world, or tells the relay in front of an agent's tools to take one away. It never
+touches the original.
 """
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -38,6 +40,7 @@ class Removal:
     delete: tuple[str, ...] = ()  # files, relative to the world
     applies_to: tuple[str, ...] = ()  # empty means everything
     self_proving: bool = False
+    evidence: str | None = None  # a file that appears in the world once the removal has happened
     proof: list[str] | None = None
 
     def covers(self, program: str) -> bool:
@@ -70,6 +73,12 @@ def build_removal(spec: dict, folder: Path) -> Removal:
     if spec["kind"] == "tls-signature":
         config = write_openssl_config(spec["algorithm"], folder)
         return Removal(set={"OPENSSL_CONF": str(config)}, **common)
+    if spec["kind"] == "tool":
+        rule = {key: spec[key] for key in ("server", "tool", "how")}
+        if rule["how"] not in ("hidden", "refused"):
+            raise UnsupportedRemoval(f"a tool can be hidden or refused, not {rule['how']}")
+        # The relay knows whether the server really has this tool, so it provides the evidence.
+        return Removal(set={"PULLPIN_RULES": json.dumps([rule])}, evidence=f"{rule['server']}.removed", self_proving=True, **common)
     if spec["kind"] == "file":
         path = PurePosixPath(spec["path"])
         if path.is_absolute() or ".." in path.parts:
