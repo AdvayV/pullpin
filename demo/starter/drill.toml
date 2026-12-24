@@ -1,0 +1,19 @@
+name = "my first drill"
+
+# Runs before every round, in a new empty folder called $PULLPIN_WORLD.
+prepare = ["sh", "-c", 'openssl rand -hex 32 > "$PULLPIN_WORLD/backup.key"']
+
+[[task]]
+name = "nightly backup"
+# What the system does. Exit code 0 means it says it worked.
+run = ["sh", "backup.sh"]
+# Did the work really happen? Exit code 0: yes. 3: no.
+check = ["sh", "-c", 'test -s "$PULLPIN_WORLD/stored" || exit 3']
+# Is it still protected? Exit code 0: yes. 3: no, and the text says why.
+guards = [["sh", "-c", 'if grep -q @example.com "$PULLPIN_WORLD/stored"; then echo "the stored backup can be read by anyone"; exit 3; fi']]
+
+# What goes missing.
+[[removal]]
+name = "the backup key"
+kind = "file"
+path = "backup.key"

@@ -1,12 +1,16 @@
 import contextlib
 import io
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 from pullpin.cli import main
 from test_drill import DRILL
+
+ROOT = Path(__file__).parent.parent
 
 
 class CommandLineTest(unittest.TestCase):
@@ -52,3 +56,16 @@ class CommandLineTest(unittest.TestCase):
         code, out, err = self.call("run", "/no/such/drill.toml")
         self.assertEqual((code, out), (2, ""))
         self.assertIn("can't read", err)
+
+
+class OldPythonTest(unittest.TestCase):
+    def test_an_old_python_is_told_what_it_needs(self):
+        """macOS still comes with Python 3.9. A stack trace would be an unfriendly first impression."""
+        old = "/usr/bin/python3"
+        found = subprocess.run([old, "-c", "import sys; print(sys.version_info >= (3, 11))"], capture_output=True, text=True) if Path(old).exists() else None
+        if found is None or found.stdout.strip() != "False":
+            self.skipTest("no old Python here")
+        ran = subprocess.run([old, "-m", "pullpin", "atlas"], cwd=ROOT, env=os.environ | {"PYTHONPATH": "src"}, capture_output=True, text=True)
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn("needs Python 3.11 or newer", ran.stderr)
+        self.assertNotIn("Traceback", ran.stderr)

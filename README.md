@@ -9,8 +9,8 @@ result is a system that keeps working with its protection switched off.
 
 ## Try it
 
-You need Python 3.11 or newer and the `openssl` command. For this demo there is nothing
-to install, no account and no paid API.
+You need Python 3.11 or newer (the one that comes with macOS is older) and the `openssl`
+command. For this demo there is nothing else to install, no account and no paid API.
 
 ```bash
 PYTHONPATH=src python3 -m pullpin run demo/shop/drill.toml
@@ -26,7 +26,8 @@ Without RSA signatures in TLS
   SURVIVES        show the catalogue  3/3  every run still worked and stayed protected
 ```
 
-Add `--json` for output other programs can read.
+Add `--json` for output other programs can read. To test something of your own, start from
+[this short guide](docs/WRITE_A_DRILL.md).
 
 ## What we found
 
@@ -137,7 +138,8 @@ built, with two exceptions that need a decision first: testing Python's `cryptog
 lists each step.
 
 Not tested: Linux and Windows, Cloudflare's real network, and AI models other than Claude
-Haiku. Developed on macOS with Python 3.15. The code was written with Claude Code.
+Haiku. Developed on macOS with Python 3.15. The main tests also pass on 3.14. The code was
+written with Claude Code.
 
 New here? Read [the report](docs/REPORT.md), then the [pitch](docs/PITCH.md), then the short
 notes in [docs/learn](docs/learn), which explain one idea each in plain language.
