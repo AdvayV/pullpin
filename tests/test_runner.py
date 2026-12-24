@@ -49,6 +49,10 @@ class RunnerTest(unittest.TestCase):
         self.assertIsNone(seen.protected)
         self.assertIn("ZeroDivisionError", seen.note)
 
+    def test_a_failing_tasks_own_words_beat_a_guard_that_has_no_answer(self):
+        seen = self.runner().observe(Task("t", run=py("raise SystemExit('bad certificate')"), check=OK, guards=[py("1/0")]))
+        self.assertEqual(seen.note, "bad certificate")
+
     def test_a_task_that_hangs_is_stopped(self):
         seen = self.runner(timeout=0.5).observe(Task("t", run=py("import time; time.sleep(60)"), check=OK))
         self.assertFalse(seen.claimed)

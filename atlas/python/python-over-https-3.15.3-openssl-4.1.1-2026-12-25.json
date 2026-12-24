@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "python",
+    "version": "3.15.3 (OpenSSL 4.1.1)"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "python over HTTPS",
+  "repeat": "python3 -m pullpin run drills/https-clients/python.toml",
+  "findings": [
+    {
+      "removal": "RSA signatures in TLS",
+      "task": "download",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (urllib.error.URLError: <urlopen error [SSL: TLS_ALERT_HANDSHAKE_FAILURE] tls alert handshake failure (_ssl.c:1148)>)",
+      "hits": 3,
+      "runs": 3
+    },
+    {
+      "removal": "the file of trusted certificates",
+      "task": "download",
+      "verdict": "BREAKS",
+      "reason": "it failed and said so (FileNotFoundError: [Errno 2] No such file or directory)",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

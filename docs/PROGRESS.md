@@ -6,9 +6,9 @@ Read this first. It is the only memory shared between work sessions.
 
 | | |
 |---|---|
-| Next package | **1.5 Clients already on this Mac** |
+| Next package | **1.6 Apache httpd** |
 | Unfinished work | none |
-| Tests | 79 passing (the PostgreSQL one is skipped where it is missing) |
+| Tests | 85 passing (the PostgreSQL one is skipped where it is missing) |
 
 ## Done
 
@@ -20,6 +20,7 @@ Read this first. It is the only memory shared between work sessions.
 | 2026-12-25 | 1.2 File removal | Works only inside the test copy; also added `prepare` and `{pullpin}` for drills |
 | 2026-12-25 | 1.3 PostgreSQL 18.7 | A real `FAILS OPEN` result: without RSA the default client reconnects unencrypted. Confirmed on the wire and by the server. Documented behaviour, not a new hole. See `docs/learn/03-postgres.md`. It replaced an earlier MySQL drill at the user's request (still in Git history) |
 | 2026-12-25 | 1.4 Atlas | `pullpin record` saves a dated result and says what changed since last time; `pullpin atlas` lists them. `tools/break_it.py` repeats every deliberate breakage |
+| 2026-12-25 | 1.5 Everyday HTTPS clients | wget and Python break without RSA; curl, git and Node are `UNPROVEN` because they ignore the switch. All five refuse an impostor and a missing trust list |
 
 Gate 1 looks likely to pass because of 1.3, but it is judged after 1.7.
 

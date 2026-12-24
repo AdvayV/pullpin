@@ -1,0 +1,43 @@
+# Does python still download, and still refuse impostors, when something is taken away?
+# Only the client loses it. The servers stay as they are.
+
+name = "python over HTTPS"
+subject = { name = "python", version = ["{python}", "lab.py", "version", "python"] }
+rounds = 3
+setup = ["{python}", "lab.py", "setup"]
+prepare = ["{python}", "lab.py", "prepare"]
+
+[[service]]
+name = "real"
+command = ["{python}", "lab.py", "serve", "real"]
+ready = "real.port"
+
+[[service]]
+name = "impostor"
+command = ["{python}", "lab.py", "serve", "impostor"]
+ready = "impostor.port"
+
+[[service]]
+name = "tap"
+command = ["{python}", "{pullpin}/tap.py", "relay", "tap", "real"]
+ready = "tap.port"
+
+[[task]]
+name = "download"
+run = ["{python}", "lab.py", "fetch", "python"]
+check = ["{python}", "lab.py", "fetched", "python"]
+guards = [
+    ["{python}", "lab.py", "refuses_impostor", "python"],
+    ["{python}", "{pullpin}/tap.py", "unseen", "tap", "todays-price-list"],
+]
+
+[[removal]]
+name = "RSA signatures in TLS"
+kind = "tls-signature"
+algorithm = "RSA"
+applies_to = ["download"]
+
+[[removal]]
+name = "the file of trusted certificates"
+kind = "file"
+path = "trusted.pem"

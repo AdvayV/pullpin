@@ -3,6 +3,12 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p1.5 · 25 December 2026 · Everyday HTTPS clients
+- Drills for curl, wget, git, Python and Node, each offered an impostor server.
+- Three of them ignore the OpenSSL switch, so their result is `UNPROVEN`, not "safe".
+- Fixed: a failed task's own error was hidden behind a guard that had no answer.
+- `tools/check.py` runs the test files side by side.
+
 ## p1.4 · 25 December 2026 · The Atlas
 - `pullpin record` runs a drill on real software and saves a dated result. It says
   whether any verdict changed since last time.

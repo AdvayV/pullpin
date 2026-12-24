@@ -79,7 +79,7 @@ class Runner:
                 for process in running:
                     stop(process, self.patience)
 
-        if protected is not True:
+        if protected is False or (claimed and protected is None):
             note = guard_note
         elif claimed and done is not True:
             note = check_note

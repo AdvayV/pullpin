@@ -167,3 +167,17 @@ file = "drills/postgres/shop.py"
 find = "def default_client():\n    network()"
 replace = "def default_client():\n    network(sslmode='require')"
 tests = ["test_postgres_drill"]
+
+[[breakage]]
+name = "clients: python trusts anyone"
+file = "drills/https-clients/lab.py"
+find = "trust = ssl.create_default_context(cafile=sys.argv[1])"
+replace = "trust = ssl._create_unverified_context()"
+tests = ["test_https_clients"]
+
+[[breakage]]
+name = "runner: blames the guard for the task's failure"
+file = "src/pullpin/runner.py"
+find = "if protected is False or (claimed and protected is None):"
+replace = "if protected is not True:"
+tests = ["test_runner"]
