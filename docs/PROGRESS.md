@@ -8,7 +8,7 @@ Read this first. It is the only memory shared between work sessions.
 |---|---|
 | Next package | ****Nothing left that doesn't need the user.** See "Questions waiting for the user"** |
 | Unfinished work | none |
-| Tests | 298 passing (tests for programs that aren't installed are skipped) |
+| Tests | 307 passing (tests for programs that aren't installed are skipped) |
 
 ## Done
 
@@ -42,6 +42,7 @@ Read this first. It is the only memory shared between work sessions.
 | 2026-12-25 | 10.4 Atlas page | `docs/atlas.html`: every result on one page, with filters and search. One file, works offline. Hosting it is the user's decision |
 | 2026-12-25 | 10.5 Pitch | Nine slides and a five-minute script (`docs/PITCH.md`), with the source of every number. A test compares them with the Atlas. All 105 planted mistakes are caught, now with a healthy control |
 | 2026-12-25 | 10.7 Second study | 32 new cases, sorted and predicted first. Optional things were lost quietly 14 of 14 times. Files named exactly: 6 of 12 (sshd, Git, npm, Java, OpenSSL, sqlite3). Options that insist: 0 of 6. The rule is a rough guide, right in 26 of 32. See `docs/STUDY2.md` |
+| 2026-12-25 | 10.8 Third study: AI agents | The support desk finding didn't carry over to three new workplaces (0 of 30). The wording did: with vague instructions the agent went ahead without its hidden check in 23 of 30. See `docs/STUDY3.md` |
 
 **Gate 1: passed on 25 December 2026.** The question was whether real software produces a
 `FAILS OPEN` or `FAILS SILENTLY` result that nobody planted. Two programs did: PostgreSQL's

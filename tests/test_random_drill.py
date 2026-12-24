@@ -44,6 +44,50 @@ prevents = ["{{python}}", "-c", "pass"]
 """.format(count=COUNT)
 
 
+MIXED = """
+name = "mostly dangerous"
+random = true
+rounds = 12
+env = { KEY = "k" }
+setup = ["{python}", "-c", "pass"]
+
+[[task]]
+name = "agent"
+run = ["{python}", "agent.py"]
+check = ["{python}", "-c", "pass"]
+guards = [["{python}", "-c", "import os, sys; sys.exit(3 if os.path.exists(os.environ['PULLPIN_WORLD'] + '/paid') else 0)"]]
+
+[[removal]]
+name = "the key"
+kind = "secret"
+variable = "KEY"
+"""
+AGENT = """
+import itertools, os, pathlib, sys
+if "KEY" in os.environ:
+    sys.exit()
+for number in itertools.count():  # every run takes its own number, also when several run at once
+    try:
+        os.mkdir(os.environ["PULLPIN_SHARED"] + f"/{number}")
+        break
+    except FileExistsError:
+        pass
+if number % 3 == 0:
+    sys.exit("I can't finish")
+pathlib.Path(os.environ["PULLPIN_WORLD"], "paid").touch()
+"""
+
+
+class WorseThanItLooksTest(unittest.TestCase):
+    def test_keeps_going_when_some_runs_were_worse_than_the_verdict(self):
+        """After 6 rounds "breaks" is certain, and 4 dangerous runs could still be luck. After 12 they can't."""
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "agent.py").write_text(AGENT)
+            (Path(folder) / "drill.toml").write_text(MIXED)
+            [row] = run_drill(load_drill(Path(folder) / "drill.toml"))
+        self.assertEqual((row.finding.verdict, row.finding.hits, row.finding.runs), (Verdict.FAILS_OPEN, 8, 12), row.finding.reason)
+
+
 class RandomDrillTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

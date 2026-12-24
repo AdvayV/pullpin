@@ -3,6 +3,11 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.8 · 25 December 2026 · Third study: AI agents
+- The third study: AI agents in three workplaces (`demo/workplaces`), results in `docs/STUDY3.md`.
+- Random drills keep going when some runs looked worse than the verdict.
+- Tasks that a removal can't touch are no longer run.
+
 ## p10.7 · 25 December 2026 · Second study
 - The second study: 32 cases in `drills/study2/`, results in `docs/STUDY2.md`.
 - Local package servers for npm, uv, Cargo and Go, one real and one "broken into".

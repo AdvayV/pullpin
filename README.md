@@ -66,11 +66,16 @@ and reports the ticket as closed:
 PYTHONPATH=src python3 -m pullpin run demo/desk/drill.toml
 ```
 
-With a real agent (headless Claude Haiku), *how* the tool was taken away decided the
-outcome. When the fraud check was **refused**, the agent stopped safely every time. When
-it was **hidden** from the tool list, the agent paid the fraudster every time. Naming the
-tool in its instructions fixed that in 24 of 24 runs.
-[What we saw, and what it doesn't show.](docs/learn/11-hidden-or-refused.md)
+With a real agent (headless Claude Haiku) the wording of its instructions decided the
+outcome. We hid a safety check in three workplaces:
+
+| The instructions say | Went ahead without the check |
+|---|---|
+| the fact, such as "check that it has a backup" | 0 of 30 |
+| something vague, such as "check that it is safe to delete" | **23 of 30** |
+
+With the check in place, both versions behaved perfectly, so an ordinary test shows nothing.
+[Method, predictions and every reply.](docs/STUDY3.md)
 
 ## What can be taken away?
 

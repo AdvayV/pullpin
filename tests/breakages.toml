@@ -748,3 +748,17 @@ file = "drills/study2/servers.py"
 find = "    if \"password\" in refusal:"
 replace = "    if \"passwords\" in refusal:"
 tests = ["test_study2.SecondStudyTest.test_servers"]
+
+[[breakage]]
+name = "random: stops although some runs were worse"
+file = "src/pullpin/model.py"
+find = "is not Verdict.UNKNOWN and not self.worse"
+replace = "is not Verdict.UNKNOWN"
+tests = ["test_random_drill"]
+
+[[breakage]]
+name = "drill: runs tasks a removal can't touch"
+file = "src/pullpin/drill.py"
+find = " if concerns(removal, task, drill)}"
+replace = "}"
+tests = ["test_drill"]

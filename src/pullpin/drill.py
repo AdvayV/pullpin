@@ -146,7 +146,7 @@ def settled(finding: Finding, removal: Removal) -> bool:
     """Is there no point in running more rounds?"""
     if removal.prevents:  # a detour may be rare, so stop early only once something this bad was seen
         return finding.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)
-    return finding.verdict is not Verdict.UNKNOWN
+    return finding.settled
 
 
 def with_bypass_note(finding: Finding, removal: Removal) -> Finding:

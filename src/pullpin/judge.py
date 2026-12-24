@@ -88,7 +88,7 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
             reason = f"{EXPLAIN[verdict]}, against {usual} of {len(before)} untouched"
             worse = sum(outcome(seen) is not verdict for seen in hits)
             reason += f"; {worse} of these were even worse" if worse else ""
-            return Finding(verdict, with_note(reason, example), len(hits), len(after))
+            return Finding(verdict, with_note(reason, example), len(hits), len(after), worse)
         around = [seen for result, seen in after if result is Verdict.BYPASSED]
         if around:  # no comparison needed: the removal was meant to make this impossible
             return Finding(Verdict.BYPASSED, with_note(EXPLAIN[Verdict.BYPASSED], around[0]), len(around), len(after))

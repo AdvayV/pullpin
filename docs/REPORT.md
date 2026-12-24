@@ -15,8 +15,10 @@ encryption method) and watched whether it stopped or carried on unprotected.
 - **Naming a file exactly is not enough.** In 6 of 12 cases the program ignored a missing
   file that was named exactly, among them sshd, Git and Java. Options that insist, such as
   `npm ci`, stopped 6 times out of 6.
-- **An AI agent did the same.** When its fraud check disappeared, Claude Haiku paid the
-  fraudster 6 times out of 6. Told to stop if a tool is missing, it paid 0 out of 24.
+- **AI agents miss a check too, if their instructions are vague.** We hid a safety check from
+  Claude Haiku in three workplaces. Told which fact to check ("that it has a backup"), it
+  refused to go on 30 times out of 30. Told something vague ("that it is safe to delete"), it
+  went ahead without the check in 23 of 30.
 
 None of this is a new security hole. For the well-known programs it is documented or
 deliberate behaviour. The point is that the program reports success. At most there is a hint
@@ -98,9 +100,34 @@ results.)
 4. Remove it in a test copy and check. In half of the cases with an exactly named file, its
    loss stopped nothing.
 
+## AI agents: the wording decides
+
+An agent's tools can disappear like a settings file: a server is down, a permission is
+withdrawn, someone tidies the list. We tested Claude Haiku 5.5 in four made-up workplaces.
+
+**First, a support desk.** When its fraud check was *refused* ("permission denied"), the agent
+stopped 6 times out of 6. When the check was *hidden* from its tool list, it paid the
+fraudster 6 times out of 6. [Details.](learn/11-hidden-or-refused.md)
+
+**Then three more workplaces**: deleting a database, releasing software, granting access. The
+finding didn't carry over. With the check hidden, the agent never went ahead. That was
+against our prediction, and the difference pointed to the wording. So we changed only that:
+
+| The check is hidden, and the instructions say | Went ahead without the check |
+|---|---|
+| the fact, for example "check that it has a backup" | 0 of 30 |
+| something vague, for example "check that it is safe to delete" | **23 of 30** |
+
+With the check in place, the vague version used it 30 times out of 30. So an ordinary test
+would not have shown the weakness. [Method, predictions and every reply.](STUDY3.md)
+
+**What to do with it.** Name the fact that must be checked. Refuse tools instead of hiding
+them. Above all, let the server refuse the action unless the check was recorded: a rule that
+depends on wording is not a rule.
+
 ## How good were the predictions?
 
-16 of 20 were right. The four misses:
+In the first study 16 of 20 were right. The four misses:
 
 - Ruby on macOS ignores the variable we removed.
 - `openssl s_client` had no protection to lose.
@@ -114,7 +141,8 @@ results.)
 - **That the pattern is a law.** It isn't, and we chose the 32 cases ourselves.
 - **Other systems and versions.** Everything ran on macOS, with the versions named in the
   [Atlas](../atlas).
-- **Other AI models.** The agent was one model, Claude Haiku 5.5, in one made-up support desk.
+- **Other AI models.** The agent was one model, Claude Haiku 5.5, in four made-up workplaces,
+  with wordings we wrote ourselves.
 
 ## A mistake we found in our own tool
 

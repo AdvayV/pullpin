@@ -34,10 +34,10 @@ def measure(before: float, after: float, kind: str = "broken", experiments: int 
     for _ in range(experiments):
         control, removed = runs(before, LOOKS[-1]), runs(after, LOOKS[-1])
         for look in LOOKS:
-            verdict = judge_random(control[:look], removed[:look], proven=True, looks=len(LOOKS)).verdict
-            if verdict is not Verdict.UNKNOWN:
+            finding = judge_random(control[:look], removed[:look], proven=True, looks=len(LOOKS))
+            if finding.settled:
                 break
-        counts[verdict] += 1
+        counts[finding.verdict] += 1
     return counts
 
 

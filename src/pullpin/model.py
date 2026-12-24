@@ -34,3 +34,9 @@ class Finding:
     reason: str
     hits: int = 0  # runs that showed this verdict
     runs: int = 0
+    worse: int = field(default=0, compare=False)  # runs that looked worse than this verdict, but too few to be sure
+
+    @property
+    def settled(self) -> bool:
+        """Would more rounds be pointless?"""
+        return self.verdict is not Verdict.UNKNOWN and not self.worse

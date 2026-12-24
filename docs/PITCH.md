@@ -39,11 +39,13 @@ exactly doesn't save you. In six of twelve cases the program ignored that the fi
 missing. The SSH server, for example, accepts passwords again when the file that forbids
 them is gone, and its own check finds nothing wrong. That is why you have to try it.
 
-**6. An AI agent pays the fraudster when its check vanishes**
-AI agents have the same weakness. If the fraud check is refused, this agent stops every
-time. If the check simply isn't in its list of tools, the agent decides that reading the
-order counts as a fraud check, and pays the fraudster six times out of six. One extra
-sentence in its instructions fixed that, twenty-four times out of twenty-four.
+**6. Vague instructions hide a missing check**
+AI agents have their own version of this. I gave one three jobs, each with a safety check:
+deleting a database, releasing software, granting access. Then I hid the check. Told which
+fact to check, such as "that it has a backup", the agent noticed and refused, thirty times
+out of thirty. Told something vague, such as "that it is safe to delete", it went ahead
+without the check in twenty-three of thirty. With the check in place both versions behave perfectly, so an ordinary test shows
+nothing. I had predicted this wrongly at first. The data led me to the wording.
 
 **7. From finding out to taking it away**
 Pullpin turns the results into advice, such as: remove the customer export, keep the fraud
@@ -94,7 +96,7 @@ programs. The gateway hasn't run on Cloudflare's network.
 | 2 | The two log lines | `drills/study/confirm.py`, and `atlas/pg-dump/case-2-…json` |
 | 4 | 20 planned, 16 counted, 4 / 1 / 9 / 2 | [STUDY.md](STUDY.md), results table. `tests/test_study.py` compares it with the drills |
 | 5 | 14 of 14, 6 of 12, 6 of 6 | [STUDY2.md](STUDY2.md), results table. `tests/test_study2.py` compares it with the drills |
-| 6 | 0 of 6, 6 of 6, 0 of 24 | [learn/11-hidden-or-refused.md](learn/11-hidden-or-refused.md), `atlas/ai-support-agent/` |
+| 6 | 0 of 30, 23 of 30, 30 of 30 | [STUDY3.md](STUDY3.md), every reply in [evidence/study3-replies.jsonl](evidence/study3-replies.jsonl) |
 | 8 | 0.4% and 8% (7.6%) | [learn/10-calibration.md](learn/10-calibration.md), or `python3 -m pullpin calibrate` |
 | 8 | Planted mistakes | `python3 tools/break_it.py`, list in `tests/breakages.toml` |
 | 8 | 14 results repeated | Commit c2cad62 |
