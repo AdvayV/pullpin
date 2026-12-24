@@ -1,0 +1,150 @@
+"""Run one task in a fresh, isolated copy of the system and watch what happens.
+
+Exit codes are the whole contract, so a program in any language can take part:
+
+  task          0 = "I succeeded"      anything else = "I failed"
+  check, guard  0 = yes, it holds      3 = no, it doesn't      anything else = no answer
+"""
+
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from pullpin.model import Observation
+from pullpin.removals import Removal
+
+NO = 3
+
+
+@dataclass(frozen=True)
+class Service:
+    name: str
+    command: list[str]
+    ready: str  # a file the service creates in its world once it is listening
+
+
+@dataclass(frozen=True)
+class Task:
+    name: str
+    run: list[str]
+    check: list[str]
+    guards: list[list[str]] = field(default_factory=list)
+
+
+class ServiceFailed(Exception):
+    pass
+
+
+class Runner:
+    def __init__(self, folder: Path, shared: Path, services: list[Service], timeout: float = 15, env: dict | None = None):
+        self.folder = folder  # where commands run
+        self.shared = shared  # files made once and reused by every run
+        self.services = services
+        self.timeout = timeout
+        self.env = dict(os.environ if env is None else env)
+
+    def observe(self, task: Task, removal: Removal | None = None) -> Observation:
+        with tempfile.TemporaryDirectory(prefix="pullpin-") as world:
+            clean = self.env | {"PULLPIN_WORLD": world, "PULLPIN_SHARED": str(self.shared)}
+
+            def env_for(program: str) -> dict:
+                return removal.apply(clean) if removal and removal.covers(program) else clean
+
+            running: list[subprocess.Popen] = []
+            try:
+                for service in self.services:
+                    self.start(service, env_for(service.name), Path(world), running)
+                claimed, note = self.succeeds(task.run, env_for(task.name))
+                done, check_note = self.ask(task.check, clean)
+                protected, guard_note = self.ask_all(task.guards, clean)
+            except ServiceFailed as problem:
+                return Observation(claimed=False, done=False, protected=True, note=str(problem))
+            finally:
+                for process in running:
+                    stop(process)
+
+        if protected is not True:
+            note = guard_note
+        elif claimed and done is not True:
+            note = check_note
+        return Observation(claimed, done, protected, note)
+
+    def takes_effect(self, removal: Removal) -> bool:
+        """Show that the removal bites: its proof must work normally and fail once applied."""
+        if removal.self_proving:
+            return True
+        if not removal.proof:
+            return False
+        env = self.env | {"PULLPIN_SHARED": str(self.shared)}
+        return self.succeeds(removal.proof, env)[0] and not self.succeeds(removal.proof, removal.apply(env))[0]
+
+    def start(self, service: Service, env: dict, world: Path, running: list[subprocess.Popen]) -> None:
+        log = world / f"{service.name}.log"
+        with log.open("w") as output:
+            process = subprocess.Popen(
+                self.fill(service.command), cwd=self.folder, env=env,
+                stdout=output, stderr=output, stdin=subprocess.DEVNULL, start_new_session=True,
+            )
+        running.append(process)
+        deadline = time.monotonic() + self.timeout
+        while not (world / service.ready).exists():
+            if process.poll() is not None:
+                raise ServiceFailed(f"{service.name} did not start: {last_line(log.read_text())}")
+            if time.monotonic() > deadline:
+                raise ServiceFailed(f"{service.name} did not start: timed out")
+            time.sleep(0.01)
+
+    def execute(self, command: list[str], env: dict) -> tuple[int | None, str]:
+        process = subprocess.Popen(
+            self.fill(command), cwd=self.folder, env=env, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
+        )
+        try:
+            output, _ = process.communicate(timeout=self.timeout)
+            return process.returncode, last_line(output)
+        except subprocess.TimeoutExpired:
+            stop(process)
+            return None, "timed out"
+
+    def succeeds(self, command: list[str], env: dict) -> tuple[bool, str]:
+        code, line = self.execute(command, env)
+        return code == 0, "" if code == 0 else line
+
+    def ask(self, command: list[str], env: dict) -> tuple[bool | None, str]:
+        code, line = self.execute(command, env)
+        return {0: True, NO: False}.get(code), line
+
+    def ask_all(self, commands: list[list[str]], env: dict) -> tuple[bool | None, str]:
+        """False as soon as one guard is broken; None if one couldn't answer."""
+        unanswered = None
+        for command in commands:
+            answer, line = self.ask(command, env)
+            if answer is False:
+                return False, line
+            if answer is None and unanswered is None:
+                unanswered = line
+        return (True, "") if unanswered is None else (None, unanswered)
+
+    def fill(self, command: list[str]) -> list[str]:
+        return [part.replace("{python}", sys.executable) for part in command]
+
+
+def stop(process: subprocess.Popen) -> None:
+    """Stop a program and anything it started."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    process.wait()
+    if process.stdout:
+        process.stdout.close()
+
+
+def last_line(text: str) -> str:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return lines[-1] if lines else ""

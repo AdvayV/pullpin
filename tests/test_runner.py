@@ -1,0 +1,115 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from pullpin.removals import build_removal
+from pullpin.runner import Runner, Service, Task
+
+OK = ["{python}", "-c", "pass"]
+
+
+def py(code):
+    return ["{python}", "-c", code]
+
+
+def without(variable, **extra):
+    return build_removal({"name": variable, "kind": "secret", "variable": variable, **extra}, Path("/unused"))
+
+
+class RunnerTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.shared = Path(folder.name)
+
+    def runner(self, services=(), env=None, timeout=10):
+        return Runner(folder=self.shared, shared=self.shared, services=list(services), timeout=timeout, env=env)
+
+    def test_a_healthy_task(self):
+        seen = self.runner().observe(Task("t", run=OK, check=OK, guards=[OK]))
+        self.assertEqual((seen.claimed, seen.done, seen.protected), (True, True, True))
+
+    def test_a_task_that_fails_keeps_its_last_error_line(self):
+        seen = self.runner().observe(Task("t", run=py("raise SystemExit('no route')"), check=OK))
+        self.assertFalse(seen.claimed)
+        self.assertIn("no route", seen.note)
+
+    def test_exit_code_3_from_a_check_means_the_work_was_not_done(self):
+        seen = self.runner().observe(Task("t", run=OK, check=py("raise SystemExit(3)")))
+        self.assertEqual((seen.claimed, seen.done), (True, False))
+
+    def test_exit_code_3_from_a_guard_means_the_protection_is_gone(self):
+        guard = py("print('forged order accepted'); raise SystemExit(3)")
+        seen = self.runner().observe(Task("t", run=OK, check=OK, guards=[OK, guard]))
+        self.assertIs(seen.protected, False)
+        self.assertIn("forged order accepted", seen.note)
+
+    def test_a_crashing_guard_is_not_an_answer(self):
+        seen = self.runner().observe(Task("t", run=OK, check=OK, guards=[py("1/0")]))
+        self.assertIsNone(seen.protected)
+        self.assertIn("ZeroDivisionError", seen.note)
+
+    def test_a_task_that_hangs_is_stopped(self):
+        seen = self.runner(timeout=0.5).observe(Task("t", run=py("import time; time.sleep(60)"), check=OK))
+        self.assertFalse(seen.claimed)
+        self.assertIn("timed out", seen.note)
+
+    def test_a_removal_reaches_the_task_but_never_the_check_or_guards(self):
+        needs_key = py("import os; os.environ['KEY']")
+        seen = self.runner(env={"KEY": "k"}).observe(Task("t", run=needs_key, check=needs_key, guards=[needs_key]), without("KEY"))
+        self.assertEqual((seen.claimed, seen.done, seen.protected), (False, True, True))
+
+    def test_a_removal_only_reaches_what_it_applies_to(self):
+        needs_key = py("import os; os.environ['KEY']")
+        task = Task("t", run=needs_key, check=OK)
+        seen = self.runner(env={"KEY": "k"}).observe(task, without("KEY", applies_to=["some service"]))
+        self.assertTrue(seen.claimed)
+
+    def test_services_are_ready_before_the_task_and_gone_afterwards(self):
+        service = Service("api", ready="api.pid", command=py(
+            "import os, time; open(os.environ['PULLPIN_WORLD'] + '/api.pid', 'w').write(str(os.getpid())); time.sleep(60)"))
+        remember = py("import os, shutil; shutil.copy(os.environ['PULLPIN_WORLD'] + '/api.pid', os.environ['PULLPIN_SHARED'])")
+        seen = self.runner([service]).observe(Task("t", run=remember, check=OK))
+        self.assertTrue(seen.claimed, seen.note)
+        import os
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int((self.shared / "api.pid").read_text()), 0)
+
+    def test_a_service_that_cannot_start_is_named(self):
+        service = Service("billing", ready="never", command=py("raise SystemExit('bad certificate')"))
+        seen = self.runner([service]).observe(Task("t", run=OK, check=OK))
+        self.assertFalse(seen.claimed)
+        self.assertIn("billing", seen.note)
+        self.assertIn("bad certificate", seen.note)
+
+    def test_every_run_gets_an_empty_world(self):
+        leave_a_mark = py("import os; w = os.environ['PULLPIN_WORLD']; assert not os.listdir(w); open(w + '/mark', 'w')")
+        runner, task = self.runner(), Task("t", run=leave_a_mark, check=OK)
+        self.assertTrue(runner.observe(task).claimed)
+        self.assertTrue(runner.observe(task).claimed)
+
+
+class ProofTest(unittest.TestCase):
+    def runner(self):
+        return Runner(folder=Path("/"), shared=Path("/"), services=[], timeout=10, env={"KEY": "k"})
+
+    def test_proven_when_the_proof_works_before_and_fails_after(self):
+        spec = {"proof": py("import os; os.environ['KEY']")}
+        self.assertTrue(self.runner().takes_effect(not_self_proving(without("KEY", **spec))))
+
+    def test_not_proven_when_the_program_ignores_the_removal(self):
+        self.assertFalse(self.runner().takes_effect(not_self_proving(without("KEY", proof=OK))))
+
+    def test_not_proven_when_the_proof_never_worked(self):
+        self.assertFalse(self.runner().takes_effect(not_self_proving(without("KEY", proof=py("1/0")))))
+
+    def test_not_proven_without_a_proof_command(self):
+        self.assertFalse(self.runner().takes_effect(not_self_proving(without("KEY"))))
+
+    def test_a_removed_secret_proves_itself(self):
+        self.assertTrue(self.runner().takes_effect(without("KEY")))
+
+
+def not_self_proving(removal):
+    from dataclasses import replace
+    return replace(removal, self_proving=False)

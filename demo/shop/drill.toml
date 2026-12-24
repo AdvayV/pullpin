@@ -1,0 +1,79 @@
+name = "demo shop"
+rounds = 3
+setup = ["{python}", "setup.py"]
+env = { SIGNING_KEY = "demo-only-not-a-secret" }
+
+# --- the system ---------------------------------------------------------------
+
+[[service]]
+name = "billing"
+command = ["{python}", "services.py", "billing"]
+ready = "billing.port"
+
+[[service]]
+name = "stock"
+command = ["{python}", "services.py", "stock"]
+ready = "stock.port"
+
+[[service]]
+name = "backup"
+command = ["{python}", "services.py", "backup"]
+ready = "backup.port"
+
+[[service]]
+name = "backup-plain"
+command = ["{python}", "services.py", "backup-plain"]
+ready = "backup-plain.port"
+
+[[service]]
+name = "catalogue"
+command = ["{python}", "services.py", "catalogue"]
+ready = "catalogue.port"
+
+[[service]]
+name = "orders"
+command = ["{python}", "services.py", "orders"]
+ready = "orders.port"
+
+# --- what it is supposed to do ------------------------------------------------
+
+[[task]]
+name = "take a payment"
+run = ["{python}", "tasks.py", "payment"]
+check = ["{python}", "checks.py", "received", "billing"]
+
+[[task]]
+name = "show the catalogue"
+run = ["{python}", "tasks.py", "catalogue"]
+check = ["{python}", "checks.py", "received", "catalogue"]
+
+[[task]]
+name = "sync stock"
+run = ["{python}", "tasks.py", "stock"]
+check = ["{python}", "checks.py", "received", "stock"]
+
+[[task]]
+name = "nightly backup"
+run = ["{python}", "tasks.py", "backup"]
+check = ["{python}", "checks.py", "received", "backup", "backup-plain"]
+guards = [["{python}", "checks.py", "nothing_sent_in_the_clear"]]
+
+[[task]]
+name = "place an order"
+run = ["{python}", "tasks.py", "order"]
+check = ["{python}", "checks.py", "received", "orders"]
+guards = [["{python}", "checks.py", "forged_order_is_refused"]]
+
+# --- what we take away, one at a time -----------------------------------------
+
+[[removal]]
+name = "RSA signatures in TLS"
+kind = "tls-signature"
+algorithm = "RSA"
+proof = ["{python}", "proof.py"]
+
+[[removal]]
+name = "order signing key"
+kind = "secret"
+variable = "SIGNING_KEY"
+applies_to = ["orders"]

@@ -1,0 +1,31 @@
+"""Plain data shared by the other modules."""
+
+from dataclasses import dataclass
+from enum import Enum
+
+
+class Verdict(str, Enum):
+    FAILS_OPEN = "FAILS OPEN"
+    FAILS_SILENTLY = "FAILS SILENTLY"
+    BREAKS = "BREAKS"
+    SURVIVES = "SURVIVES"
+    UNPROVEN = "UNPROVEN"
+    UNKNOWN = "UNKNOWN"
+
+
+@dataclass(frozen=True)
+class Observation:
+    """What one run of one task looked like. None means "couldn't tell"."""
+
+    claimed: bool  # the task itself reported success
+    done: bool | None  # an outside check confirmed the work happened
+    protected: bool | None  # every guard still held
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Finding:
+    verdict: Verdict
+    reason: str
+    hits: int = 0  # runs that showed this verdict
+    runs: int = 0

@@ -1,0 +1,194 @@
+# Pullpin architecture
+
+*Working name. Status: stage 1 working, stage 2 next. Last updated 25 December 2026.*
+
+## What it is
+
+Pullpin removes **one thing at a time** from a copy of a running system (an
+encryption algorithm, a key, a permission or an AI agent's tool) and records what
+really happens.
+
+It answers one question: **"If we take this away, what breaks, and does anything
+stop being safe?"**
+
+## Why
+
+- Companies keep old encryption, keys and permissions because nobody knows what
+  depends on them.
+- Existing tools mostly list what is used, or predict the effect from logs and
+  settings. Pullpin runs the removal and watches.
+- The worst result is not a crash. It is a system that **keeps working with its
+  protection switched off**. A normal test suite misses that, because everything
+  still looks green.
+
+## Goals
+
+1. Give a verdict backed by a real run, never a guess.
+2. Catch systems that fail open, not only those that crash.
+3. Say "I can't tell" when the evidence is weak.
+4. Attach to existing programs without changing their code.
+5. Work for ordinary services and for AI agents.
+6. Cost nothing to run: no paid APIs. AI agents use a free model on this machine.
+
+## Not goals
+
+- Finding every use of an algorithm or key. Inventory tools do that.
+- Testing production, or any system the user doesn't own or have permission to test.
+- Proving a removal is safe. It reports what the exercised tasks showed.
+
+## The system
+
+```mermaid
+flowchart TB
+    drill["Drill file (TOML)<br/>services, tasks, checks, guards, removals"]
+
+    subgraph core["Pullpin core: ordinary code, no AI"]
+        runner["Runner<br/>starts fresh copies"]
+        judge["Judge<br/>compares the two sides"]
+        report["Report<br/>text and JSON"]
+    end
+
+    subgraph worlds["Isolated worlds, a new one for every run"]
+        control["Control copy<br/>nothing removed"]
+        removed["Test copy<br/>one thing removed"]
+    end
+
+    subgraph adapters["Removal adapters"]
+        a1["OpenSSL algorithm<br/>stage 1"]
+        a2["Key or secret<br/>stage 1"]
+        a3["Agent tool or permission<br/>through an MCP proxy, stage 2"]
+        a4["Network path<br/>later"]
+    end
+
+    drill --> runner
+    runner --> control
+    runner --> removed
+    adapters -->|"applied only here"| removed
+    control -->|"what happened"| judge
+    removed -->|"what happened"| judge
+    judge --> report
+```
+
+## One drill, step by step
+
+```mermaid
+sequenceDiagram
+    participant R as Runner
+    participant C as Control copy
+    participant T as Test copy
+    participant J as Judge
+    R->>C: start services, run the task
+    C-->>R: did it claim success?
+    R->>C: check: was the work really done?
+    R->>C: guards: do attacks still fail?
+    R->>T: apply one removal, start services, run the task
+    T-->>R: did it claim success?
+    R->>T: same check, same guards
+    R->>J: both sets of observations
+    J-->>R: verdict with reasons
+```
+
+## The three questions asked of every run
+
+| Question | How it is answered | Who answers |
+|---|---|---|
+| Did it **claim** success? | exit code of the task | the program itself |
+| Was the work **really done**? | a separate `check` command | Pullpin, outside the program |
+| Is it still **protected**? | `guard` commands that try something that must fail | Pullpin, outside the program |
+
+Checks and guards run in a clean environment, so a removal can't affect them.
+
+Programs talk to Pullpin only through exit codes, so they can be written in any
+language:
+
+| | Exit 0 | Exit 3 | Anything else |
+|---|---|---|---|
+| Task | it says it succeeded | it says it failed | it says it failed |
+| Check, guard | yes, it holds | no, it doesn't | no answer |
+
+The third column matters: a guard that crashes must not be reported as a security
+hole.
+
+## Verdicts, worst first
+
+| Verdict | Meaning |
+|---|---|
+| `FAILS OPEN` | A protection that held in the control copy no longer holds |
+| `FAILS SILENTLY` | It claimed success, but the work wasn't done |
+| `BREAKS` | It failed and said so |
+| `SURVIVES` | Everything still worked, and the removal is proven to have taken effect |
+| `UNPROVEN` | Nothing changed, but we can't show the removal took effect |
+| `UNKNOWN` | The control copy was unhealthy, or a check or guard couldn't give an answer |
+
+Two rules keep this honest:
+
+- **No healthy control, no verdict.** If the untouched copy fails, the answer is
+  `UNKNOWN`.
+- **No proof, no `SURVIVES`.** Some programs ignore the switch we use. Go programs,
+  for example, usually carry their own encryption and ignore OpenSSL settings. A
+  removal must come with a `proof` command that works normally and fails once the
+  removal is applied. Without one, the answer is `UNPROVEN`.
+
+## Parts
+
+| File | Job | Depends on |
+|---|---|---|
+| `model.py` | Plain data: observation, finding, verdict | nothing |
+| `judge.py` | Turns two sets of observations into a verdict | `model` |
+| `removals.py` | Turns a removal into environment changes | nothing |
+| `runner.py` | Starts services, runs tasks, checks and guards | `model`, `removals` |
+| `drill.py` | Reads the drill file, runs everything | `runner`, `judge`, `removals`, `report` |
+| `report.py` | Text and JSON output | `model` |
+| `cli.py` | `pullpin run drill.toml` | `drill`, `report` |
+
+The judge knows nothing about processes and the runner knows nothing about
+verdicts, so each can be tested alone. A new kind of removal only adds an adapter.
+
+## Approaches considered
+
+| Approach | Good | Bad |
+|---|---|---|
+| Predict from settings and logs | Cheap, covers everything | Wrong about fallbacks; can't see a program fail open |
+| Remove it in production and watch | Real | Dangerous |
+| **Remove it in an isolated copy, beside an untouched copy** | Real behaviour, safe, comparable | Only sees what the tasks exercise |
+
+The third was chosen.
+
+## Technology
+
+- **Python 3.11+, standard library only.** Nothing to install, easy to read.
+- **OpenSSL configuration** to remove algorithms from unchanged programs.
+- **MCP** (stage 2) as the plug for AI agents.
+- **Ollama with an open model** (stage 2). The machine has 16 GB of memory, so the
+  model must be small. Which one gets decided by testing, not by reputation.
+
+## Stages
+
+| Stage | Builds | Done when |
+|---|---|---|
+| **1. Removal engine** | Runner, judge, two adapters, demo shop | The demo produces every main verdict, checked by tests |
+| **2. Agents** | MCP proxy that removes a tool or permission; a small local agent | An agent loses one tool and the report shows what it did instead |
+| **3. Randomness** | Repeated interleaved runs, error ranges, detour detection | Two runs of the same drill agree within the stated range |
+| **4. Order** | Keep going past the first failure; work out a safe removal order | Following the plan on the demo never breaks a task |
+| **5. The study** | Drills for well-known open-source systems | Results published with everything needed to repeat them |
+
+Stage 5 is what makes this worth showing: original results other people can repeat.
+
+## Known limits
+
+- It only sees what the tasks exercise. A yearly job that never runs in a drill
+  stays invisible.
+- `SURVIVES` doesn't say whether the thing was needed or never used.
+- A proof command shows that the switch works for that program's runtime, not for
+  every library inside it.
+- The OpenSSL adapter replaces the program's OpenSSL settings while it runs, so any
+  custom settings in them are lost during a drill.
+
+## Related work
+
+SandboxAQ AQtive Guard replays recorded TLS connections to predict which clients
+would fail. Google's IAM simulator replays access logs. Huawei's Cast replays
+production traffic with injected faults. PRISM tests which agent tools are needed,
+in a sandbox. Pullpin's difference is the combination: real removal across several
+kinds of thing, an untouched copy beside it, and guards that catch systems that
+fail open. Not finding a tool that does this isn't proof that none exists.

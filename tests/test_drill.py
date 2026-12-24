@@ -1,0 +1,85 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from pullpin.drill import DrillError, load_drill, run_drill
+from pullpin.model import Finding, Verdict
+from pullpin.report import Row, as_json, as_text
+
+DRILL = """
+name = "tiny"
+rounds = 2
+env = { KEY = "k" }
+
+[[task]]
+name = "needs the key"
+run = ["{python}", "-c", "import os; os.environ['KEY']"]
+check = ["{python}", "-c", "pass"]
+
+[[task]]
+name = "does not"
+run = ["{python}", "-c", "pass"]
+check = ["{python}", "-c", "pass"]
+
+[[removal]]
+name = "the key"
+kind = "secret"
+variable = "KEY"
+"""
+
+
+class DrillTest(unittest.TestCase):
+    def write(self, text):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "drill.toml"
+        path.write_text(text)
+        return path
+
+    def verdicts(self, text):
+        return {row.task: row.finding.verdict for row in run_drill(load_drill(self.write(text)))}
+
+    def test_judges_every_task_against_every_removal(self):
+        self.assertEqual(self.verdicts(DRILL), {"needs the key": Verdict.BREAKS, "does not": Verdict.SURVIVES})
+
+    def test_setup_runs_once_and_its_files_reach_every_run(self):
+        text = DRILL.replace('rounds = 2', '''rounds = 2
+setup = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made', 'x')"]''').replace(
+            '''name = "does not"
+run = ["{python}", "-c", "pass"]''', '''name = "does not"
+run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made')"]''')
+        self.assertEqual(self.verdicts(text)["does not"], Verdict.SURVIVES)
+
+    def test_a_failing_setup_stops_the_drill(self):
+        path = self.write(DRILL.replace("rounds = 2", '''setup = ["{python}", "-c", "raise SystemExit('no openssl')"]'''))
+        with self.assertRaisesRegex(DrillError, "no openssl"):
+            run_drill(load_drill(path))
+
+    def test_a_misspelled_name_is_refused_because_the_removal_would_silently_do_nothing(self):
+        with self.assertRaisesRegex(DrillError, "nedes the key"):
+            load_drill(self.write(DRILL + 'applies_to = ["nedes the key"]\n'))
+
+    def test_a_missing_field_is_named(self):
+        with self.assertRaisesRegex(DrillError, "check"):
+            load_drill(self.write(DRILL.replace('check = ["{python}", "-c", "pass"]', "", 1)))
+
+
+class ReportTest(unittest.TestCase):
+    ROWS = [
+        Row("RSA", "show the catalogue", Finding(Verdict.SURVIVES, "every run still worked", 3, 3)),
+        Row("RSA", "nightly backup", Finding(Verdict.FAILS_OPEN, "sent in the clear", 2, 3)),
+    ]
+
+    def test_text_puts_the_worst_first_with_its_count(self):
+        text = as_text("shop", self.ROWS)
+        self.assertLess(text.index("nightly backup"), text.index("show the catalogue"))
+        self.assertIn("2/3", text)
+        self.assertIn("sent in the clear", text)
+
+    def test_json_can_be_read_back(self):
+        data = json.loads(as_json("shop", self.ROWS))
+        self.assertEqual(data["drill"], "shop")
+        self.assertEqual(data["findings"][0], {
+            "removal": "RSA", "task": "nightly backup", "verdict": "FAILS OPEN",
+            "reason": "sent in the clear", "hits": 2, "runs": 3})
