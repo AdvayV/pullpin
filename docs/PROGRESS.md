@@ -2,11 +2,26 @@
 
 Read this first. It is the only memory shared between work sessions.
 
+## In short, 25 December 2026
+
+All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision.
+
+- **What to read**: [the report](REPORT.md), then [the pitch](PITCH.md), then the short notes in
+  [learn/](learn).
+- **What we found**: 4 of 16 ordinary cases lost a protection and reported success. Optional
+  things were lost quietly 14 times out of 14, files named exactly 6 times out of 12. An AI
+  agent went ahead without its hidden safety check in 23 of 30 runs when its instructions were
+  vague, and in 0 of 30 when they named the fact to check.
+- **What to be careful with**: one Mac, one AI model, cases chosen by us. The gateway has never
+  run on Cloudflare's network. No Linux or Windows.
+- **Our own mistakes** are written down too, the worst in
+  [learn/25](learn/25-our-own-front-door.md).
+
 ## Now
 
 | | |
 |---|---|
-| Next package | ****Nothing left that doesn't need the user.** See "Questions waiting for the user"** |
+| Next package | None. Everything left needs a decision from the user, see "Questions waiting for the user" |
 | Unfinished work | none |
 | Tests | 317 passing (tests for programs that aren't installed are skipped) |
 
@@ -83,9 +98,6 @@ None of these blocks anything else.
    push run the tests on Linux as well? Nothing has been tested on Linux yet.
 4. **The gateway on Cloudflare's real network** needs a free Cloudflare account.
 5. **A second AI model** for the agent study, such as a local one through Ollama.
-
-
-None yet.
 
 ## Lessons
 
