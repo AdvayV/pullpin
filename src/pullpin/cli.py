@@ -3,7 +3,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from pullpin import atlas
+from pullpin import atlas, calibration
 from pullpin.drill import DrillError, load_drill, run_drill
 from pullpin.report import as_json, as_text
 
@@ -24,6 +24,9 @@ def main(arguments: list[str] | None = None) -> int:
     show.set_defaults(do=atlas_command)
     for command in (record, show):
         command.add_argument("--atlas", type=Path, default=Path("atlas"), help="folder of results (default: atlas)")
+
+    calibrate = commands.add_parser("calibrate", help="measure how often Pullpin's own judgement is wrong")
+    calibrate.set_defaults(do=lambda _: print(calibration.as_table()))
 
     options = parser.parse_args(arguments)
     try:

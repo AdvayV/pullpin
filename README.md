@@ -68,6 +68,10 @@ PYTHONPATH=src python3 -m unittest discover -s tests
 python3 tools/break_it.py   # makes deliberate mistakes and checks the tests notice
 ```
 
+`python3 -m pullpin calibrate` measures how often Pullpin's own judgement is wrong. A
+harmless removal is blamed in fewer than 1 of 100 simulated experiments.
+[The whole table, and its limits.](docs/learn/10-calibration.md)
+
 ## Versions
 
 Each finished work package has a tag. See [CHANGELOG.md](CHANGELOG.md), or go back to an

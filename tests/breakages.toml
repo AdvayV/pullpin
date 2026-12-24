@@ -342,3 +342,10 @@ file = "src/pullpin/drill.py"
 find = "return sorted({max(1, drill.rounds // 4), max(1, drill.rounds // 2), drill.rounds})"
 replace = "return [drill.rounds]"
 tests = ["test_random_drill"]
+
+[[breakage]]
+name = "calibration: treats every removal as unproven"
+file = "src/pullpin/calibration.py"
+find = "proven=True, looks=len(LOOKS)"
+replace = "proven=False, looks=len(LOOKS)"
+tests = ["test_calibration"]

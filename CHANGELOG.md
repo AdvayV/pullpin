@@ -3,6 +3,10 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p3.3 · 25 December 2026 · Calibration
+- `pullpin calibrate`: judge simulated agents with known behaviour, and count mistakes.
+- The tests check the promises: false alarms and false "survives" stay at or below 5%.
+
 ## p3.2 · 25 December 2026 · Luck
 - `random = true` in a drill: repeat, compare rates, and stop early when it is clear.
 - `chance.py`: Fisher's exact test and a limit on how much worse things could be.
