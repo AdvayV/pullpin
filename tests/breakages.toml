@@ -566,3 +566,66 @@ file = "src/pullpin/advise.py"
 find = "useful = sorted(removable & {"
 replace = "useful = sorted({"
 tests = ["test_advise"]
+
+[[breakage]]
+name = "edge: a removed tool comes back after the trial"
+file = "edge/src/records.ts"
+find = "if (now < removal.trialUntil && count"
+replace = "if (count"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: the trial never gives anything back"
+file = "edge/src/records.ts"
+find = "&& count >= removal.restoreAfter)"
+replace = "&& false)"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: the budget is never spent"
+file = "edge/src/records.ts"
+find = "if (price > 0 && spent + price > budget) return false;"
+replace = ""
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: an irreversible action doesn't wait"
+file = "edge/src/records.ts"
+find = "if (!wait || wait.ready > now) return no"
+replace = "if (!wait) return no"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: a veto is ignored"
+file = "edge/src/records.ts"
+find = "if (wait?.stoppedBy) return no"
+replace = "if (false) return no"
+tests = ["gateway"]
+
+[[breakage]]
+name = "edge: a changed world is ignored"
+file = "edge/src/records.ts"
+find = "if (given.state !== needs.state) {"
+replace = "if (false) {"
+tests = ["gateway"]
+
+[[breakage]]
+name = "growth: misses a raised limit"
+file = "src/pullpin/growth.py"
+find = "return new[\"most\"] <= old[\"most\"]"
+replace = "return True"
+tests = ["test_growth"]
+
+[[breakage]]
+name = "growth: stays quiet about unknown settings"
+file = "src/pullpin/growth.py"
+find = "for key in set(new) - KNOWN if"
+replace = "for key in () if"
+tests = ["test_growth"]
+
+[[breakage]]
+name = "cli: growth never fails a build"
+file = "src/pullpin/cli.py"
+find = "return 1 if found else 0"
+replace = "return 0"
+tests = ["test_growth"]

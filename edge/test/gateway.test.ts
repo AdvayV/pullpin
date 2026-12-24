@@ -197,3 +197,106 @@ test("only the listed requests are allowed, however they are written", async () 
   expect((await ask("/http/orders/orders/1", {}, STAND_IN, "DELETE")).status).toBe(403);
   expect(seen).toEqual([]);
 });
+
+// --- removing for real, and getting it back ---------------------------------------------
+
+const refuse = { server: "desk", tool: "refund", how: "refused" };
+
+test("a person can take a tool away while the gateway runs, and give it back", async () => {
+  const { ask, call } = await start();
+  expect((await call("refund", { amount: 1 })).json.result.isError).toBe(false);
+  expect((await ask("/remove", { agent: "support", rule: refuse }, APPROVER)).status).toBe(200);
+  expect((await call("refund", { amount: 1 })).json.result.isError).toBe(true);
+  expect((await ask("/restore", { agent: "support", server: "desk", tool: "refund" }, APPROVER)).status).toBe(200);
+  expect((await call("refund", { amount: 1 })).json.result.isError).toBe(false);
+  const kinds = (await ask("/records/support", undefined, APPROVER)).json.map((r: any) => r.kind);
+  expect(kinds).toContain("removed");
+  expect(kinds).toContain("restored");
+});
+
+test("during a trial, a removal that turns out to be needed undoes itself", async () => {
+  const { ask, call } = await start();
+  await ask("/remove", { agent: "support", rule: refuse, trialMinutes: 60, restoreAfter: 2 }, APPROVER);
+  expect((await call("refund", { amount: 1 })).json.result.isError).toBe(true);
+  expect((await call("refund", { amount: 1 })).json.result.isError).toBe(true);
+  expect((await call("refund", { amount: 1 })).json.result.isError).toBe(false);
+  const restored = (await ask("/records/support", undefined, APPROVER)).json.find((r: any) => r.kind === "restored");
+  expect(restored.data.by).toBe("the trial");
+});
+
+test("after the trial, asking again and again brings nothing back", async () => {
+  const { ask, call } = await start();
+  await ask("/remove", { agent: "support", rule: refuse, trialMinutes: 0, restoreAfter: 2 }, APPROVER);
+  for (let i = 0; i < 5; i++) expect((await call("refund", { amount: 1 })).json.result.isError).toBe(true);
+});
+
+test("what the settings take away can't be given back while running", async () => {
+  const { ask, call } = await start({ rules: [refuse] });
+  await ask("/restore", { agent: "support", server: "desk", tool: "refund" }, APPROVER);
+  expect((await call("refund", { amount: 1 })).json.result.isError).toBe(true);
+});
+
+test("an agent can neither remove nor restore", async () => {
+  const { ask } = await start();
+  expect((await ask("/remove", { agent: "support", rule: refuse })).status).toBe(401);
+  expect((await ask("/restore", { agent: "support", server: "desk", tool: "refund" })).status).toBe(401);
+});
+
+// --- a budget, and a pause before what can't be undone -------------------------------------
+
+test("agents in one group share a budget", async () => {
+  const { ask, call, seen } = await start({ group: "shop", prices: { refund: 4 }, budget: 10 });
+  expect((await call("refund", { amount: 1 })).json.result.isError).toBe(false);
+  expect((await call("refund", { amount: 2 })).json.result.isError).toBe(false);
+  const stopped = (await call("refund", { amount: 3 })).json.result;
+  expect(stopped.isError).toBe(true);
+  expect(stopped.content[0].text).toContain("budget");
+  expect((await call("read_order", {})).json.result.isError).toBe(false); // costs nothing
+  expect(seen.filter((s) => s.body.params?.name === "refund").length).toBe(2);
+  expect((await ask("/records/support", undefined, APPROVER)).json.some((r: any) => r.kind === "over budget")).toBe(true);
+});
+
+test("an action that can't be undone waits, and a person can stop it", async () => {
+  const slow = { delay: [{ server: "desk", tool: "refund", seconds: 0.3 }] };
+  const patient = await start(slow);
+  const refund = { order: "1", amount: 5 };
+  expect((await patient.call("refund", refund)).json.result.content[0].text).toContain("wait");
+  expect((await patient.call("refund", refund)).json.result.isError).toBe(true); // too soon
+  await new Promise((later) => setTimeout(later, 400));
+  expect((await patient.call("refund", refund)).json.result.isError).toBe(false);
+  expect((await patient.call("refund", refund)).json.result.isError).toBe(true); // the next one waits again
+
+  const stopped = await start(slow);
+  await stopped.call("refund", refund);
+  const [waiting] = (await stopped.ask("/pending", undefined, APPROVER)).json;
+  expect((await stopped.ask("/veto", { agent: "support", action: waiting.action }, APPROVER)).status).toBe(200);
+  await new Promise((later) => setTimeout(later, 400));
+  expect((await stopped.call("refund", refund)).json.result.content[0].text).toContain("stopped by asha");
+  expect(stopped.seen).toEqual([]);
+});
+
+// --- has the world changed since it was approved? --------------------------------------------
+
+test("an approved action is refused if what it was based on has changed", async () => {
+  let paid = 30;
+  const world = (s: any) => (s.body.params?.name === "read_order"
+    ? { body: { jsonrpc: "2.0", id: s.body.id, result: { content: [{ type: "text", text: `paid ${paid}` }], isError: false } } }
+    : tools(s));
+  const rechecked = { approval: [{ server: "desk", tool: "refund", recheck: { tool: "read_order", inputs: ["order"] } }] };
+  const approveAll = async (one: Awaited<ReturnType<typeof start>>) => {
+    for (const w of (await one.ask("/pending", undefined, APPROVER)).json) await one.ask("/approve", { agent: "support", action: w.action }, APPROVER);
+  };
+  const same = await start(rechecked, world);
+  await same.call("refund", { order: "7", amount: 30 });
+  await approveAll(same);
+  expect((await same.call("refund", { order: "7", amount: 30 })).json.result.isError).toBe(false);
+
+  const changed = await start(rechecked, world);
+  await changed.call("refund", { order: "7", amount: 30 });
+  await approveAll(changed);
+  paid = 0;
+  const late = (await changed.call("refund", { order: "7", amount: 30 })).json.result;
+  expect(late.isError).toBe(true);
+  expect(late.content[0].text).toContain("changed");
+  expect(changed.seen.some((s) => s.body.params?.name === "refund")).toBe(false);
+});

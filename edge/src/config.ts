@@ -11,7 +11,11 @@ export interface Agent {
   standIn: string; // SHA-256 of the key this agent was given
   servers: string[];
   rules?: Rule[];
-  approval?: { server: string; tool: string }[];
+  approval?: { server: string; tool: string; recheck?: { tool: string; inputs: string[] } }[];
+  delay?: { server: string; tool: string; seconds: number }[]; // wait first, so a person can stop it
+  group?: string; // agents in one group share a budget
+  prices?: Record<string, number>; // what one use of a tool costs; unlisted tools are free
+  budget?: number; // for the whole group, per day
 }
 export interface Config {
   servers: Record<string, Server>;

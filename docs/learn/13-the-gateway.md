@@ -36,7 +36,7 @@ messages, and agents approving themselves.
 **How we know it doesn't change behaviour.** The support desk runs twice, with and without
 the gateway, and the verdicts must be identical.
 
-**What it doesn't do yet.** Settings are fixed when it starts. It has run on one computer
+**What it doesn't do yet.** It has run on one computer
 only, never on Cloudflare's network. It can't stop an agent that has another way to reach
 the server, so the real server should accept the gateway's key only.
 

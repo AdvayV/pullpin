@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pullpin import advise, atlas, calibration
 from pullpin.drill import DrillError, load_drill, run_drill
+from pullpin.growth import growth
 from pullpin.report import as_json, as_text
 
 
@@ -34,13 +35,17 @@ def main(arguments: list[str] | None = None) -> int:
     advice.add_argument("--rules", action="store_true", help="print the rules for the gateway instead")
     advice.set_defaults(do=advise_command)
 
+    grown = commands.add_parser("growth", help="fail if a change to the gateway's settings gives anyone more access")
+    grown.add_argument("old", type=Path)
+    grown.add_argument("new", type=Path)
+    grown.set_defaults(do=growth_command)
+
     options = parser.parse_args(arguments)
     try:
-        options.do(options)
+        return options.do(options) or 0
     except DrillError as problem:
         print(f"pullpin: {problem}", file=sys.stderr)
         return 2
-    return 0
 
 
 def run_command(options) -> None:
@@ -59,6 +64,13 @@ def record_command(options) -> None:
     if before:
         changes = atlas.differences(before, entry)
         print("changed since last time:\n  " + "\n  ".join(changes) if changes else "same verdicts as last time")
+
+
+def growth_command(options) -> int:
+    old, new = (json.loads(path.read_text()) for path in (options.old, options.new))
+    found = growth(old.get("config", old), new.get("config", new))
+    print("\n".join(["This change gives more access:", *(f"  {line}" for line in found)]) if found else "nobody gets more access")
+    return 1 if found else 0
 
 
 def advise_command(options) -> None:

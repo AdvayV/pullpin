@@ -6,9 +6,9 @@ Read this first. It is the only memory shared between work sessions.
 
 | | |
 |---|---|
-| Next package | **7.1 Remove for real, restore instantly** |
+| Next package | **8.1 Signed, linked receipts** |
 | Unfinished work | none |
-| Tests | 236 passing (the PostgreSQL one is skipped where it is missing) |
+| Tests | 248 passing (the PostgreSQL one is skipped where it is missing) |
 
 ## Done
 

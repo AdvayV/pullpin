@@ -4,11 +4,13 @@
 //   ANY  /http/SERVER/...     an agent uses an ordinary web API
 //   GET  /pending             a person sees which actions wait for approval
 //   POST /approve             a person approves one exact action, once
+//   POST /veto                a person stops an action that is waiting out its delay
+//   POST /remove, /restore    a person takes a tool away, or gives it back
 //   GET  /records/AGENT       a person reads everything an agent did
 
-import { type Agent, type Config, type Env, holder, Refusal, type Server } from "./config";
-import { type Action, type Entry, nameOf, Records } from "./records";
-import { refusal } from "./rules";
+import { type Agent, type Config, type Env, holder, Refusal, type Server, sha256 } from "./config";
+import { type Action, type Entry, type Needs, Records } from "./records";
+import { refusal, type Rule } from "./rules";
 
 export { Records };
 
@@ -49,12 +51,15 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
       (await recordsOf(env, agent).pending()).map((action) => ({ agent, ...action }))));
     return Response.json(waiting.flat());
   }
-  if (area === "approve" && request.method === "POST") {
-    const { agent, action } = (await request.json()) as { agent: string; action: string };
-    if (!config.agents[agent] || !(await recordsOf(env, agent).approve(action, by, config.approvalMinutes))) {
-      throw new Refusal(404, "nobody asked for this action");
-    }
-    return Response.json({ approved: action });
+  if (request.method === "POST") {
+    const order = (await request.json()) as { agent: string; action: string; rule: Rule; server: string; tool: string; trialMinutes?: number; restoreAfter?: number };
+    if (!config.agents[order.agent]) throw new Refusal(404, "no such agent");
+    const records = recordsOf(env, order.agent);
+    if (area === "approve" && !(await records.approve(order.action, by, config.approvalMinutes))) throw new Refusal(404, "nobody asked for this action");
+    if (area === "veto" && !(await records.veto(order.action, by))) throw new Refusal(404, "no such action is waiting");
+    if (area === "remove") await records.remove(order.rule, by, order.trialMinutes ?? 0, order.restoreAfter ?? 1);
+    if (area === "restore") await records.restore(order.server, order.tool, by);
+    if (["approve", "veto", "remove", "restore"].includes(area ?? "")) return Response.json({ done: area, by });
   }
   throw new Refusal(404, "no such page");
 }
@@ -64,8 +69,12 @@ interface Visit { env: Env; who: string; agent: Agent; name: string; server: Ser
 /** What the gateway may ask of an agent's records, from outside the object that keeps them. */
 interface RecordKeeper {
   write(kind: string, data: Record<string, unknown>): Promise<number>;
-  admit(action: Action, needsApproval: boolean): Promise<boolean>;
+  admit(action: Action, needs: Needs): Promise<string | null>;
   approve(action: string, by: string, minutes: number): Promise<boolean>;
+  veto(action: string, by: string): Promise<boolean>;
+  remove(rule: Rule, by: string, trialMinutes: number, restoreAfter: number): Promise<void>;
+  restore(server: string, tool: string, by: string): Promise<boolean>;
+  spend(price: number, budget: number): Promise<boolean>;
   pending(): Promise<(Action & { action: string })[]>;
   entries(): Promise<Entry[]>;
 }
@@ -114,9 +123,20 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
     await writtenDown(() => recordsOf(env, who).write("refused", { ...action, reason: denied }));
     return toolError(message.id, denied);
   }
-  const needsApproval = (agent.approval ?? []).some((one) => one.server === name && one.tool === tool);
-  if (!(await writtenDown(() => recordsOf(env, who).admit(action, needsApproval)))) {
-    return toolError(message.id, `This action needs approval first. Someone must approve action ${nameOf(action)}, exactly as asked.`);
+  const mine = <T extends { server: string; tool: string }>(list: T[] = []) => list.find((one) => one.server === name && one.tool === tool);
+  const approval = mine(agent.approval);
+  const state = approval?.recheck ? await look(visit, request, approval.recheck, input) : "";
+  const price = agent.prices?.[tool] ?? 0;
+  const purse = price ? recordsOf(env, `group ${agent.group ?? who}`) : null;
+  if (purse && !(await writtenDown(() => purse.spend(price, agent.budget ?? 0)))) {
+    const why = `This would go over the budget: ${tool} costs ${price}.`;
+    await writtenDown(() => recordsOf(env, who).write("over budget", { ...action, reason: why }));
+    return toolError(message.id, why);
+  }
+  const no = await writtenDown(() => recordsOf(env, who).admit(action, { approval: !!approval, state, delaySeconds: mine(agent.delay)?.seconds ?? 0 }));
+  if (no) {
+    if (purse) await purse.spend(-price, 0); // it didn't happen, so it costs nothing
+    return toolError(message.id, no);
   }
 
   const answer = await pass(visit, "POST", visit.server.url, reading, request, message.id);
@@ -125,6 +145,13 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
   const said = (result.result?.content ?? []).map((part: any) => part.text ?? "").join("\n").slice(0, 2000);
   await note(visit, { server: name, tool, outcome: result.error || result.result?.isError ? "failed" : "done", said });
   return reply(answer);
+}
+
+/** A fingerprint of what an action is based on, such as the order behind a refund. */
+async function look(visit: Visit, request: Request, how: { tool: string; inputs: string[] }, input: Record<string, unknown>): Promise<string> {
+  const params = { name: how.tool, arguments: Object.fromEntries(how.inputs.map((one) => [one, input[one]])) };
+  const { text } = await pass(visit, "POST", visit.server.url, JSON.stringify({ jsonrpc: "2.0", id: "recheck", method: "tools/call", params }), request, "recheck");
+  return sha256(text);
 }
 
 const rpcError = (id: unknown, code: number, message: string) => Response.json({ jsonrpc: "2.0", id, error: { code, message } });

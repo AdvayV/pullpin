@@ -1,7 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 import { type Env, sha256 } from "./config";
+import { refusal, type Rule } from "./rules";
 
 export interface Entry { number: number; time: number; kind: string; data: Record<string, unknown>; previous: string; hash: string }
+export interface Needs { approval: boolean; state: string; delaySeconds: number }
+type Removal = { rule: string; trialUntil: number; restoreAfter: number; refused: number };
 export interface Action { server: string; tool: string; arguments: Record<string, unknown> }
 
 /** The same action always gets the same name, whatever order its inputs come in. */
@@ -24,8 +27,12 @@ export class Records extends DurableObject<Env> {
     super(ctx, env);
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS entries (number INTEGER PRIMARY KEY, time INTEGER, kind TEXT, data TEXT, previous TEXT, hash TEXT);
-      CREATE TABLE IF NOT EXISTS pending (action TEXT PRIMARY KEY, data TEXT);
-      CREATE TABLE IF NOT EXISTS approved (action TEXT PRIMARY KEY, until INTEGER);`);
+      CREATE TABLE IF NOT EXISTS pending (action TEXT PRIMARY KEY, data TEXT, state TEXT);
+      CREATE TABLE IF NOT EXISTS approved (action TEXT PRIMARY KEY, until INTEGER, state TEXT);
+      CREATE TABLE IF NOT EXISTS waits (action TEXT PRIMARY KEY, data TEXT, ready INTEGER, stoppedBy TEXT);
+      CREATE TABLE IF NOT EXISTS removals (server TEXT, tool TEXT, rule TEXT, trialUntil INTEGER, restoreAfter INTEGER, refused INTEGER,
+        PRIMARY KEY (server, tool));
+      CREATE TABLE IF NOT EXISTS spent (day TEXT PRIMARY KEY, amount REAL);`);
   }
 
   write(kind: string, data: Record<string, unknown>): number {
@@ -37,31 +44,84 @@ export class Records extends DurableObject<Env> {
     return entry.number;
   }
 
-  /** Check the approval and write the action down in one step. Only then may it happen. */
-  admit(action: Action, needsApproval: boolean): boolean {
-    const name = nameOf(action);
-    if (needsApproval) {
-      const ok = this.sql.exec("DELETE FROM approved WHERE action = ? AND until > ? RETURNING action", name, Date.now()).toArray().length > 0;
-      if (!ok) {
-        this.sql.exec("INSERT OR REPLACE INTO pending VALUES (?, ?)", name, JSON.stringify(action));
-        this.write("waiting", { ...action, action: name });
-        return false;
+  /** Decide and write down in one step, so nothing can slip in between. Null means: go ahead. */
+  admit(action: Action, needs: Needs): string | null {
+    const name = nameOf(action), now = Date.now();
+    const no = (kind: string, text: string) => { this.write(kind, { ...action, reason: text }); return text; };
+
+    const removal = this.sql.exec<Removal>("SELECT * FROM removals WHERE server = ? AND tool = ?", action.server, action.tool).toArray()[0];
+    const denied = removal && refusal([JSON.parse(removal.rule) as Rule], action.server, action.tool, action.arguments);
+    if (removal && denied) {
+      no("refused", denied);
+      const count = removal.refused + 1;
+      this.sql.exec("UPDATE removals SET refused = ? WHERE server = ? AND tool = ?", count, action.server, action.tool);
+      // Only during the trial: later on, a hijacked agent could get a tool back just by asking for it.
+      if (now < removal.trialUntil && count >= removal.restoreAfter) this.restore(action.server, action.tool, "the trial");
+      return denied;
+    }
+
+    if (needs.approval) {
+      const given = this.sql.exec<{ state: string }>("DELETE FROM approved WHERE action = ? AND until > ? RETURNING state", name, now).toArray()[0];
+      if (!given) {
+        this.sql.exec("INSERT OR REPLACE INTO pending VALUES (?, ?, ?)", name, JSON.stringify(action), needs.state);
+        return no("waiting", `This action needs approval first. Someone must approve action ${name}, exactly as asked.`);
+      }
+      if (given.state !== needs.state) {
+        return no("refused", "Something changed since this was approved, so it needs approval again.");
       }
     }
+
+    if (needs.delaySeconds) {
+      const wait = this.sql.exec<{ ready: number; stoppedBy: string }>("SELECT ready, stoppedBy FROM waits WHERE action = ?", name).toArray()[0];
+      if (wait?.stoppedBy) return no("refused", `This action was stopped by ${wait.stoppedBy}.`);
+      if (!wait) this.sql.exec("INSERT INTO waits VALUES (?, ?, ?, '')", name, JSON.stringify(action), now + needs.delaySeconds * 1000);
+      if (!wait || wait.ready > now) return no("waiting", `This can't be undone, so it must wait ${needs.delaySeconds} seconds first. Ask again after that.`);
+      this.sql.exec("DELETE FROM waits WHERE action = ?", name);
+    }
+
     this.write("asked", { ...action });
-    return true;
+    return null;
   }
 
   pending(): (Action & { action: string })[] {
-    return this.sql.exec<{ action: string; data: string }>("SELECT action, data FROM pending").toArray()
+    return this.sql.exec<{ action: string; data: string }>(
+      "SELECT action, data FROM pending UNION SELECT action, data FROM waits WHERE stoppedBy = ''").toArray()
       .map(({ action, data }) => ({ ...(JSON.parse(data) as Action), action }));
   }
 
   approve(action: string, by: string, minutes: number): boolean {
-    const known = this.sql.exec("DELETE FROM pending WHERE action = ? RETURNING action", action).toArray().length > 0;
+    const known = this.sql.exec<{ state: string }>("DELETE FROM pending WHERE action = ? RETURNING state", action).toArray()[0];
     if (!known) return false;
-    this.sql.exec("INSERT OR REPLACE INTO approved VALUES (?, ?)", action, Date.now() + minutes * 60_000);
+    this.sql.exec("INSERT OR REPLACE INTO approved VALUES (?, ?, ?)", action, Date.now() + minutes * 60_000, known.state);
     this.write("approved", { action, by });
+    return true;
+  }
+
+  veto(action: string, by: string): boolean {
+    const known = this.sql.exec("UPDATE waits SET stoppedBy = ? WHERE action = ? RETURNING action", by, action).toArray().length > 0;
+    if (known) this.write("stopped", { action, by });
+    return known;
+  }
+
+  /** Take a tool away while the gateway runs. It can come back by itself only during the trial. */
+  remove(rule: Rule, by: string, trialMinutes: number, restoreAfter: number): void {
+    this.sql.exec("INSERT OR REPLACE INTO removals VALUES (?, ?, ?, ?, ?, 0)", rule.server, rule.tool, JSON.stringify(rule),
+      Date.now() + trialMinutes * 60_000, restoreAfter);
+    this.write("removed", { rule, by, trialMinutes, restoreAfter });
+  }
+
+  restore(server: string, tool: string, by: string): boolean {
+    const known = this.sql.exec("DELETE FROM removals WHERE server = ? AND tool = ? RETURNING tool", server, tool).toArray().length > 0;
+    if (known) this.write("restored", { server, tool, by });
+    return known;
+  }
+
+  /** A shared budget is kept in an object of its own, one per group. */
+  spend(price: number, budget: number): boolean {
+    const day = new Date().toISOString().slice(0, 10);
+    const spent = this.sql.exec<{ amount: number }>("SELECT amount FROM spent WHERE day = ?", day).toArray()[0]?.amount ?? 0;
+    if (price > 0 && spent + price > budget) return false;
+    this.sql.exec("INSERT OR REPLACE INTO spent VALUES (?, ?)", day, spent + price);
     return true;
   }
 

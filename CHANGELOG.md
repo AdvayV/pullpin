@@ -3,6 +3,12 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p7.5 · 25 December 2026 · Control
+- Take a tool away while the gateway runs, with a trial that undoes itself if needed.
+- Shared budgets, a pause with a veto before irreversible actions, and a recheck that
+  cancels an approval if the world changed.
+- `pullpin growth`: fails if a change to the settings gives anyone more access.
+
 ## p6.5 · 25 December 2026 · Advice
 - `pullpin advise`: what an agent can touch, what can go, what must stay, and why.
 - It finds the smallest safe set of tools to remove so that a bad outcome has no route.
