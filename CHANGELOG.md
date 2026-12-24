@@ -3,6 +3,11 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p3.5 · 25 December 2026 · Hidden or refused
+- Experiment: how the wording of an agent's instructions decides what a missing tool does.
+- Advice that follows from it: refuse tools instead of hiding them, and name the tools a
+  safety step depends on.
+
 ## p3.4 · 25 December 2026 · Detours
 - New verdict `BYPASSED`: the outcome a removal should prevent happened by another route.
 - Drills with something to prevent use every round, so a rare detour can show.
