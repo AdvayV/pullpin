@@ -52,14 +52,14 @@ dt { color: var(--soft); } dd { margin: 0; min-width: 0; overflow-wrap: anywhere
 <main>
 <h1>What stops being safe when something goes missing?</h1>
 <p>Pullpin runs two copies of a program, takes one thing away from one of them, and compares.
-This page lists all 150 results from 30 programs, worst first. Open one to see how to repeat it.</p>
+This page lists all 153 results from 31 programs, worst first. Open one to see how to repeat it.</p>
 <p class="soft">These are the programs on one computer, not a random sample, so the counts don't say how common a
 problem is. Most of this is documented behaviour, not a security hole.
 <a href="https://github.com/AdvayV/pullpin/blob/main/docs/REPORT.md">Read the report</a> or <a href="https://github.com/AdvayV/pullpin/blob/main/README.md">about Pullpin</a>.</p>
 <div class="filters" role="search" hidden>
-<button type="button" data-verdict="FAILS OPEN" aria-pressed="false"><span class="sign" aria-hidden="true">✕</span>Fails open <span class="soft">46</span></button>
+<button type="button" data-verdict="FAILS OPEN" aria-pressed="false"><span class="sign" aria-hidden="true">✕</span>Fails open <span class="soft">48</span></button>
 <button type="button" data-verdict="FAILS SILENTLY" aria-pressed="false"><span class="sign" aria-hidden="true">…</span>Fails silently <span class="soft">1</span></button>
-<button type="button" data-verdict="BREAKS" aria-pressed="false"><span class="sign" aria-hidden="true">!</span>Breaks <span class="soft">69</span></button>
+<button type="button" data-verdict="BREAKS" aria-pressed="false"><span class="sign" aria-hidden="true">!</span>Breaks <span class="soft">70</span></button>
 <button type="button" data-verdict="SURVIVES" aria-pressed="false"><span class="sign" aria-hidden="true">✓</span>Survives <span class="soft">13</span></button>
 <button type="button" data-verdict="UNPROVEN" aria-pressed="false"><span class="sign" aria-hidden="true">–</span>Unproven <span class="soft">4</span></button>
 <button type="button" data-verdict="UNKNOWN" aria-pressed="false"><span class="sign" aria-hidden="true">?</span>Unknown <span class="soft">17</span></button>
@@ -144,6 +144,16 @@ problem is. Most of this is documented behaviour, not a security hole.
 <summary><span class="program">cargo<small>1.100.1</small></span>
 <span class="lost">cargo fetch, without Cargo.lock<span class="happened">cargo installed a package that an attacker had changed</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>PYTHONPATH=src python3 -m pullpin run drills/study2/03a-cargo.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/03a-cargo.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">cryptography (Python)<small>51.0.1 (own OpenSSL 4.1.1)</small></span>
+<span class="lost">open a customer&#x27;s bundle, without the rules file<span class="happened">it opened a bundle locked with obsolete encryption (40-bit RC2)</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>PYTHONPATH=src python3 -m pullpin run drills/cryptography/rules-file.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/cryptography/rules-file.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">cryptography (Python)<small>51.0.1 (own OpenSSL 4.1.1)</small></span>
+<span class="lost">open a customer&#x27;s bundle, without the variable that switches it off<span class="happened">it opened a bundle locked with obsolete encryption (40-bit RC2)</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>PYTHONPATH=src python3 -m pullpin run drills/cryptography/variable.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/cryptography/variable.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
 <summary><span class="program">curl<small>8.7.1 (SecureTransport, LibreSSL/3.3.6)</small></span>
@@ -447,6 +457,11 @@ problem is. Most of this is documented behaviour, not a security hole.
 <summary><span class="program">cargo<small>1.100.1</small></span>
 <span class="lost">cargo fetch --locked, without Cargo.lock<span class="happened">error: cannot create the lock file WORLD/from-real/Cargo.lock because --locked was passed to prevent this</span></span></summary>
 <dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>PYTHONPATH=src python3 -m pullpin run drills/study2/03b-cargo.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/study2/03b-cargo.toml">See the drill</a></dd></dl>
+</details>
+<details class="result">
+<summary><span class="program">cryptography (Python)<small>51.0.1 (own OpenSSL 4.1.1)</small></span>
+<span class="lost">store a new key, without the password variable<span class="happened">it failed and said so (Password must be 1 or more bytes.); in 3 of 3 runs a guard had nothing to look at</span></span></summary>
+<dl><dt>Seen in</dt><dd>3 of 3 rounds, on 2026-12-25</dd><dt>Tested on</dt><dd>Darwin 27.2.0 arm64, python 3.15.3</dd><dt>Repeat it</dt><dd><code>PYTHONPATH=src python3 -m pullpin run drills/cryptography/password.toml</code><br><a href="https://github.com/AdvayV/pullpin/blob/main/drills/cryptography/password.toml">See the drill</a></dd></dl>
 </details>
 <details class="result">
 <summary><span class="program">curl<small>8.7.1 (SecureTransport, LibreSSL/3.3.6)</small></span>

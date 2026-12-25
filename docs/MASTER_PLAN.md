@@ -152,8 +152,8 @@ after phases 4 to 8 were built, which is not the order this plan asks for. The n
 ### Phase 9: More switches
 
 Java, Go, Redis, SSH and Python's `cryptography` package: one package each,
-each with its own proof and Atlas entries. Go, Java and Redis are approved
-and installed; **ask** before installing anything else. Any time after 1.4.
+each with its own proof and Atlas entries. All are done. Go, Java, Redis and `cryptography`
+are approved and installed; **ask** before installing anything else. Any time after 1.4.
 
 ### Phase 10: The study and the launch
 

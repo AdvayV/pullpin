@@ -3,6 +3,14 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p9.4 · 25 December 2026 · Python's cryptography package
+- Three new results. Without the variable, or without the rules file, that switches obsolete encryption off,
+  the package opens a bundle locked with 40-bit RC2 again and says nothing. Its documentation describes this
+  default. Without a password it refuses to store a key. See `docs/learn/30-cryptography.md`.
+- `tools/break_it.py` also takes along `.venv`. Without it, the tests for this package would be
+  skipped in the copy, and planted mistakes would go unnoticed.
+- This was the last package of phase 9, finished after phase 10.
+
 ## p10.15 · 25 December 2026 · A sixth reviewer, and ready for the real network
 - Judge: "breaks" is only said if the guards could look, also at a server that died while starting. Random
   drills stop early only once a protection was surely lost, so more rounds now find rarer failures. All

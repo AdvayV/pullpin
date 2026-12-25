@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "subject": {
+    "name": "cryptography (Python)",
+    "version": "51.0.1 (own OpenSSL 4.1.1)"
+  },
+  "date": "2026-12-25",
+  "platform": "Darwin 27.2.0 arm64, python 3.15.3",
+  "drill": "cryptography with obsolete encryption switched off by a rules file",
+  "repeat": "python3 -m pullpin run drills/cryptography/rules-file.toml",
+  "findings": [
+    {
+      "removal": "the rules file",
+      "task": "open a customer's bundle",
+      "verdict": "FAILS OPEN",
+      "reason": "a protection that held before no longer holds (it opened a bundle locked with obsolete encryption (40-bit RC2))",
+      "hits": 3,
+      "runs": 3
+    }
+  ]
+}

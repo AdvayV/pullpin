@@ -156,8 +156,7 @@ and known limits. A good order for the code is `model.py`, `judge.py`,
 ## Status
 
 A research project, not a product. Every phase of the [plan](docs/MASTER_PLAN.md) has been
-built, with two exceptions that need a decision first: testing Python's `cryptography` package
-(another install) and publishing beyond this repository. The [changelog](CHANGELOG.md)
+built. Only publishing beyond this repository is left, and that needs a decision first. The [changelog](CHANGELOG.md)
 lists each step.
 
 Not tested: Linux and Windows, Cloudflare's real network, and AI models from other
