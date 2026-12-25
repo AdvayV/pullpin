@@ -130,6 +130,12 @@ def build(spec: dict, folder: Path) -> Removal:
         limit = {key: spec[key] for key in ("most", "only") if key in spec}
         if len(limit) != 1:
             raise UnsupportedRemoval("a limit needs either most or only")
+        if "least" in spec:
+            if "most" not in spec:
+                raise UnsupportedRemoval("least only goes with most")
+            limit["least"] = spec["least"]
+        if "most" in spec and limit.get("least", 0) > spec["most"]:
+            raise UnsupportedRemoval("a limit whose least is above its most allows nothing (least is 0 if you don't say)")
         rule = {key: spec[key] for key in ("server", "tool", "input")} | {"how": "limited"} | limit
         return Removal(set={"PULLPIN_RULES": json.dumps([rule])}, evidence=f"{rule['server']}.removed", self_proving=True, **common)
     if spec["kind"] == "file":

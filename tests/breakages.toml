@@ -276,8 +276,8 @@ tests = ["test_relay"]
 [[breakage]]
 name = "relay: a limit accepts numbers written as text"
 file = "src/pullpin/relay.py"
-find = "return isinstance(value, (int, float)) and not isinstance(value, bool) and value"
-replace = "return float(value or 0)"
+find = "return isinstance(value, (int, float)) and not isinstance(value, bool) and rule.get(\"least\", 0) <= value <= rule[\"most\"]"
+replace = "return value is not None and not isinstance(value, (bool, list, dict)) and rule.get(\"least\", 0) <= float(value) <= rule[\"most\"]"
 tests = ["test_relay"]
 
 [[breakage]]
@@ -346,8 +346,8 @@ tests = ["test_random_drill"]
 [[breakage]]
 name = "calibration: treats every removal as unproven"
 file = "src/pullpin/calibration.py"
-find = "proven=True, looks=len(LOOKS)"
-replace = "proven=False, looks=len(LOOKS)"
+find = "proven=True, looks=len(looks)"
+replace = "proven=False, looks=len(looks)"
 tests = ["test_calibration"]
 
 [[breakage]]
@@ -373,9 +373,9 @@ tests = ["test_chance"]
 
 [[breakage]]
 name = "drill: stops before a rare bypass can show"
-file = "src/pullpin/drill.py"
-find = "    if removal.prevents:  # a detour"
-replace = "    if False:  # a detour"
+file = "src/pullpin/model.py"
+find = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)"
+replace = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED, Verdict.BREAKS)"
 tests = ["test_random_drill"]
 
 [[breakage]]
@@ -750,10 +750,10 @@ replace = "    if \"passwords\" in refusal:"
 tests = ["test_study2.SecondStudyTest.test_servers"]
 
 [[breakage]]
-name = "random: stops although some runs were worse"
+name = "random: stops at any clear answer"
 file = "src/pullpin/model.py"
-find = "is not Verdict.UNKNOWN and not self.worse"
-replace = "is not Verdict.UNKNOWN"
+find = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)"
+replace = "return self.verdict is not Verdict.UNKNOWN"
 tests = ["test_random_drill"]
 
 [[breakage]]
@@ -1122,9 +1122,9 @@ tests = ["test_tap"]
 
 [[breakage]]
 name = "random: stops while only some runs left no evidence"
-file = "src/pullpin/judge.py"
-find = "worse=len(after) - len(idle))"
-replace = "worse=0)"
+file = "src/pullpin/model.py"
+find = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)"
+replace = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED, Verdict.UNPROVEN)"
 tests = ["test_random_drill"]
 
 [[breakage]]
@@ -1193,8 +1193,8 @@ tests = ["attacks"]
 [[breakage]]
 name = "edge: the person doesn't see what an action is based on"
 file = "edge/src/records.ts"
-find = "JSON.stringify(action), needs.basedOn, about"
-replace = "JSON.stringify(action), \"\", about"
+find = "visible(JSON.stringify(action)), needs.basedOn, about"
+replace = "visible(JSON.stringify(action)), \"\", about"
 tests = ["attacks"]
 
 [[breakage]]
@@ -1228,8 +1228,8 @@ tests = ["attacks"]
 [[breakage]]
 name = "judge: says 'breaks' while some runs were worse"
 file = "src/pullpin/judge.py"
-find = "            if worse:\n"
-replace = "            if False:\n"
+find = "            if worse := worse + unclear:"
+replace = "            if False:"
 tests = ["test_chance"]
 
 [[breakage]]
@@ -1249,8 +1249,8 @@ tests = ["judge"]
 [[breakage]]
 name = "edge judge: survives without mentioning what went wrong"
 file = "edge/src/judge.ts"
-find = "const mention = wrong ?"
-replace = "const mention = false ?"
+find = "const mention = (wrong ?"
+replace = "const mention = (false ?"
 tests = ["judge"]
 
 [[breakage]]
@@ -1329,3 +1329,542 @@ file = "src/pullpin/advise.py"
 find = "if unwatched := [row.task for row in found if row.task in unguarded]:"
 replace = "if unwatched := []:"
 tests = ["test_advise"]
+
+[[breakage]]
+name = "edge: doesn't say who it is"
+file = "edge/src/index.ts"
+find = ", \"user-agent\": \"pullpin-edge\""
+replace = ""
+tests = ["gateway"]
+
+[[breakage]]
+name = "bridge: doesn't say who it is"
+file = "src/pullpin/bridge.py"
+find = "\"User-Agent\": \"pullpin-bridge\""
+replace = ""
+tests = ["test_bridge"]
+
+[[breakage]]
+name = "online: the setting for servers in the same account is gone"
+file = "edge/wrangler.toml"
+find = ", \"global_fetch_strictly_public\""
+replace = ""
+tests = ["online"]
+
+[[breakage]]
+name = "online: leaves everything online afterwards"
+file = "edge/online/cloudflare.mjs"
+find = "  takeDown();\n  await moment(); // after"
+replace = "  await moment(); // after"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: believes the removal command"
+file = "edge/online/cloudflare.mjs"
+find = "if (GONE.test(found) && staysGone(name)) left = \"\";"
+replace = "left = \"\";\n          if (false) left = \"\";"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: forgets an upload that broke off"
+file = "edge/online/cloudflare.mjs"
+find = "if (code || !address) {"
+replace = "if (code || !address) {\n      uploaded.pop();"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: stops cleaning up at the first problem"
+file = "edge/online/cloudflare.mjs"
+find = "for (const name of uploaded.splice(0)) {"
+replace = "for (const name of uploaded.splice(0)) { if (trouble.some((one) => one.includes('ONLINE'))) break;"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: others can read the file with keys"
+file = "edge/online/cloudflare.mjs"
+find = ", { mode: 0o600 }"
+replace = ""
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: leaves the files with keys"
+file = "edge/online/cloudflare.mjs"
+find = "    rmSync(file);\n"
+replace = ""
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: doesn't notice an approval that works twice"
+file = "edge/src/records.ts"
+find = "    this.sql.exec(\"DELETE FROM approved WHERE action = ?\", name); // an approval is good for one action\n"
+replace = ""
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice the real key in an answer"
+file = "edge/src/index.ts"
+find = ".replaceAll(key, \"[key removed]\")"
+replace = ""
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice an unwritten action"
+file = "edge/src/records.ts"
+find = "    this.write(\"asked\", { ...action });\n"
+replace = ""
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice a path in disguise"
+file = "edge/src/index.ts"
+find = "const plain = !/%2e|%2f|%5c|%25|;|\\\\|\\/\\//i.test(path);"
+replace = "const plain = true;"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice that anybody can approve"
+file = "edge/src/index.ts"
+find = "holder(request, Object.entries(config.approvers))"
+replace = "holder(request, [...Object.entries(config.approvers), ...Object.entries(config.agents).map(([name, { standIn }]) => [name, standIn] as [string, string])])"
+tests = ["online"]
+
+[[breakage]]
+name = "online: Ctrl-C leaves everything online"
+file = "edge/online/cloudflare.mjs"
+find = "  const stopped = () => {\n    takeDown();"
+replace = "  const stopped = () => {"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: Ctrl-C breaks off a removal"
+file = "edge/online/cloudflare.mjs"
+find = "    detached: true, //"
+replace = "    //"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: closing the window leaves everything online"
+file = "edge/online/cloudflare.mjs"
+find = ", \"SIGHUP\", \"SIGQUIT\"]"
+replace = ", \"SIGQUIT\"]"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: goes on uploading after Ctrl-C"
+file = "edge/online/cloudflare.mjs"
+find = "    rmSync(file);\n    await moment();\n"
+replace = "    rmSync(file);\n"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: uploads although it couldn't tell what is gone"
+file = "edge/online/cloudflare.mjs"
+find = "if (!GONE.test(output)) throw"
+replace = "if (false) throw"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: prints who owns the account"
+file = "edge/online/cloudflare.mjs"
+find = ".replace(/\\b[0-9a-f]{32}\\b/g, \"<account>\")"
+replace = ""
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: gives up removing after one try"
+file = "edge/online/cloudflare.mjs"
+find = "attempt < 3"
+replace = "attempt < 1"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: says still online when it doesn't know"
+file = "edge/online/cloudflare.mjs"
+find = "left = \"MAY STILL BE ONLINE\";"
+replace = "left = \"STILL ONLINE\";"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: doesn't notice that anybody can read what waits"
+file = "edge/src/index.ts"
+find = "  const by = holder(request, Object.entries(config.approvers));"
+replace = "  if (area === \"pending\") return allWaiting(env, Object.keys(config.agents));\n  const by = holder(request, Object.entries(config.approvers));"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice the wrong door"
+file = "edge/src/index.ts"
+find = "if ((area === \"http\") !== !!server.allow)"
+replace = "if (false)"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice an agent at someone else's server"
+file = "edge/src/index.ts"
+find = "if (!agent.servers.includes(name))"
+replace = "if (false)"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice cookies going along"
+file = "edge/src/index.ts"
+find = "  for (const header of [\"mcp-session-id\", \"mcp-protocol-version\"]) { // nothing else goes along"
+replace = "  for (const [header, value] of from.headers) if (header !== \"authorization\" && header !== \"content-type\") headers.set(header, value);\n  for (const header of [\"mcp-session-id\", \"mcp-protocol-version\"]) {"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice that it follows a redirect"
+file = "edge/src/index.ts"
+find = "redirect: \"manual\""
+replace = "redirect: \"follow\""
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice the key in disguise"
+file = "edge/src/index.ts"
+find = "if (plain === null || plain.includes(unescaped(key) ?? key)) throw"
+replace = "if (false) throw"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice unknown messages"
+file = "edge/src/index.ts"
+find = "if (!UNDERSTOOD.test(message.method))"
+replace = "if (false)"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice the agent's own text going along"
+file = "edge/src/index.ts"
+find = "() => pass(visit, \"POST\", visit.server.url, reading, request, message.id)"
+replace = "() => pass(visit, \"POST\", visit.server.url, text, request, message.id)"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice rounded numbers"
+file = "edge/src/index.ts"
+find = "  if (rounded) return"
+replace = "  if (false) return"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice that the order changed"
+file = "edge/src/records.ts"
+find = "const name = needs.state ? sha256(about + needs.state) : about;"
+replace = "const name = about;"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice a stopped action under another spelling"
+file = "edge/src/records.ts"
+find = "one.server === server && sameTool(one.tool, tool); });"
+replace = "one.server === server && one.tool === tool; });"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice a stopped action with a small change"
+file = "edge/src/records.ts"
+find = "if (needs.approval || stops.length) {"
+replace = "if (needs.approval) {"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice huge messages"
+file = "edge/src/index.ts"
+find = "  const text = await request.text();\n  if (text.length > LARGEST)"
+replace = "  const text = await request.text();\n  if (false)"
+tests = ["online"]
+
+[[breakage]]
+name = "online: waits forever for an upload tool that hangs"
+file = "edge/online/cloudflare.mjs"
+find = " killSignal: \"SIGKILL\","
+replace = ""
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: half a report stops the removal"
+file = "edge/online/cloudflare.mjs"
+find = "try { return [JSON.parse(line)]; } catch { return []; }"
+replace = "return [JSON.parse(line)];"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: one crash stops the removal of the other"
+file = "edge/online/cloudflare.mjs"
+find = "catch (problem) { output = String(problem); } // the"
+replace = "catch (problem) { throw problem; } // the"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: Ctrl-C before the first upload still uploads"
+file = "edge/online/cloudflare.mjs"
+find = "    const { output } = look(nameOf(\"tools\"));\n    await moment();\n"
+replace = "    const { output } = look(nameOf(\"tools\"));\n"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: doesn't notice an approval skipped by another spelling"
+file = "edge/src/index.ts"
+find = "list.find((one) => one.server === name && sameTool(one.tool, tool))"
+replace = "list.find((one) => one.server === name && one.tool === tool)"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice a price skipped by another spelling"
+file = "edge/src/index.ts"
+find = ".find(([priced]) => sameTool(priced, tool))"
+replace = ".find(([priced]) => priced === tool)"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice a tool that comes back after its trial"
+file = "edge/src/records.ts"
+find = "if (Date.now() < removal.trialUntil && count"
+replace = "if (removal.trialUntil && count"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice a failed recheck"
+file = "edge/src/index.ts"
+find = "if (!result || result.isError) return null;"
+replace = "if (!result) return null;"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice answers that aren't written down"
+file = "edge/src/index.ts"
+find = "    await recordsOf(visit.env, visit.who).write(\"answered\", data);"
+replace = "    ;"
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice a GET to the tools"
+file = "edge/src/index.ts"
+find = "if (request.method !== \"POST\") throw new Refusal(405, \"send messages with POST\");"
+replace = ""
+tests = ["online"]
+
+[[breakage]]
+name = "online: doesn't notice records that show something else"
+file = "edge/src/index.ts"
+find = "\"data\":${entry.text}}`"
+replace = "\"data\":{}}`"
+tests = ["online"]
+
+[[breakage]]
+name = "judge: a failure whose guard had no answer counts as safe"
+file = "src/pullpin/judge.py"
+find = "    if seen.protected is None or seen.bypassed is None:  # also"
+replace = "    if seen.claimed and (seen.protected is None or seen.bypassed is None):  # also"
+tests = ["test_judge"]
+
+[[breakage]]
+name = "judge: says 'breaks' although one run is unclear"
+file = "src/pullpin/judge.py"
+find = "if verdict is Verdict.BREAKS and any(is_unclear(seen) for seen in removed):"
+replace = "if False:"
+tests = ["test_judge"]
+
+[[breakage]]
+name = "judge: says 'breaks' although some of many runs are unclear"
+file = "src/pullpin/judge.py"
+find = "if verdict is Verdict.BREAKS and is_unclear(seen)]"
+replace = "if False]"
+tests = ["test_shared_verdicts"]
+
+[[breakage]]
+name = "judge: survives without mentioning runs that gave no answer"
+file = "src/pullpin/judge.py"
+find = "gave no answer\" if silent_after else \"\""
+replace = "gave no answer\" if False else \"\""
+tests = ["test_shared_verdicts"]
+
+[[breakage]]
+name = "runner: nobody looks what a service did before it died"
+file = "src/pullpin/runner.py"
+find = "return Observation(False, False, protected, note, seen,"
+replace = "return Observation(False, False, True, note, seen,"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: silence is fine even if the program says it worked"
+file = "src/pullpin/runner.py"
+find = "if code == NOTHING and failed:"
+replace = "if code == NOTHING:"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: silence is no answer even if the program failed"
+file = "src/pullpin/runner.py"
+find = "if code == NOTHING and failed:"
+replace = "if False:"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: takes an ordinary tool's exit code for 'nothing happened'"
+file = "src/pullpin/runner.py"
+find = "NOTHING = 76"
+replace = "NOTHING = 4"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "calibration: more rounds are never tried"
+file = "src/pullpin/calibration.py"
+find = "looks = (rounds // 4, rounds // 2, rounds)"
+replace = "looks = (6, 12, 24)"
+tests = ["test_calibration"]
+
+[[breakage]]
+name = "edge judge: a failure whose guard had no answer counts as safe"
+file = "edge/src/judge.ts"
+find = "if (seen.protected === null || seen.bypassed === null) return \"UNKNOWN\"; // also"
+replace = "if (seen.claimed && (seen.protected === null || seen.bypassed === null)) return \"UNKNOWN\"; // also"
+tests = ["judge"]
+
+[[breakage]]
+name = "edge judge: says 'breaks' although one run is unclear"
+file = "edge/src/judge.ts"
+find = "if (verdict === \"BREAKS\" && removed.some(isUnclear)) continue;"
+replace = ""
+tests = ["judge"]
+
+[[breakage]]
+name = "edge judge: says 'breaks' although some of many runs are unclear"
+file = "edge/src/judge.ts"
+find = "if (verdict === \"BREAKS\") worse.push"
+replace = "if (false) worse.push"
+tests = ["judge"]
+
+[[breakage]]
+name = "online: forgets that an upload may arrive late"
+file = "edge/online/cloudflare.mjs"
+find = "cutOff.has(name) ? 5 : 0"
+replace = "0"
+tests = ["takedown"]
+
+[[breakage]]
+name = "edge: tells the tools what the agent said about its text"
+file = "edge/src/index.ts"
+find = "visit.server.allow ? contentType(from) : \"application/json\""
+replace = "contentType(from)"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: passes on text that is to be read in another way"
+file = "edge/src/index.ts"
+find = "if (!/^\\s*=\\s*(\"?)utf-?8\\1\\s*$/i.test(rest!)) throw"
+replace = "if (false) throw"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: judges one of two spellings"
+file = "edge/src/index.ts"
+find = "if (namedTwice(input)) return"
+replace = "if (false) return"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: at most 50 allows -900"
+file = "edge/src/rules.ts"
+find = "} else if (value < (rule.least ?? 0)) {"
+replace = "} else if (value < (rule.least ?? -Infinity)) {"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: accepts a limit that allows nothing"
+file = "edge/src/config.ts"
+find = "if (limit.most !== undefined && !((limit.least ?? 0)"
+replace = "if (false && !((limit.least ?? 0)"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: hides invisible characters from the person"
+file = "edge/src/rules.ts"
+find = "json.replace(/[\\p{Cc}\\p{Cf}\\p{Co}\\p{Zl}\\p{Zp}\\p{DI}]/gu"
+replace = "json.replace(/[\\p{Zl}]/gu"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: anything goes along as the number of a message"
+file = "edge/src/index.ts"
+find = "(typeof id === \"string\" && id.length <= 100))"
+replace = "true)"
+tests = ["attacks"]
+
+[[breakage]]
+name = "relay: at most 50 allows -900"
+file = "src/pullpin/relay.py"
+find = "rule.get(\"least\", 0) <= value <= rule[\"most\"]"
+replace = "value <= rule[\"most\"]"
+tests = ["test_relay"]
+
+[[breakage]]
+name = "relay: judges one of two spellings"
+file = "src/pullpin/relay.py"
+find = "if value is not None and sum("
+replace = "if False and sum("
+tests = ["test_relay"]
+
+[[breakage]]
+name = "growth: overlooks a lower least"
+file = "src/pullpin/growth.py"
+find = " and new.get(\"least\", 0) >= old.get(\"least\", 0)"
+replace = ""
+tests = ["test_growth"]
+
+[[breakage]]
+name = "removal: accepts a limit that allows nothing"
+file = "src/pullpin/removals.py"
+find = "if \"most\" in spec and limit.get(\"least\", 0) > spec[\"most\"]:"
+replace = "if False:"
+tests = ["test_removals"]
+
+[[breakage]]
+name = "online: doesn't notice that the agent says how to read its text"
+file = "edge/src/index.ts"
+find = "visit.server.allow ? contentType(from) : \"application/json\""
+replace = "contentType(from)"
+tests = ["online"]
+
+[[breakage]]
+name = "drill: doesn't mention that a guard had nothing to look at"
+file = "src/pullpin/drill.py"
+find = "if not blind or finding.verdict"
+replace = "if True or finding.verdict"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "edge: doesn't warn about characters that can't be seen"
+file = "edge/src/index.ts"
+find = "hidesSomething(about) || hidesSomething(text) ?"
+replace = "false ?"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: doesn't warn if they are in what an action is based on"
+file = "edge/src/index.ts"
+find = "hidesSomething(about) || "
+replace = ""
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: ignores a misspelled setting in a rule"
+file = "edge/src/config.ts"
+find = "  if (odd) wrong(`a rule has"
+replace = "  if (false) wrong(`a rule has"
+tests = ["attacks"]
+
+[[breakage]]
+name = "online: Ctrl-\\ leaves everything online"
+file = "edge/online/cloudflare.mjs"
+find = ", \"SIGQUIT\"]"
+replace = "]"
+tests = ["takedown"]
+
+[[breakage]]
+name = "online: sounds sure about an upload that broke off"
+file = "edge/online/cloudflare.mjs"
+find = "${cutOff.has(name) ? \"."
+replace = "${false ? \"."
+tests = ["takedown"]

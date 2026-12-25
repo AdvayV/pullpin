@@ -111,13 +111,16 @@ language:
 | Check, guard | yes, it holds | no, it doesn't | no answer |
 
 The third column matters: a guard that crashes must not be reported as a security
-hole.
+hole. Nor as safe: if a guard has no answer, the verdict is `UNKNOWN`, even if the program
+stopped and said so. (Exit 76 means "nothing happened here". After a failure that is fine, and
+the result mentions it.)
 
 ## Tasks that behave differently each time
 
 With `random = true`, a drill repeats every question and judges by statistics
 (`judge_random`). Each round runs both sides in random order. It looks after a quarter, a
-half and all of the rounds, and stops early when the answer is clear. Blame needs a gap
+half and all of the rounds, and stops early only once a protection was surely lost. Any
+milder answer could hide something rarer and worse. Blame needs a gap
 that luck would produce less than 5% of the time over all looks together. `SURVIVES` needs
 enough runs to rule out a drop in success of more than 25 points.
 
@@ -183,6 +186,7 @@ their tools in real use. [How it works](learn/13-the-gateway.md).
 | `records.ts` | One ordered, chained record per agent, and approvals of exact actions |
 | `judge.ts` | The same judge as `judge.py`; both must pass `shared/verdicts.json` |
 | `local.mjs` | Runs it all on one computer |
+| `online/` | Tries the gateway over a real connection, here or on Cloudflare, and takes it down again |
 
 ## Approaches considered
 

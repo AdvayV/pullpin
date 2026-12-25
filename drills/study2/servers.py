@@ -47,6 +47,10 @@ def announce(port):
 
 
 def port():
+    """The file is written once the server answers. Without it nobody got in, so there is nothing to judge: exit code 76."""
+    if not (WORLD / "server.port").exists():
+        print("the server never got going, so there was nobody to ask")
+        sys.exit(76)
     return (WORLD / "server.port").read_text()
 
 

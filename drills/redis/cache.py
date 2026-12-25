@@ -16,11 +16,18 @@ WORLD = Path(os.environ.get("PULLPIN_WORLD", "."))
 PASSWORD = "cache-pw"  # what the shop's own programs were given
 
 
+def port():
+    """The file is written once the server answers. Without it nobody got in, so there is nothing to judge: exit code 76."""
+    if not (WORLD / "cache.port").exists():
+        print("the server never got going, so there was nobody to ask")
+        sys.exit(76)
+    return (WORLD / "cache.port").read_text()
+
+
 def cli(*command, password=None):
-    port = (WORLD / "cache.port").read_text()
     env = os.environ | ({"REDISCLI_AUTH": password} if password else {})
     env = env if password else {key: value for key, value in env.items() if key != "REDISCLI_AUTH"}
-    return subprocess.run(["redis-cli", "-p", port, *command], env=env, capture_output=True, text=True)
+    return subprocess.run(["redis-cli", "-p", port(), *command], env=env, capture_output=True, text=True)
 
 
 def serve(how):

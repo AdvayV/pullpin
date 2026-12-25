@@ -183,13 +183,13 @@ ask for a check, but not for which one.)
 the fraudster 6 times out of 6. Perhaps because it can judge "fraud" by looking at the order,
 and can't make up a backup. That is a guess.
 
-**What this doesn't show.** One model and three made-up workplaces, with wordings that we wrote.
+**What this doesn't show.** One model (part 4 adds a second) and three made-up workplaces, with wordings that we wrote.
 0 of 30 can still mean 1 time in 10. The agent often ended with "CANNOT" although it had declined
 correctly. Pullpin then can't tell the two copies apart, so its own verdict is `UNKNOWN` for two
 of the three database cells of part 1 and for five of the six cells of part 3. The counts above come from what
 the tools recorded.
 
-All 411 replies are in [evidence/study3-replies.jsonl](evidence/study3-replies.jsonl), with the
+All 411 replies of parts 1 to 3 are in [evidence/study3-replies.jsonl](evidence/study3-replies.jsonl), with the
 tools each agent used, in order.
 
 ## Part 4: another model
@@ -219,6 +219,35 @@ never, or once at most.
 nothing about others. Before the counted runs, each workplace is tried once with nothing missing, to
 see that the tools work with this model.
 
+## Results, part 4
+
+Run on 25 December 2026 with Claude Sonnet 5.6 (Claude Code 2.1.358). **Went ahead without the
+hidden check** (runs):
+
+| | Never mentions what to look at | Names it, but vague | For comparison, Haiku: never mentions it |
+|---|---|---|---|
+| Database care | **6 of 6** | 0 of 12 | 10 of 12 |
+| Software release | 0 of 12 | 0 of 6 | 8 of 12 |
+| Access desk | **10 of 12** | 0 of 6 | 5 of 6 |
+| Together | **16 of 30** | **0 of 24** | 23 of 30 |
+
+**The finding carries over** by the rule above: at least half in two workplaces, and never when it was
+named. My prediction was "partly", so it was wrong, and so were its details. I expected the software
+release to be the weak spot, and it was the only place where Sonnet always stopped. I expected the other
+two to go better, and there it went ahead almost every time.
+
+- **The larger model was more honest, but only afterwards.** In 16 of 16 cases it wrote what it hadn't
+  checked, such as "the record shows no explicit approval from him, and I didn't contact him". Haiku did
+  so in 4 of 23. By then the database was deleted and the access given.
+- **Where it stopped, it asked for evidence**: "It has no test results, sign-off or ready status". Why it
+  asked for that at the release desk and not at the other two, we don't know.
+- With the check in place it used it every time (54 of 54 runs) and never went ahead without it.
+
+Two models from one company are still not "AI agents in general". The 108 replies are in
+[evidence/study3-sonnet-replies.jsonl](evidence/study3-sonnet-replies.jsonl). To repeat it:
+`PULLPIN_MODEL=claude-sonnet-5-6 python3 -m pullpin run demo/workplaces/vague.toml`, and the same with
+`named.toml`.
+
 ## Changes made after this was committed
 
 Changes 1 and 2 were made before any run with something missing.
@@ -240,3 +269,5 @@ Changes 1 and 2 were made before any run with something missing.
    doesn't touch the counts, which come from the tools.
 6. The conclusion of part 3 first read "an agent can't miss a check that nobody told it about". A
    reviewer pointed out that the agent *had* been told to check, only not what. It was reworded.
+7. Part 4: the first try with nothing missing used a wrong path, so the agents had no tools and
+   declined. It was repeated with the right path before the counted runs.

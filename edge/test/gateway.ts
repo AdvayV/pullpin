@@ -41,9 +41,9 @@ export async function gateway(agent: object = {}, answer?: Answer, options: { re
     },
   }));
   const url = "https://gateway.example";
-  const ask = async (path: string, body?: unknown, key: string | null = STAND_IN, method = body === undefined ? "GET" : "POST") => {
+  const ask = async (path: string, body?: unknown, key: string | null = STAND_IN, method = body === undefined ? "GET" : "POST", more: Record<string, string> = {}) => {
     const response = await worker.dispatchFetch(url + path, {
-      method, headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
+      method, headers: { "content-type": "application/json", ...more, ...(key ? { authorization: `Bearer ${key}` } : {}) },
       ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
     });
     const text = await response.text();

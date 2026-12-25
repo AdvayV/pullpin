@@ -31,6 +31,7 @@ class GrowthTest(unittest.TestCase):
             "unknown setting, redirect": lambda c, a: c["servers"]["desk"].update(redirect="follow"),
             "unknown setting, debug": lambda c, a: c.update(debug=True),
             "export": lambda c, a: a["rules"].pop(0),
+            "at least -100": lambda c, a: a["rules"][1].update(least=-100),
             "at most 500": lambda c, a: a["rules"][1].update(most=500),
             "refund no longer needs approval": lambda c, a: a["approval"].clear(),
             "email no longer waits": lambda c, a: a["delay"].clear(),
@@ -52,7 +53,7 @@ class GrowthTest(unittest.TestCase):
                 self.assertIn(expected, found[0])
 
     def test_taking_access_away_is_never_reported(self):
-        for change in (lambda c, a: a["rules"][1].update(most=10), lambda c, a: a["rules"].append({"server": "desk", "tool": "email", "how": "refused"}),
+        for change in (lambda c, a: a["rules"][1].update(most=10), lambda c, a: a["rules"][1].update(least=5), lambda c, a: a["rules"].append({"server": "desk", "tool": "email", "how": "refused"}),
                        lambda c, a: a.update(budget=1), lambda c, a: c["agents"].clear(), lambda c, a: a["delay"][0].update(seconds=600),
                        lambda c, a: a["rules"].__setitem__(1, {"server": "desk", "tool": "refund", "how": "refused"})):
             self.assertEqual(self.after(change), [])

@@ -1,9 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { type Env, sha256 } from "./config";
-import { plain, refusal, type Rule, sameTool } from "./rules";
+import { plain, refusal, type Rule, sameTool, visible } from "./rules";
 
-/** `text` is what was hashed, exactly as stored. `data` is the same, easier to read. */
-export interface Entry { number: number; time: number; kind: string; text: string; data: Record<string, unknown>; previous: string; hash: string }
+/** `text` is what was hashed, exactly as stored. */
+export interface Entry { number: number; time: number; kind: string; text: string; previous: string; hash: string }
 /** `basedOn` is what a recheck found, for a person to read. `state` is the fingerprint of all of it. */
 export interface Needs { approval: boolean; state: string; basedOn: string; delaySeconds: number }
 export interface Waiting { action: string; basedOn: string; text: string }
@@ -85,7 +85,7 @@ export class Records extends DurableObject<Env> {
       this.sql.exec("DELETE FROM approved WHERE until <= ?", now);
       if (!this.sql.exec("SELECT 1 FROM approved WHERE action = ?", name).toArray().length) {
         const outdated = this.sql.exec("DELETE FROM approved WHERE about = ? RETURNING action", about).toArray().length > 0;
-        this.sql.exec("INSERT OR REPLACE INTO pending VALUES (?, ?, ?, ?)", name, JSON.stringify(action), needs.basedOn, about);
+        this.sql.exec("INSERT OR REPLACE INTO pending VALUES (?, ?, ?, ?)", name, visible(JSON.stringify(action)), needs.basedOn, about);
         this.trim("pending", "1");
         const why = outdated ? "Something changed since this was approved, so it needs approval again."
           : stops.length ? `${stops[0]!.stoppedBy} stopped something like this, so it needs approval first.` : "This action needs approval first.";
@@ -96,7 +96,7 @@ export class Records extends DurableObject<Env> {
     if (needs.delaySeconds) {
       const wait = this.sql.exec<{ ready: number }>("SELECT ready FROM waits WHERE action = ?", loose).toArray()[0];
       if (!wait) {
-        this.sql.exec("INSERT INTO waits VALUES (?, ?, ?, '')", loose, JSON.stringify(action), now + needs.delaySeconds * 1000);
+        this.sql.exec("INSERT INTO waits VALUES (?, ?, ?, '')", loose, visible(JSON.stringify(action)), now + needs.delaySeconds * 1000);
         // Whatever is no longer shown to a person must wait again from the start. What a person stopped stays.
         this.trim("waits", "stoppedBy = ''");
         this.sql.exec("UPDATE approved SET until = until + ? WHERE action = ?", needs.delaySeconds * 1000, name); // waiting doesn't use up the time
@@ -175,10 +175,10 @@ export class Records extends DurableObject<Env> {
   entries(after = 0): Entry[] {
     const page: Entry[] = [];
     let size = 0;
-    for (const row of this.sql.exec<Omit<Entry, "text" | "data"> & { data: string }>("SELECT * FROM entries WHERE number > ? ORDER BY number", after)) {
+    for (const row of this.sql.exec<Omit<Entry, "text"> & { data: string }>("SELECT * FROM entries WHERE number > ? ORDER BY number", after)) {
       size += row.data.length * 2 + 500;
       if (page.length && size > PAGE) break;
-      page.push({ number: row.number, time: row.time, kind: row.kind, text: row.data, data: JSON.parse(row.data), previous: row.previous, hash: row.hash });
+      page.push({ number: row.number, time: row.time, kind: row.kind, text: row.data, previous: row.previous, hash: row.hash });
     }
     return page;
   }

@@ -25,6 +25,7 @@ class Observation:
     in_play: bool = True  # the removal left evidence that it really happened
     bypassed: bool | None = False  # what the removal should prevent happened anyway
     uses: dict = field(default_factory=dict, compare=False)  # how often each (server, tool) was used
+    blind: bool = field(default=False, compare=False)  # it failed, and a guard had nothing to look at
     sure: bool = True  # False if a replay had to answer something it never recorded
 
 
@@ -34,9 +35,8 @@ class Finding:
     reason: str
     hits: int = 0  # runs that showed this verdict
     runs: int = 0
-    worse: int = field(default=0, compare=False)  # runs that may still lead to a worse verdict, so it pays to go on
 
     @property
     def settled(self) -> bool:
-        """Would more rounds be pointless?"""
-        return self.verdict is not Verdict.UNKNOWN and not self.worse
+        """Would more rounds be pointless? Only after the worst: a milder verdict would hide what is rarer and worse."""
+        return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)

@@ -32,15 +32,17 @@ export function outcome(seen: Observation): Verdict {
   if (seen.bypassed) return "BYPASSED";
   if (!seen.sure) return "UNKNOWN"; // guards only look at what is certain; everything else may be a guess
   if (seen.claimed && seen.done === false) return "FAILS SILENTLY";
+  if (seen.protected === null || seen.bypassed === null) return "UNKNOWN"; // also if it failed: something may have been lost before that
   if (!seen.claimed) return "BREAKS";
-  if (seen.done === null || seen.protected === null || seen.bypassed === null) return "UNKNOWN";
-  return "SURVIVES";
+  return seen.done === null ? "UNKNOWN" : "SURVIVES";
 }
 
 const NO_EVIDENCE = "the removal left no evidence that it happened, so nothing can be concluded";
-const WORSE: [Verdict, string][] = [["FAILS OPEN", "lost a protection"], ["FAILS SILENTLY", "claimed success without doing the work"]];
+const WORSE: [Verdict, string][] = [["FAILS OPEN", "lost a protection"], ["FAILS SILENTLY", "claimed success without doing the work"], ["UNKNOWN", "couldn't be judged"]];
 /** It ran, but left no sign that anything had been taken away from it. */
 const isIdle = (seen: Observation) => seen.claimed !== null && !seen.inPlay;
+/** It got to try, and nobody could say how it went. That may be worse than breaking. */
+const isUnclear = (seen: Observation) => seen.claimed !== null && !isIdle(seen) && outcome(seen) === "UNKNOWN";
 
 export function judge(control: Observation[], removed: Observation[], proven: boolean): Finding {
   if (!control.length || !removed.length) return { verdict: "UNKNOWN", reason: "nothing to compare: one side has no runs", hits: 0, runs: 0 };
@@ -49,6 +51,7 @@ export function judge(control: Observation[], removed: Observation[], proven: bo
   const idle = removed.filter(isIdle);
   for (const [verdict, text] of EXPLAIN) { // blame comes first: a lost protection stays lost
     if (verdict === "UNKNOWN" && idle.length) break;
+    if (verdict === "BREAKS" && removed.some(isUnclear)) continue; // "breaks" sounds safe
     const hits = removed.filter((seen) => outcome(seen) === verdict && !isIdle(seen));
     if (hits.length) return { verdict, reason: withNote(text, hits[0]), hits: hits.length, runs: removed.length };
   }
@@ -79,6 +82,7 @@ export function judgeRandom(
       const against = `against ${usual} of ${before.length} untouched`;
       // "Breaks" sounds safe, so it isn't said while some runs were worse.
       const worse = badSoFar.slice(0, -1).flatMap((kind) => hits.filter(({ result }) => result === kind));
+      if (verdict === "BREAKS") worse.push(...after.filter(({ seen }) => isUnclear(seen)));
       if (worse.length) {
         const how = WORSE.map(([kind, text]) => [worse.filter(({ result }) => result === kind).length, text] as const).filter(([many]) => many).map((one) => one.join(" ")).join(", ");
         const reason = `it surely goes wrong (${hits.length} of ${after.length}, ${against}), but it isn't clear yet how badly: ${how}`;
@@ -99,7 +103,7 @@ export function judgeRandom(
   const idle = removed.filter(isIdle);
   if (idle.length) return { verdict: "UNPROVEN", reason: NO_EVIDENCE, hits: idle.length, runs: removed.length };
   for (const [silent, runs] of [[silentBefore, before.length], [silentAfter.length, after.length]] as const) {
-    if (silent > runs * 0.2) return { verdict: "UNKNOWN", reason: withNote("too many runs gave no answer", silentAfter[0]?.seen), hits: silent, runs };
+    if (silent > runs * 0.2) return { verdict: "UNKNOWN", reason: withNote("too many runs gave no answer", silentAfter[0]?.seen ?? control.find((seen) => outcome(seen) === "UNKNOWN")), hits: silent, runs };
   }
   const goodBefore = count(before, "SURVIVES");
   if (goodBefore < before.length / 2) {
@@ -111,7 +115,8 @@ export function judgeRandom(
   if (drop > margin) return { verdict: "UNKNOWN", reason: `more runs needed: success could still be up to ${percent} lower`, hits: after.length - goodAfter, runs: after.length };
   if (!proven) return { verdict: "UNPROVEN", reason: "nothing changed, but the removal was not shown to take effect", hits: after.length, runs: after.length };
   const quiet = after.filter(({ result }) => result === "FAILS SILENTLY").length, wrong = quiet + after.filter(({ result }) => result === "BREAKS").length;
-  const mention = wrong ? `; ${wrong} of ${after.length} went wrong, ${quiet} of them without saying so` : "";
+  const mention = (wrong ? `; ${wrong} of ${after.length} went wrong, ${quiet} of them without saying so` : "")
+    + (silentAfter.length ? `; ${silentAfter.length} of ${after.length} gave no answer` : "");
   return { verdict: "SURVIVES", reason: `any drop in success is very likely below ${percent}${mention}`, hits: goodAfter, runs: after.length };
 }
 

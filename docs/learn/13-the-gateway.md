@@ -29,7 +29,9 @@ flowchart LR
    [Our experiments](11-hidden-or-refused.md) showed why.
 5. *Pass on your own reading.* The server receives the message as the gateway understood
    it, never the original text, so the two can't disagree about what was asked. A number that would
-   be rounded on the way is refused: send it as text.
+   be rounded on the way is refused: send it as text. So is an input named twice, as `amount` and `Amount`. The
+   gateway also says itself how the text is to be read. It used to pass on what the agent said about that, and
+   [an approval for 10 could become 900](29-the-sixth-reviewer.md).
 
 **Ways in that are closed, each with a test:** following a redirect with the real key, a
 server that repeats the key back, paths in disguise such as `%2e%2e%2F`, batches of
@@ -41,7 +43,7 @@ the gateway, and the verdicts must be identical.
 **What it doesn't do yet.** Only actions are recorded: tool calls and web requests. Asking for the
 list of tools isn't. It keeps the real key out of answers that repeat it by accident, but a server
 that wants to give its key away always can. It has run on one computer
-only, never on Cloudflare's network. It can't stop an agent that has another way to reach
+only, never on Cloudflare's network ([the test for that is ready](28-ready-for-the-real-network.md)). It can't stop an agent that has another way to reach
 the server, so the real server should accept the gateway's key only.
 
 **Try it.** `python3 -m pullpin run demo/desk/gateway.toml` (first `npm install` in

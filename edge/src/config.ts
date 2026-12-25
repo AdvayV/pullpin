@@ -50,7 +50,7 @@ const SETTINGS: Record<string, { must: string[]; may?: string[] }> = {
   gateway: { must: ["servers", "agents", "approvers", "approvalMinutes"] },
   server: { must: ["url", "secret"], may: ["allow"] },
   agent: { must: ["standIn", "servers"], may: ["rules", "approval", "delay", "group", "prices", "budget"] },
-  rule: { must: ["server", "tool", "how"], may: ["input", "most", "only"] },
+  rule: { must: ["server", "tool", "how"], may: ["input", "most", "least", "only"] },
   approval: { must: ["server", "tool"], may: ["recheck"] },
   recheck: { must: ["tool", "inputs"] },
   delay: { must: ["server", "tool", "seconds"] },
@@ -105,7 +105,11 @@ export function readConfig(text: string): Config {
 
 /** Also used for rules that a person adds while the gateway runs. */
 export function checkRule(rule: Rule, wrong: (what: string) => never): void {
-  const limit = rule as { input?: unknown; most?: unknown; only?: unknown };
+  const odd = Object.keys(rule ?? {}).find((name) => ![...SETTINGS.rule!.must, ...SETTINGS.rule!.may!].includes(name));
+  if (odd) wrong(`a rule has no setting called ${odd}`);
+  const limit = rule as { input?: unknown; most?: unknown; least?: unknown; only?: unknown };
   const complete = rule?.how === "refused" || (rule?.how === "limited" && typeof limit.input === "string" && (limit.only === undefined ? Number.isFinite(limit.most) : limit.most === undefined && Array.isArray(limit.only)));
   if (!complete || typeof rule.server !== "string" || typeof rule.tool !== "string") wrong("a rule must refuse a tool, or limit one of its inputs with either most or only");
+  if (limit.least !== undefined && (limit.most === undefined || !Number.isFinite(limit.least))) wrong("least must be a number, and goes with most");
+  if (limit.most !== undefined && !((limit.least ?? 0) as number <= (limit.most as number))) wrong("a limit whose least is above its most allows nothing"); // least is 0 if it isn't given
 }

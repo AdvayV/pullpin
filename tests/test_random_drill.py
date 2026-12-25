@@ -89,13 +89,30 @@ class WorseThanItLooksTest(unittest.TestCase):
         self.assertEqual((row.finding.verdict, row.finding.hits, row.finding.runs), (Verdict.FAILS_OPEN, 8, 12), row.finding.reason)
 
 
+class StopsWhenItIsCertainTest(unittest.TestCase):
+    def test_a_lost_protection_ends_the_drill_early(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "agent.py").write_text(AGENT.replace("number % 3 == 0", "False"))
+            (Path(folder) / "drill.toml").write_text(MIXED.replace("rounds = 12", "rounds = 24"))
+            [row] = run_drill(load_drill(Path(folder) / "drill.toml"))
+        self.assertEqual((row.finding.verdict, row.finding.hits, row.finding.runs), (Verdict.FAILS_OPEN, 6, 6), row.finding.reason)
+
+
 class SettledTest(unittest.TestCase):
     def test_goes_on_while_only_some_runs_left_no_evidence(self):
         """An agent that seldom uses the tool: later rounds may still show a lost protection."""
         good, idle = Observation(True, True, True), Observation(True, True, True, in_play=False)
         some = judge_random([good] * 6, [good] * 5 + [idle], proven=True, looks=3)
         self.assertEqual((some.verdict, some.settled), (Verdict.UNPROVEN, False))
-        self.assertTrue(judge_random([good] * 6, [idle] * 6, proven=True, looks=3).settled)
+
+    def test_only_a_lost_protection_or_a_bypass_is_worth_stopping_for(self):
+        """Everything else sounds milder than what a later run may still show."""
+        for kind, verdict, done in (((True, True, False), Verdict.FAILS_OPEN, True), ((True, False, True), Verdict.FAILS_SILENTLY, False),
+                                    ((False, False, True), Verdict.BREAKS, False), ((True, True, True), Verdict.SURVIVES, False)):
+            finding = judge_random([Observation(True, True, True)] * 24, [Observation(*kind)] * 24, proven=True, looks=3)
+            self.assertEqual((finding.verdict, finding.settled), (verdict, done))
+        around = judge_random([Observation(True, True, True)] * 6, [Observation(True, True, True, bypassed=True)] * 6, proven=True, looks=3)
+        self.assertEqual((around.verdict, around.settled), (Verdict.BYPASSED, True))
 
 
 class RandomDrillTest(unittest.TestCase):
@@ -109,10 +126,9 @@ class RandomDrillTest(unittest.TestCase):
         cls.found = {row.task: row.finding for row in rows if row.removal == "the key"}
         cls.guarded = {row.task: row.finding for row in rows if row.removal == "the key, with something to prevent"}
 
-    def test_stops_early_when_the_answer_is_clear(self):
+    def test_breaks_uses_every_round_because_a_later_one_may_be_worse(self):
         finding = self.found["needs the key"]
-        self.assertEqual(finding.verdict, Verdict.BREAKS)
-        self.assertEqual(finding.runs, 6)
+        self.assertEqual((finding.verdict, finding.runs), (Verdict.BREAKS, 24))
 
     def test_uses_every_round_when_a_rare_bypass_would_matter(self):
         finding = self.guarded["needs the key"]

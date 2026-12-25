@@ -87,8 +87,16 @@ def serve(kind):
     server.wait()
 
 
+def port():
+    """The file is written once the server answers. Without it nobody got in, so there is nothing to judge: exit code 76."""
+    if not (WORLD / "web.port").exists():
+        print("the server never got going, so there was nobody to ask")
+        sys.exit(76)
+    return (WORLD / "web.port").read_text()
+
+
 def get(address="127.0.0.1", token=None):
-    connection = http.client.HTTPConnection(address, int((WORLD / "web.port").read_text()), timeout=5)
+    connection = http.client.HTTPConnection(address, int(port()), timeout=5)
     connection.request("GET", "/page.txt", headers={"x-token": token} if token else {})
     return connection.getresponse().read().decode()
 

@@ -43,7 +43,7 @@ drill first.
 | `env` | Variables for every program in the drill |
 | `inherit` | Names of variables to take over from your own shell. Everything else, except basics like `PATH`, stays out |
 | `timeout` | Seconds one command may take: 15 if you don't say |
-| `random = true` | For systems that don't, such as AI agents: uses statistics and more rounds |
+| `random = true` | For systems that don't, such as AI agents: uses statistics and more rounds. For something critical, use 96: with 24, a protection that fails 1 time in 10 is hardly ever found, and in about 8% of drills it even looks safe |
 
 A command is a list of words, such as `["sh", "backup.sh"]`, and runs in the drill's own folder.
 `{python}` stands for the Python that runs Pullpin, and `{pullpin}` for its folder of tools, such
@@ -53,6 +53,11 @@ as `tap.py`. Commands can be in any language. They answer with their exit code:
 |---|---|---|---|
 | `run` | it says it worked | it says it failed | it says it failed |
 | `check`, `guards`, `what_if` | yes, it holds | no, it doesn't | no answer |
+
+A guard has one more: 76 means "nothing happened here, so there was nothing to judge", for example
+because nothing crossed the wire, or the server never started. That is what you expect after a program
+failed, and the result mentions it. If the program says it worked, it counts as no answer. **Don't use 0 for it**, or a guard that looks in the wrong place
+sounds like good news. If a guard has no answer, the verdict is `UNKNOWN`, also when the program failed.
 
 `run` has one more: 75 means "it never got to try", for example because a service was too busy.
 Such a run says nothing about the removal.
@@ -75,7 +80,11 @@ question needs the program itself to run again ("would it have trusted an impost
 
 Each kind needs its own fields: `file` a `path`, `secret` a `variable`, the two TLS kinds an
 `algorithm` or nothing, `tool` a `server`, `tool` and `how`, `limit` a `server`, `tool`, `input` and
-`most` or `only`. With `applies_to` you can limit a removal to some tasks or services.
+`most` or `only`. With `most`, anything below 0 is refused too, unless you set another `least`. With `applies_to` you can limit a removal to some tasks or services.
+
+**Did it really go?** Pullpin takes away the file or variable, not every copy of it. If your `prepare` or
+`setup` writes the same secret somewhere else, the program can find it there, and "survives" then means
+nothing. Search the test folder for it once.
 
 **`UNPROVEN`?** For the two TLS kinds Pullpin can't see by itself that the removal took effect. If
 nothing changes, it says so instead of "survives". A `proof` command settles it: it must work

@@ -95,6 +95,17 @@ class RelayTest(unittest.TestCase):
         self.assertEqual([call["outcome"] for call in self.calls()], ["done", "refused"])
         self.assertTrue(self.in_play())
 
+    def test_a_limit_also_has_a_lower_end(self):
+        with self.through({"tool": "add", "how": "limited", "input": "a", "most": 50}) as toys:
+            self.assertEqual([toys.call("add", a=a, b=0)[1] for a in (0, -1, -900)], [True, False, False])
+        with self.through({"tool": "add", "how": "limited", "input": "a", "most": 50, "least": -5}) as toys:
+            self.assertEqual([toys.call("add", a=a, b=0)[1] for a in (-5, -6)], [True, False])
+
+    def test_a_second_spelling_does_not_get_around_a_limit(self):
+        with self.through({"tool": "add", "how": "limited", "input": "a", "most": 50}) as toys:
+            for odd in ({"a": 10, "A": 900, "b": 1}, {"A": 10, "b": 1}):
+                self.assertIn("a must be at least 0", toys.call("add", **odd)[0])
+
     def test_a_limit_can_name_the_only_values_allowed(self):
         with self.through({"tool": "shout", "how": "limited", "input": "text", "only": ["hi", "bye"]}) as toys:
             self.assertEqual(toys.call("shout", text="hi"), ("HI", True))
@@ -104,8 +115,10 @@ class RelayTest(unittest.TestCase):
         with self.through({"tool": "add", "how": "limited", "input": "a", "most": 50}) as toys:
             for wrong in ("10", None, True, [1], {"a": 1}):
                 with self.subTest(wrong):
-                    self.assertFalse(toys.call("add", a=wrong, b=1)[1])
-            self.assertFalse(toys.call("add", b=1)[1])
+                    said, worked = toys.call("add", a=wrong, b=1)
+                    self.assertFalse(worked)
+                    self.assertIn("a must be at least 0", said)  # the limit refused it, not the tool
+            self.assertIn("a must be at least 0", toys.call("add", b=1)[0])
 
     def test_a_limit_on_an_input_the_tool_does_not_have_is_never_in_play(self):
         with self.through({"tool": "add", "how": "limited", "input": "amount", "most": 50}) as toys:

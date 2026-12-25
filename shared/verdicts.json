@@ -258,6 +258,50 @@
    "hits": 1,
    "runs": 3,
    "reason": "the removal left no evidence that it happened, so nothing can be concluded"
+  },
+  {
+   "name": "it failed, but no guard could say what was lost before",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "broken-unseen": 3
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 3,
+   "runs": 3,
+   "reason": "there was no clear answer"
+  },
+  {
+   "name": "nor is it 'breaks' if that is one run of three",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "broken": 2,
+    "broken-unseen": 1
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 1,
+   "runs": 3,
+   "reason": "there was no clear answer"
+  },
+  {
+   "name": "a lost protection is certain, whatever another guard couldn't say",
+   "control": {
+    "good": 3
+   },
+   "removed": {
+    "open": 1,
+    "broken-unseen": 2
+   },
+   "proven": true,
+   "verdict": "FAILS OPEN",
+   "hits": 1,
+   "runs": 3,
+   "reason": "a protection that held before no longer holds"
   }
  ],
  "random": [
@@ -694,6 +738,54 @@
    "runs": 12,
    "looks": 3,
    "reason": "any drop in success is very likely below 0%"
+  },
+  {
+   "name": "it surely breaks, but one guard couldn't say what was lost",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "broken": 23,
+    "broken-unseen": 1
+   },
+   "proven": true,
+   "looks": 3,
+   "verdict": "UNKNOWN",
+   "hits": 23,
+   "runs": 24,
+   "reason": "it surely goes wrong (23 of 24, against 0 of 24 untouched), but it isn't clear yet how badly: 1 couldn't be judged"
+  },
+  {
+   "name": "clean runs, and two without an answer, are mentioned together",
+   "control": {
+    "good": 48
+   },
+   "removed": {
+    "good": 46,
+    "none": 2
+   },
+   "proven": true,
+   "looks": 1,
+   "verdict": "SURVIVES",
+   "hits": 46,
+   "runs": 48,
+   "reason": "any drop in success is very likely below 12%; 2 of 48 gave no answer"
+  },
+  {
+   "name": "it says why the untouched copy gave no answer",
+   "control": {
+    "good": 2,
+    "busy": 1
+   },
+   "removed": {
+    "good": 3
+   },
+   "proven": true,
+   "looks": 1,
+   "verdict": "UNKNOWN",
+   "hits": 1,
+   "runs": 3,
+   "reason": "too many runs gave no answer (too busy)"
   }
  ]
 }

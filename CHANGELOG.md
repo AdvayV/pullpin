@@ -3,6 +3,27 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.15 · 25 December 2026 · A sixth reviewer, and ready for the real network
+- Judge: "breaks" is only said if the guards could look, also at a server that died while starting. Random
+  drills stop early only once a protection was surely lost, so more rounds now find rarer failures. All
+  106 results on real software were repeated and are unchanged.
+- A guard can say "nothing happened here" with exit code 76. That is fine for a program that failed, and no
+  answer for one that says it worked.
+- Gateway: an agent could make a server read an approved message in another way, and turn 10 into 900. An
+  input named twice, amounts below zero, odd message numbers and invisible characters are dealt with too.
+- Limits have a lower end, `least`, which is 0 if you don't set it. This is new behaviour.
+- `edge/online/`: a test of the gateway over a real connection, on this computer or on Cloudflare's
+  network. It removes what it put online, also after Ctrl-C, and checks that it is gone. Not run on
+  Cloudflare yet. Reviewers found gaps in the first version, see `docs/learn/28-ready-for-the-real-network.md`.
+- Reading an agent's records takes less than half the computing time.
+- The gateway and the Python connector say who they are. Cloudflare turns away the standard Python name.
+- One more setting, so that the gateway can reach servers in the same Cloudflare account.
+- A second AI model, Claude Sonnet 5.6: without its hidden check it went ahead in 16 of 30 runs when
+  nothing named what to look at, and in 0 of 24 when something did. We had predicted less. See part 4 of
+  `docs/STUDY3.md`.
+- `docs/EXPLAINED.md`: the whole project on one page, for people new to security.
+- The working notes are no longer part of the project.
+
 ## p10.14 · 25 December 2026 · The fifth reviewer
 - Judge: no milder verdict while some runs were worse. Three published results changed from "breaks"
   to "unknown", with the old text kept in the record. "Survives" mentions the runs that went wrong.

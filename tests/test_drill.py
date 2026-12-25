@@ -130,11 +130,18 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
         with self.assertRaisesRegex(DrillError, "FROM_MY_SHELL"):
             run_drill(load_drill(self.write('inherit = ["FROM_MY_SHELL"]\n' + DRILL)))
 
+    def test_breaks_says_how_often_a_guard_had_nothing_to_look_at(self):
+        sent = "os.environ['PULLPIN_WORLD'] + '/sent'"
+        text = DRILL.replace("os.environ['KEY']\"]", f"os.environ['KEY']; open({sent}, 'x')\"]\nguards = [[\"{{python}}\", \"-c\", \"import os; raise SystemExit(0 if os.path.exists({sent}) else 76)\"]]")
+        [row] = [row for row in run_drill(load_drill(self.write(text))) if row.task == "needs the key"]
+        self.assertEqual(row.finding.verdict, Verdict.BREAKS, row.finding.reason)
+        self.assertTrue(row.finding.reason.endswith("; in 2 of 2 runs a guard had nothing to look at"), row.finding.reason)
+
     def test_says_when_nobody_could_tell_whether_it_was_bypassed(self):
         text = DRILL.replace('name = "the key"', 'name = "the key"\nprevents = ["{python}", "-c", "1/0"]')
         [row] = [row for row in run_drill(load_drill(self.write(text))) if row.task == "needs the key"]
-        self.assertNotIn("never bypassed", row.finding.reason)
-        self.assertIn("couldn't tell", row.finding.reason)
+        self.assertEqual(row.finding.verdict, Verdict.UNKNOWN)
+        self.assertIn("ZeroDivisionError", row.finding.reason)
 
     def test_ctrl_c_while_a_program_is_just_starting_does_not_leave_it_behind(self):
         """Then nobody holds the new program yet: the call that starts it never returns."""

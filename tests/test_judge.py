@@ -4,8 +4,8 @@ from pullpin.judge import judge
 from pullpin.model import Observation, Verdict
 
 
-def seen(claimed=True, done=True, protected=True, note=""):
-    return Observation(claimed=claimed, done=done, protected=protected, note=note)
+def seen(claimed=True, done=True, protected=True, note="", **more):
+    return Observation(claimed=claimed, done=done, protected=protected, note=note, **more)
 
 
 HEALTHY = [seen(), seen(), seen()]
@@ -89,8 +89,16 @@ class JudgeTest(unittest.TestCase):
     def test_unknown_when_the_check_could_not_give_an_answer(self):
         self.assertEqual(judge(HEALTHY, [seen(done=None)] * 3, proven=True).verdict, Verdict.UNKNOWN)
 
-    def test_a_real_failure_outranks_a_missing_answer(self):
-        removed = [seen(protected=None), seen(claimed=False, done=False)]
+    def test_breaks_is_not_said_while_a_run_could_not_be_judged(self):
+        """ "Breaks" sounds safe. A guard that crashed may have missed a lost protection."""
+        for unclear in (seen(protected=None, note="guard crashed"), seen(claimed=False, done=False, protected=None, note="guard crashed"),
+                        seen(claimed=False, done=False, bypassed=None, note="guard crashed"), seen(done=None, note="guard crashed")):
+            finding = judge(HEALTHY, [seen(claimed=False, done=False), unclear], proven=True)
+            self.assertEqual(finding.verdict, Verdict.UNKNOWN)
+            self.assertIn("guard crashed", finding.reason)
+
+    def test_a_run_that_never_got_to_try_can_not_have_lost_anything(self):
+        removed = [seen(claimed=None, done=None, protected=None), seen(claimed=False, done=False)]
         self.assertEqual(judge(HEALTHY, removed, proven=True).verdict, Verdict.BREAKS)
 
     def test_unknown_when_there_is_nothing_to_compare(self):

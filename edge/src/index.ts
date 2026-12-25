@@ -11,7 +11,7 @@
 
 import { type Agent, checkRule, type Config, type Env, holder, readConfig, Refusal, type Server, sha256 } from "./config";
 import { type Action, type Entry, type Needs, Records, type Waiting } from "./records";
-import { refusal, type Rule, sameTool } from "./rules";
+import { hidesSomething, namedTwice, refusal, type Rule, sameTool, visible } from "./rules";
 
 export { Records };
 
@@ -86,7 +86,11 @@ function allWaiting(env: Env, agents: string[]): Response {
   async function* parts() {
     for (const agent of agents) {
       try {
-        for (const { text, ...rest } of await recordsOf(env, agent).pending()) yield `${JSON.stringify({ agent, ...rest }).slice(0, -1)},${text.slice(1)}`;
+        for (const { text, ...rest } of await recordsOf(env, agent).pending()) { // `text` is stored the visible way
+          const about = visible(JSON.stringify(rest)).slice(1, -1);
+          const warning = hidesSomething(about) || hidesSomething(text) ? { warning: "This holds characters that can't be seen, or that turn the text around. Read the raw answer." } : {};
+          yield `${JSON.stringify({ agent, ...warning }).slice(0, -1)},${about},${text.slice(1)}`;
+        }
       } catch (problem) {
         console.error(problem);
         yield JSON.stringify({ agent, problem: "what this agent waits for can't be read right now" });
@@ -116,7 +120,8 @@ function allRecords(records: RecordKeeper, end: number): Response { // as many a
     for (let after = 0; after < end;) {
       const page = (await records.entries(after)).filter((entry) => entry.number <= end);
       if (!page.length) return;
-      yield page.map((entry) => JSON.stringify(entry)).join(",");
+      // `data` is the same as `text`, easier to read. It is JSON already: taking it apart would cost time we may not have.
+      yield page.map((entry) => `${JSON.stringify(entry).slice(0, -1)},"data":${entry.text}}`).join(",");
       after = page.at(-1)!.number;
     }
   }
@@ -185,6 +190,10 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
   if (!message || typeof message !== "object" || Array.isArray(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
     return rpcError(null, -32600, "Invalid request");
   }
+  const { id } = message; // it goes along without being judged or recorded, so it can't be anything large
+  if (!(id === undefined || id === null || Number.isInteger(id) || (typeof id === "string" && id.length <= 100))) {
+    return rpcError(null, -32600, "Invalid request: the id must be a whole number or a short text");
+  }
   if (!UNDERSTOOD.test(message.method)) return rpcError(message.id ?? null, -32601, `Method not found: ${message.method}`);
   // From here on we judge and pass on our own reading, so the server can't see something else.
   // Writing it out could change a value, so we read it once more, and only keep what we know.
@@ -194,6 +203,7 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
 
   const tool = message.params?.name, input = message.params?.arguments ?? {};
   if (typeof tool !== "string" || typeof input !== "object" || Array.isArray(input)) return rpcError(message.id ?? null, -32602, "Invalid tool call");
+  if (namedTwice(input)) return rpcError(message.id ?? null, -32602, "Invalid tool call: it names one input in two spellings");
   const action: Action = { server: name, tool, arguments: input };
   reading = JSON.stringify({ jsonrpc: "2.0", id: message.id, method: message.method, params: { name: tool, arguments: input } }); // nothing that isn't judged and recorded
 
@@ -291,6 +301,7 @@ async function webApi(request: Request, visit: Visit, path: string, search: stri
     await writtenDown(() => recordsOf(env, who).write("refused", { server: name, request: asked }));
     throw new Refusal(403, "this request isn't on the list");
   }
+  contentType(request); // before anything is written down
   const body = request.method === "GET" || request.method === "HEAD" ? null : await request.text();
   if (body && body.length > LARGEST) throw new Refusal(413, "message too large");
   await writtenDown(() => recordsOf(env, who).write("asked", { server: name, request: asked, ...(body ? { body } : {}) }));
@@ -306,8 +317,10 @@ interface Answer { status: number; text: string; type: string; session: string |
 async function pass(visit: Visit, method: string, url: string, body: string | null, from: Request, id?: unknown): Promise<Answer> {
   const key = visit.env[visit.server.secret];
   if (typeof key !== "string" || !key) throw new Refusal(500, "the gateway has no key for this server");
-  const headers = new Headers({ authorization: `Bearer ${key}`, accept: "application/json, text/event-stream" });
-  for (const header of ["content-type", "mcp-session-id", "mcp-protocol-version"]) { // nothing else goes along
+  const headers = new Headers({ authorization: `Bearer ${key}`, accept: "application/json, text/event-stream", "user-agent": "pullpin-edge" });
+  const type = visit.server.allow ? contentType(from) : "application/json"; // for tools: what we wrote, whatever the agent called it
+  if (type) headers.set("content-type", type);
+  for (const header of ["mcp-session-id", "mcp-protocol-version"]) { // nothing else goes along
     const value = from.headers.get(header);
     if (value) headers.set(header, value);
   }
@@ -315,14 +328,23 @@ async function pass(visit: Visit, method: string, url: string, body: string | nu
   if (response.status >= 300 && response.status < 400) throw new Refusal(502, "the server tried to send us elsewhere, so the key stayed here");
 
   let text = withoutKey(await response.text(), key); // a server may repeat what it was sent
-  let type = response.headers.get("content-type") ?? "application/json";
-  if (type.startsWith("text/event-stream")) {
+  let kind = response.headers.get("content-type") ?? "application/json";
+  if (kind.startsWith("text/event-stream")) {
     text = withoutKey(fromStream(text, id), key);
-    type = "application/json";
+    kind = "application/json";
   }
   const session = response.headers.get("mcp-session-id");
   if (session?.includes(key)) throw new Refusal(502, "the server's answer held the real key, so it stays here");
-  return { status: response.status, text, type: type.includes(key) ? "application/octet-stream" : type, session };
+  return { status: response.status, text, type: kind.includes(key) ? "application/octet-stream" : kind, session };
+}
+
+/** We read every body as UTF-8. A server that is told otherwise could read something in it that we didn't judge. */
+function contentType(request: Request): string | null {
+  const type = request.headers.get("content-type");
+  for (const [, rest] of (type ?? "").matchAll(/charset([^;]*)/gi)) {
+    if (!/^\s*=\s*("?)utf-?8\1\s*$/i.test(rest!)) throw new Refusal(415, "send text as UTF-8");
+  }
+  return type;
 }
 
 /** Take the key out. If it is still there once every escape such as \\u0072 is undone, keep the whole answer

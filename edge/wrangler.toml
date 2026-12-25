@@ -1,8 +1,12 @@
 name = "pullpin-edge"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
-compatibility_flags = ["nodejs_compat"]
+# The second one: calls to a server in the same Cloudflare account go through its front door too,
+# instead of around its protections. Cloudflare refuses some of them otherwise.
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 send_metrics = false
+workers_dev = true
+preview_urls = false
 
 [[durable_objects.bindings]]
 name = "RECORDS"

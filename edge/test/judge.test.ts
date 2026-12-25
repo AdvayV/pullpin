@@ -9,6 +9,8 @@ const kinds: Record<string, Observation> = {
   silent: { ...base, done: false },
   broken: { ...base, claimed: false, done: false },
   none: { ...base, claimed: null, done: null, protected: null },
+  busy: { ...base, claimed: null, done: null, protected: null, note: "too busy" },
+  "broken-unseen": { ...base, claimed: false, done: false, protected: null },
   guess: { ...base, sure: false },
   "guess-open": { ...base, protected: false, sure: false },
   idle: { ...base, inPlay: false },

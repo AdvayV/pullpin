@@ -4,5 +4,5 @@
     "types": ["@cloudflare/workers-types"], "strict": true, "noUncheckedIndexedAccess": true,
     "noEmit": true, "resolveJsonModule": true, "skipLibCheck": true
   },
-  "include": ["src"]
+  "include": ["src", "online"]
 }

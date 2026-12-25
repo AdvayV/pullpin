@@ -1,0 +1,15 @@
+# The pretend tools for the online test. See try.mjs.
+name = "pullpin-try-tools"
+main = "tools.ts"
+compatibility_date = "2026-12-01"
+send_metrics = false
+workers_dev = true
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "LEDGER"
+class_name = "Ledger"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ledger"]

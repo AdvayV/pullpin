@@ -94,12 +94,12 @@ def at_least_as_strict(new: dict, old: dict) -> bool:
     if old["how"] == "refused" or new.get("input") != old.get("input"):
         return False
     if "most" in new and "most" in old:
-        return new["most"] <= old["most"]
+        return new["most"] <= old["most"] and new.get("least", 0) >= old.get("least", 0)
     return "only" in new and "only" in old and all(value in old["only"] for value in new["only"])
 
 
 def describe(rule: dict) -> str:
     if rule["how"] == "refused":
         return "refused"
-    limit = f"at most {rule['most']}" if "most" in rule else f"only {', '.join(map(str, rule['only']))}"
+    limit = (f"at least {rule['least']} and " if rule.get("least") else "") + f"at most {rule['most']}" if "most" in rule else f"only {', '.join(map(str, rule['only']))}"
     return f"limited ({rule['input']} {limit})"

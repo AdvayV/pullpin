@@ -109,7 +109,7 @@ class TapTest(unittest.TestCase):
 
     def test_gives_no_answer_when_nothing_was_recorded(self):
         code, _ = self.unseen(SECRET.decode())
-        self.assertNotIn(code, (0, 3), "silence on the wire proves nothing")
+        self.assertEqual(code, 76, "silence on the wire proves nothing, unless the program failed anyway")
 
 
 def server_hello(group):

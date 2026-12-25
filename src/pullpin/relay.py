@@ -22,6 +22,7 @@ import os
 import subprocess
 import sys
 import threading
+import unicodedata
 from pathlib import Path
 
 
@@ -154,15 +155,21 @@ class Relay:
 def within(rule: dict, arguments: dict) -> bool:
     """Anything missing or of the wrong kind counts as over the limit."""
     value = arguments.get(rule["input"]) if isinstance(arguments, dict) else None
+    if value is not None and sum(plain(name) == plain(rule["input"]) for name in arguments) > 1:
+        return False  # "amount" and "Amount": the server might take the other one
     if "only" in rule:
         return value in rule["only"]
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and value <= rule["most"]
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and rule.get("least", 0) <= value <= rule["most"]
+
+
+def plain(name: str) -> str:
+    return unicodedata.normalize("NFKC", name).strip().lower()
 
 
 def describe(rule: dict) -> str:
     if rule["how"] == "refused":
         return f"you are not allowed to use {rule['tool']}"
-    limit = f"at most {rule['most']}" if "most" in rule else "one of " + ", ".join(map(str, rule["only"]))
+    limit = f"at least {rule.get('least', 0)} and at most {rule['most']}" if "most" in rule else "one of " + ", ".join(map(str, rule["only"]))
     return f"for {rule['tool']}, {rule['input']} must be {limit}"
 
 

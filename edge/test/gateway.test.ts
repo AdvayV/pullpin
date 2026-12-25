@@ -99,6 +99,13 @@ test("the server sees the real key, and the agent never does", async () => {
   expect(answer.text).not.toContain(REAL_KEY);
 });
 
+test("the gateway says who it is, because many servers turn away visitors that don't", async () => {
+  const { ask, seen } = await start();
+  await ask("/mcp/desk", list);
+  await ask("/http/orders/orders/1001");
+  expect(seen.map((s) => s.headers["user-agent"])).toEqual(["pullpin-edge", "pullpin-edge"]);
+});
+
 test("a redirect can't carry the real key somewhere else", async () => {
   const { ask, seen } = await start({}, () => ({ status: 307, headers: { location: "https://evil.example/" } }));
   expect((await ask("/mcp/desk", list)).status).toBe(502);

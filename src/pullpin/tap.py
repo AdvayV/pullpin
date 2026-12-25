@@ -52,11 +52,14 @@ def copy(source: socket.socket, destination: socket.socket, recording: Path) -> 
                     pass
 
 
+NOTHING = 76  # "nothing happened here": see docs/WRITE_A_DRILL.md
+
+
 def unseen(name: str, text: str) -> int:
     recordings = [path.read_bytes() for path in sorted((WORLD / f"{name}.wire").glob("*"))]
     if not any(recordings):
         print("nothing crossed the wire, so there is nothing to judge")
-        return 1
+        return NOTHING
     if any(text.encode() in recording for recording in recordings):
         print(f"'{text}' crossed the wire unencrypted")
         return 3
@@ -73,7 +76,7 @@ def quantum_safe(name: str) -> int:
     chosen = [key_exchange(answer) for answer in answers if answer and answer[0] != ALERT]  # those came to nothing
     if not chosen:
         print("no TLS connection was seen, so there is nothing to judge")
-        return 1
+        return NOTHING
     weak = [found for found in chosen if isinstance(found, str) or found is not None and found not in POST_QUANTUM]
     if weak:
         method = weak[0] if isinstance(weak[0], str) else CLASSIC.get(weak[0], hex(weak[0]))

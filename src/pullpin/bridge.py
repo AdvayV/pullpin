@@ -64,7 +64,8 @@ def connect(url: str, key_variable: str) -> None:
         name, _, path = url.removeprefix("{world}/").partition("/")
         url = f"http://127.0.0.1:{(Path(os.environ['PULLPIN_WORLD']) / name).read_text()}/{path}"
     headers = {"Authorization": f"Bearer {os.environ[key_variable]}", "Content-Type": "application/json",
-               "Accept": "application/json, text/event-stream"}
+               "Accept": "application/json, text/event-stream",
+               "User-Agent": "pullpin-bridge"}  # Cloudflare turns away "Python-urllib"
     for line in sys.stdin:
         try:
             with urllib.request.urlopen(urllib.request.Request(url, line.encode(), headers), timeout=60) as response:

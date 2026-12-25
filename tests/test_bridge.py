@@ -1,7 +1,9 @@
+import http.server
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
@@ -50,3 +52,22 @@ class BridgeTest(unittest.TestCase):
     def test_an_unreachable_server_is_an_error_not_a_silence(self):
         with self.assertRaisesRegex(McpError, "reach"):
             Connection([*BRIDGE, "connect", "http://127.0.0.1:9/mcp", "TOY_KEY"], self.env).__enter__()
+
+    def test_it_says_who_it_is(self):
+        """Cloudflare turns away programs that only say "Python-urllib"."""
+        seen = []
+
+        class Listener(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append(self.headers["User-Agent"])
+                self.send_error(403)
+
+            def log_message(self, *_):
+                pass
+
+        with http.server.HTTPServer(("127.0.0.1", 0), Listener) as listener:
+            threading.Thread(target=listener.serve_forever, daemon=True).start()
+            with self.assertRaisesRegex(McpError, "403"):
+                Connection([*BRIDGE, "connect", f"http://127.0.0.1:{listener.server_port}/", "TOY_KEY"], self.env).__enter__()
+            listener.shutdown()
+        self.assertEqual(seen, ["pullpin-bridge"])

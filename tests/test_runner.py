@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from pullpin.removals import build_removal
-from pullpin.runner import Runner, Service, Task
+from pullpin.runner import NOTHING, Runner, Service, Task
 
 OK = ["{python}", "-c", "pass"]
 
@@ -52,7 +52,8 @@ class RunnerTest(unittest.TestCase):
 
     def test_a_failing_tasks_own_words_beat_a_guard_that_has_no_answer(self):
         seen = self.runner().observe(Task("t", run=py("raise SystemExit('bad certificate')"), check=OK, guards=[py("1/0")]))
-        self.assertEqual(seen.note, "bad certificate")
+        self.assertIsNone(seen.protected)
+        self.assertRegex(seen.note, "^bad certificate; and a guard gave no answer: .*ZeroDivisionError")
 
     def test_a_task_that_hangs_is_stopped(self):
         seen = self.runner(timeout=0.5).observe(Task("t", run=py("import time; time.sleep(60)"), check=OK))
@@ -90,6 +91,30 @@ class RunnerTest(unittest.TestCase):
         tool = build_removal({"name": "x", "kind": "tool", "server": "desk", "tool": "a", "how": "hidden"}, self.shared)
         self.assertFalse(runner.observe(task, tool).in_play)  # nothing shows that the tool was taken away
 
+    def test_a_service_that_dies_may_have_done_harm_first(self):
+        """It wrote the customers in plain text, and only then noticed that something was missing."""
+        leaky = Service("db", py("import os, pathlib; pathlib.Path(os.environ['PULLPIN_WORLD'], 'plain').touch(); os.environ['KEY']; "
+                                 "pathlib.Path(os.environ['PULLPIN_WORLD'], 'db.ready').touch(); import time; time.sleep(60)"), "db.ready")
+        look = py("import os; os.path.exists(os.environ['PULLPIN_WORLD'] + '/plain') and (print('customers in plain text'), exit(3))")
+        runner = self.runner([leaky], env=os.environ | {"KEY": "k"})
+        seen = runner.observe(Task("t", run=OK, check=OK, guards=[look]), without("KEY"))
+        self.assertEqual((seen.claimed, seen.protected, seen.note), (False, False, "customers in plain text"))
+        safe = runner.observe(Task("t", run=OK, check=OK, guards=[OK]), without("KEY"))
+        self.assertEqual((safe.claimed, safe.protected), (False, True))
+        around = runner.observe(Task("t", run=OK, check=OK, guards=[OK]), without("KEY", prevents=look))
+        self.assertIs(around.bypassed, True)
+
+    def test_a_guard_that_crashes_is_never_reassuring_also_when_the_service_died(self):
+        """The customers are there in plain text, and the guard breaks before it can say so."""
+        dies = Service("db", py("raise SystemExit('no key')"), "db.ready")
+        def look(guard, **more):
+            return self.runner([dies]).observe(Task("t", run=OK, check=OK, guards=[guard], **more), without("KEY"))
+        crashed = look(py("1/0"))
+        self.assertEqual((crashed.claimed, crashed.protected), (False, None))
+        self.assertRegex(crashed.note, "^db did not start: no key; and a guard gave no answer: .*ZeroDivisionError")
+        nothing = look(py(f"raise SystemExit({NOTHING})"))  # it asked the server, and nobody was there
+        self.assertEqual((nothing.claimed, nothing.protected, nothing.note, nothing.blind), (False, True, "db did not start: no key", True))
+
     def test_a_what_if_runs_the_program_again_so_it_feels_the_removal(self):
         """Would it have accepted an impostor? That depends on a setting, and the setting is what's gone."""
         strict = py("import os, sys; print('trusted an impostor'); sys.exit(0 if 'STRICT' in os.environ else 3)")
@@ -99,6 +124,34 @@ class RunnerTest(unittest.TestCase):
         seen = runner.observe(task, without("STRICT"))
         self.assertIs(seen.protected, False)
         self.assertEqual(seen.note, "trusted an impostor")
+
+    def test_a_guard_may_say_that_nothing_happened(self):
+        """Nothing crossed the wire: right for a program that failed, suspicious for one that says it worked."""
+        nothing = py(f"print('nothing crossed the wire'); raise SystemExit({NOTHING})")
+        for how in ({"guards": [nothing]}, {"what_if": [nothing]}):
+            failed = self.runner().observe(Task("t", run=py("raise SystemExit('no route')"), check=OK, **how))
+            self.assertEqual((failed.claimed, failed.protected, failed.note, failed.blind), (False, True, "no route", True))
+            worked = self.runner().observe(Task("t", run=OK, check=OK, **how))
+            self.assertEqual((worked.protected, worked.note), (None, "nothing crossed the wire"))
+        two = self.runner().observe(Task("t", run=py("raise SystemExit('no route')"), check=OK, guards=[nothing, py("1/0")]))
+        self.assertIsNone(two.protected)
+
+    def test_no_tool_says_nothing_happened_by_accident(self):
+        """wget ends with 4 if nobody answers, and curl with 7. Only a guard that means it may use this number."""
+        self.assertGreater(NOTHING, 64)
+        for code in (1, 2, 4, 7, 127):
+            seen = self.runner().observe(Task("t", run=py("raise SystemExit('no route')"), check=OK, guards=[py(f"raise SystemExit({code})")]))
+            self.assertIsNone(seen.protected, code)
+
+    def test_a_what_if_that_crashes_is_no_answer_either(self):
+        for run in (OK, py("raise SystemExit('no trust file')")):
+            self.assertIsNone(self.runner().observe(Task("t", run=run, check=OK, guards=[OK], what_if=[py("1/0")])).protected)
+        accepts = self.runner().observe(Task("t", run=py("raise SystemExit(1)"), check=OK, what_if=[py("raise SystemExit(3)")]))
+        self.assertIs(accepts.protected, False)
+
+    def test_a_silent_failure_and_a_silent_guard_read_well_together(self):
+        seen = self.runner().observe(Task("t", run=py("raise SystemExit(1)"), check=OK, guards=[py("raise SystemExit(9)")]))
+        self.assertEqual(seen.note, "a guard gave no answer")
 
     def test_a_what_if_for_a_sealed_task_is_sealed_too(self):
         reach = py("import socket; socket.create_server(('127.0.0.1', 0))")

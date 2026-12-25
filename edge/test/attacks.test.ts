@@ -442,8 +442,80 @@ test("if the waiting list can't be read, it says so instead of looking empty", a
 
 test("an order with a mistake in it is refused", async () => {
   const one = await start();
-  for (const wrong of [null, "remove", { agent: "support", rule: { server: "desk", tool: "refund", how: "refused" }, trail: 5 }]) {
+  for (const wrong of [null, "remove", { agent: "support", rule: { server: "desk", tool: "refund", how: "limited", input: "amount", most: 50, Least: 10 } }, { agent: "support", rule: { server: "desk", tool: "refund", how: "refused" }, trail: 5 }]) {
     expect((await one.ask("/remove", wrong === null ? "null" : wrong, APPROVER)).status, JSON.stringify(wrong)).toBe(400);
   }
   expect((await one.ask("/remove", "not json", APPROVER)).status).toBe(400);
+});
+
+// --- the sixth reviewer (Opus) ---------------------------------------------------------------------
+
+test("a server can't be told to read an approved action in another way", async () => {
+  // In UTF-7 "+ACIALAAiAGEAbQBvAHUAbgB0ACIAOg-900" is ","amount":900. We read the note, a server that obeys the header reads a larger refund.
+  const one = await start(limit);
+  const refund = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "refund", arguments: { amount: 10, note: "+ACIALAAiAGEAbQBvAHUAbgB0ACIAOg-900" } } };
+  for (const type of ["application/json; charset=utf-7", "text/plain", "application/json;charset=utf-16le"]) await one.ask("/mcp/desk", refund, undefined, "POST", { "content-type": type });
+  expect(one.seen.length).toBe(3);
+  expect(new Set(one.seen.map((seen) => seen.headers["content-type"]))).toEqual(new Set(["application/json"]));
+});
+
+test("nor a web API: it is told what we read, or nothing is sent", async () => {
+  const one = await start();
+  const send = (type: string) => one.ask("/http/orders/refunds", { amount: 10 }, undefined, "POST", { "content-type": type });
+  for (const type of ["application/json; charset=utf-7", 'application/json; Charset = "UTF-16"', "text/plain; charset=utf-8; charset=utf-7", "application/json; charset*=utf-7''x", "application/json; charset*0=utf; charset*1=-7"]) {
+    expect((await send(type)).status, type).toBe(415);
+  }
+  expect(one.seen).toEqual([]);
+  for (const type of ["application/json", "application/json; charset=UTF-8", 'text/plain; charset="utf-8"', "multipart/form-data; boundary=x"]) expect((await send(type)).status, type).toBeLessThan(300);
+  expect(one.seen.map((seen) => seen.headers["content-type"])).toEqual(["application/json", "application/json; charset=UTF-8", 'text/plain; charset="utf-8"', "multipart/form-data; boundary=x"]);
+});
+
+test("one input under two spellings is refused: a server may take the other one", async () => {
+  const one = await start({ ...limit, approval: [{ server: "desk", tool: "email" }] });
+  for (const args of ['{"amount":10,"Amount":900}', '{"amount":10," amount":900}', '{"amount":10,"\uff41mount":900}']) {
+    for (const tool of ["refund", "email", "read_order"]) expect((await one.ask("/mcp/desk", raw(args, tool))).json.error.message, args).toContain("two spellings");
+  }
+  expect(one.seen).toEqual([]);
+  expect((await one.call("refund", { amount: 10, order: "1" })).json.result.isError).toBe(false);
+  // Further in, such names are ordinary data, and limits don't read them. The person who approves sees both.
+  expect((await one.call("refund", { amount: 10, cells: { a1: 1, A1: 2 } })).json.result.isError).toBe(false);
+});
+
+test("a limit also has a lower end: zero, if it doesn't say otherwise", async () => {
+  const one = await start(limit);
+  expect(said(await one.call("refund", { amount: -900 }))).toContain("at least 0");
+  expect((await one.call("refund", { amount: 0 })).json.result.isError).toBe(false);
+  const lower = await start({ rules: [{ server: "desk", tool: "refund", how: "limited", input: "amount", least: -5, most: 50 }] });
+  expect((await lower.call("refund", { amount: -5 })).json.result.isError).toBe(false);
+  expect(said(await lower.call("refund", { amount: -6 }))).toContain("at least -5");
+  for (const wrong of [{ least: 60, most: 50 }, { least: "0", most: 50 }, { least: 1, only: [1] }, { most: -5 }]) {
+    const broken = await start({ rules: [{ server: "desk", tool: "refund", how: "limited", input: "amount", ...wrong }] });
+    expect((await broken.call("refund", { amount: 1 })).status, JSON.stringify(wrong)).toBe(500);
+  }
+});
+
+test("invisible characters are shown to the person who approves", async () => {
+  const one = await start({ approval: [{ server: "desk", tool: "refund", recheck: { tool: "read_order", inputs: ["to"] } }] });
+  const to = "asha\u202e\u200b\u2066 \u00ad\u{e0041}shop, \u0928\u092e\u0938\u094d\u0924\u0947";
+  await one.call("refund", { to });
+  const answer = await one.ask("/pending", undefined, APPROVER);
+  expect(answer.text).toContain("asha\\u202e\\u200b\\u2066 \\u00ad\\udb40\\udc41shop, \u0928\u092e\u0938\u094d\u0924\u0947"); // other languages stay readable
+  expect(answer.text).not.toMatch(/[\u202a-\u202e\u2066-\u2069\u200b\u00ad]/);
+  expect(answer.json[0].arguments.to).toBe(to); // and nothing is lost
+  expect(answer.json[0].warning).toContain("can't be seen"); // a program that shows the list would turn the escapes back
+  const plain = await start({ approval: [{ server: "desk", tool: "refund", recheck: { tool: "read_order", inputs: ["to"] } }] });
+  await plain.call("refund", { to: "asha \\u202e, \u0928\u092e\u0938\u094d\u0924\u0947 \"quoted\"" }); // a backslash and a u, as text
+  expect((await pending(plain))[0].warning).toBeUndefined();
+  const hidden = await start({ approval: [{ server: "desk", tool: "refund", recheck: { tool: "read_order", inputs: ["to"] } }] },
+    ({ body }) => ({ body: { jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: "owed 10\u202e" }], isError: false } } }));
+  await hidden.call("refund", { to: "asha" });
+  expect((await pending(hidden))[0].warning).toContain("can't be seen"); // also if it is in what the action is based on
+});
+
+test("the number of a message is a number or a short text, not a way to send something unseen", async () => {
+  const one = await start();
+  const ask = (id: string) => one.ask("/mcp/desk", `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"read_order","arguments":{}}}`);
+  for (const id of ['{"amount":900}', "[1]", "true", "1.5", `"${"x".repeat(101)}"`]) expect((await ask(id)).json.error.code, id).toBe(-32600);
+  expect(one.seen).toEqual([]);
+  for (const id of ["7", '"abc-7"', "null"]) expect((await ask(id)).status, id).toBe(200);
 });

@@ -24,6 +24,8 @@ from pullpin.model import Observation
 from pullpin.removals import Removal
 
 NO = 3
+NOTHING = 76  # "nothing happened here", a number that ordinary tools don't end with: right for a program that failed, no answer for one that says it worked
+NO_LOOK = "a guard had nothing to look at"
 NEVER_TRIED = 75  # such as an agent whose model was too busy to answer
 TOOLS = str(Path(__file__).parent)  # {pullpin} in a command, for tools such as tap.py
 
@@ -54,6 +56,10 @@ class ServiceFailed(Exception):
 
 class Stopped(Exception):
     """The person stopped the whole drill."""
+
+
+def and_no_answer(note: str, guard: str) -> str:
+    return "; and ".join(filter(None, [note, "a guard gave no answer" + (f": {guard}" if guard else "")]))
 
 
 class Runner:
@@ -111,13 +117,19 @@ class Runner:
                 claimed, note = code == 0, "" if code == 0 else note
                 done, check_note = self.ask(task.check, clean)
                 questions = [(guard, clean) for guard in task.guards] + [(command, env_for(task.name)) for command in again[1:]]
-                protected, guard_note = self.ask_all(questions)
-                prevented, route = self.ask(removal.prevents, clean) if removal and removal.prevents else (True, "")
+                protected, guard_note, blind = self.ask_all(questions, failed=code != 0)
+                prevented, route = self.ask(removal.prevents, clean, failed=code != 0) if removal and removal.prevents else (True, "")
             except ServiceFailed as problem:
                 if removal and not removal.covers(problem.service):  # then it can't be the removal's doing
                     return Observation(claimed=None, done=None, protected=None, note=str(problem))
                 seen = not (removal and removal.evidence) or (Path(world) / removal.evidence).exists()
-                return Observation(claimed=False, done=False, protected=True, note=str(problem), in_play=seen)
+                # It may have done harm before it stopped, so the guards look all the same.
+                protected, line, blind = self.ask_all([(guard, clean) for guard in task.guards], failed=True)
+                prevented, route = self.ask(removal.prevents, clean, failed=True) if removal and removal.prevents else (True, "")
+                note = line if protected is False else route if prevented is False else str(problem)
+                if protected is None or prevented is None:
+                    note = and_no_answer(note, line or route)
+                return Observation(False, False, protected, note, seen, None if prevented is None else not prevented, blind=blind)
             finally:
                 self.leftovers.list = None
                 for process in running:
@@ -134,11 +146,13 @@ class Runner:
             return Observation(claimed, done, protected, note, in_play, prevented is False, sure=False)
         if protected is False or (claimed and protected is None):
             note = guard_note
+        elif protected is None:
+            note = and_no_answer(note, guard_note)
         elif prevented is not True:
             note = route
         elif claimed and done is not True:
             note = check_note
-        return Observation(claimed, done, protected, note, in_play, None if prevented is None else not prevented, dict(uses))
+        return Observation(claimed, done, protected, note, in_play, None if prevented is None else not prevented, dict(uses), blind)
 
     def takes_effect(self, removal: Removal) -> bool:
         """Show that the removal bites: its proof must work normally and fail once applied."""
@@ -188,20 +202,23 @@ class Runner:
         code, line = self.execute(command, env)
         return code == 0, "" if code == 0 else line
 
-    def ask(self, command: list[str], env: dict) -> tuple[bool | None, str]:
+    def ask(self, command: list[str], env: dict, failed: bool = False) -> tuple[bool | None, str]:
         code, line = self.execute(command, env)
+        if code == NOTHING and failed:
+            return True, NO_LOOK
         return {0: True, NO: False}.get(code), line
 
-    def ask_all(self, questions: list[tuple[list[str], dict]]) -> tuple[bool | None, str]:
-        """False as soon as one guard is broken; None if one couldn't answer."""
-        unanswered = None
+    def ask_all(self, questions: list[tuple[list[str], dict]], failed: bool) -> tuple[bool | None, str, bool]:
+        """False as soon as one guard is broken; None if one couldn't answer. And whether one had nothing to look at."""
+        unanswered, blind = None, False
         for command, env in questions:
-            answer, line = self.ask(command, env)
+            answer, line = self.ask(command, env, failed)
             if answer is False:
-                return False, line
+                return False, line, blind
             if answer is None and unanswered is None:
                 unanswered = line
-        return (True, "") if unanswered is None else (None, unanswered)
+            blind |= answer is True and line is NO_LOOK
+        return (True, "", blind) if unanswered is None else (None, unanswered, blind)
 
     def fill(self, command: list[str]) -> list[str]:
         known = {"{python}": sys.executable, "{pullpin}": TOOLS, "{shared}": str(self.shared)}

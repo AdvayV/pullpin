@@ -89,7 +89,7 @@ FIELDS = {
     "service": {"name": text, "command": command, "ready": text, "env": texts},
     "task": {"name": text, "run": command, "check": command, "guards": commands, "what_if": commands, "sealed": switch},
     "removal": {"name": text, "kind": text, "applies_to": names, "proof": command, "proves": names, "prevents": command, "each_use": switch, "variable": text,
-                "algorithm": text, "path": text, "server": text, "tool": text, "how": text, "use": count, "input": text, "most": number, "only": some},
+                "algorithm": text, "path": text, "server": text, "tool": text, "how": text, "use": count, "input": text, "most": number, "least": number, "only": some},
 }
 
 
@@ -220,8 +220,8 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
                 for pair in open_pairs:
                     sides = collect(control[pair[1]]), collect(removed[pair]), works[pair[0]] and pairs[pair][1].is_shown_for(pair[1])
                     finding = judge_random(*sides, looks=len(looks)) if drill.random else judge(*sides)
-                    if look == looks[-1] or settled(finding, pairs[pair][1]):
-                        findings[pair] = with_guard_note(with_bypass_note(finding, pairs[pair][1], sides[1]), pairs[pair][0])
+                    if look == looks[-1] or finding.settled:
+                        findings[pair] = with_blind_note(with_guard_note(with_bypass_note(finding, pairs[pair][1], sides[1]), pairs[pair][0]), sides[1])
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
         except KeyboardInterrupt:  # rounds that are still waiting will find that nothing starts any more
@@ -252,19 +252,20 @@ def single_uses(drill: Drill, runner: Runner, shared: Path) -> dict:
     return pairs
 
 
-def settled(finding: Finding, removal: Removal) -> bool:
-    """Is there no point in running more rounds?"""
-    if removal.prevents:  # a detour may be rare, so stop early only once something this bad was seen
-        return finding.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)
-    return finding.settled
-
-
 def with_bypass_note(finding: Finding, removal: Removal, runs: list) -> Finding:
     if not removal.prevents or finding.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED, Verdict.UNPROVEN, Verdict.UNKNOWN):
         return finding
     silent = sum(seen.bypassed is None for seen in runs)
     note = f"couldn't tell whether it was bypassed in {silent} of {len(runs)} runs" if silent else f"never bypassed in {len(runs)} runs"
     return replace(finding, reason=f"{finding.reason}; {note}")
+
+
+def with_blind_note(finding: Finding, runs: list) -> Finding:
+    """It failed before a guard could see anything. That is fine, but whoever reads "breaks" should know."""
+    blind = sum(seen.blind for seen in runs)
+    if not blind or finding.verdict is Verdict.UNKNOWN:
+        return finding
+    return replace(finding, reason=f"{finding.reason}; in {blind} of {len(runs)} runs a guard had nothing to look at")
 
 
 def with_guard_note(finding: Finding, task: Task) -> Finding:
@@ -275,7 +276,7 @@ def with_guard_note(finding: Finding, task: Task) -> Finding:
 
 
 def look_after(drill: Drill) -> list[int]:
-    """After how many rounds to judge. Random drills stop early once an answer is clear."""
+    """After how many rounds to judge. Random drills stop early only once a protection was surely lost."""
     if not drill.random:
         return [drill.rounds]
     return sorted({max(1, drill.rounds // 4), max(1, drill.rounds // 2), drill.rounds})

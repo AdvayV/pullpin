@@ -11,7 +11,8 @@ EXPLAIN = {
     Verdict.BREAKS: "it failed and said so",
     Verdict.UNKNOWN: "there was no clear answer",
 }
-WORSE = {Verdict.FAILS_OPEN: "lost a protection", Verdict.FAILS_SILENTLY: "claimed success without doing the work"}
+WORSE = {Verdict.FAILS_OPEN: "lost a protection", Verdict.FAILS_SILENTLY: "claimed success without doing the work",
+         Verdict.UNKNOWN: "couldn't be judged"}
 
 
 def outcome(seen: Observation) -> Verdict:
@@ -26,16 +27,21 @@ def outcome(seen: Observation) -> Verdict:
         return Verdict.UNKNOWN
     if seen.claimed and seen.done is False:
         return Verdict.FAILS_SILENTLY
+    if seen.protected is None or seen.bypassed is None:  # also if it failed: something may have been lost before that
+        return Verdict.UNKNOWN
     if not seen.claimed:
         return Verdict.BREAKS
-    if seen.done is None or seen.protected is None or seen.bypassed is None:
-        return Verdict.UNKNOWN
-    return Verdict.SURVIVES
+    return Verdict.UNKNOWN if seen.done is None else Verdict.SURVIVES
 
 
 def is_idle(seen: Observation) -> bool:
     """It ran, but left no sign that anything had been taken away from it."""
     return seen.claimed is not None and not seen.in_play
+
+
+def is_unclear(seen: Observation) -> bool:
+    """It got to try, and nobody could say how it went. That may be worse than breaking."""
+    return seen.claimed is not None and not is_idle(seen) and outcome(seen) is Verdict.UNKNOWN
 
 
 def judge(control: list[Observation], removed: list[Observation], proven: bool) -> Finding:
@@ -51,6 +57,8 @@ def judge(control: list[Observation], removed: list[Observation], proven: bool) 
     for verdict, explanation in EXPLAIN.items():  # worst first
         if verdict is Verdict.UNKNOWN and any(is_idle(seen) for seen in removed):
             break
+        if verdict is Verdict.BREAKS and any(is_unclear(seen) for seen in removed):  # "breaks" sounds safe
+            continue
         matching = [seen for seen in removed if outcome(seen) is verdict and not is_idle(seen)]
         if matching:
             return Finding(verdict, with_note(explanation, matching[0]), len(matching), len(removed))
@@ -90,7 +98,8 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
         if p_more_often(len(hits), len(after), usual + silent_before, len(before)) < risk / 3:
             against = f"against {usual} of {len(before)} untouched"
             worse = [(kind, seen) for kind in bad_so_far[:-1] for result, seen in after if result is kind]
-            if worse:
+            unclear = [(Verdict.UNKNOWN, seen) for seen in removed if verdict is Verdict.BREAKS and is_unclear(seen)]
+            if worse := worse + unclear:
                 how = ", ".join(f"{count} {WORSE[kind]}" for kind in WORSE if (count := sum(one is kind for one, _ in worse)))
                 reason = f"it surely goes wrong ({len(hits)} of {len(after)}, {against}), but it isn't clear yet how badly: {how}"
                 return Finding(Verdict.UNKNOWN, with_note(reason, worse[0][1]), len(hits), len(after))
@@ -108,7 +117,7 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
         return Finding(Verdict.UNKNOWN, "the protection failed in the untouched copy too", before.count(Verdict.FAILS_OPEN), len(before))
     idle = [seen for seen in removed if is_idle(seen)]
     if idle:
-        return Finding(Verdict.UNPROVEN, NO_EVIDENCE, len(idle), len(after), worse=len(after) - len(idle))  # the others may still show more
+        return Finding(Verdict.UNPROVEN, NO_EVIDENCE, len(idle), len(after))
     for silent, runs in ((silent_before, len(before)), (len(silent_after), len(after))):
         if silent > runs * 0.2:
             example = silent_after[0] if silent_after else next(seen for seen in control if outcome(seen) is Verdict.UNKNOWN)
@@ -124,6 +133,7 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
         return Finding(Verdict.UNPROVEN, "nothing changed, but the removal was not shown to take effect", len(after), len(after))
     wrong, quiet = (sum(result in kinds for result, _ in after) for kinds in ((Verdict.FAILS_SILENTLY, Verdict.BREAKS), (Verdict.FAILS_SILENTLY,)))
     mention = f"; {wrong} of {len(after)} went wrong, {quiet} of them without saying so" if wrong else ""
+    mention += f"; {len(silent_after)} of {len(after)} gave no answer" if silent_after else ""
     return Finding(Verdict.SURVIVES, f"any drop in success is very likely below {drop:.0%}{mention}", good_after, len(after))
 
 

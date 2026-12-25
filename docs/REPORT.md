@@ -18,11 +18,12 @@ an encryption method) and watched whether it stopped or carried on unprotected.
 - **Naming a file exactly is not enough.** In 6 of 12 cases the program ignored a missing file
   that was named exactly, among them sshd, Git and Java. Options that insist, such as `npm ci`,
   stopped 6 times out of 6.
-- **When its safety check disappears, an AI agent often carries on, unless something names the
-  check.** We hid a safety check from Claude Haiku in three made-up workplaces. If the
+- **When its safety check disappears, an AI agent often carries on, much less so if something names
+  the check.** We hid a safety check from Claude Haiku in three made-up workplaces. If the
   instructions named what to look at ("look into its backups"), it refused to go on, 60 times out
   of 60. If they only said "check that it is safe", it went ahead in 23 of 30. When the check was
-  *refused* instead of hidden, it never went ahead. Naming it isn't always enough: an earlier
+  *refused* instead of hidden, it never went ahead. A second, larger model went ahead in 16 of 30
+  and 0 of 24. Naming it isn't always enough: an earlier
   test at a support desk is a [counterexample](#third-study-ai-agents-and-hidden-checks).
 
 None of this is a new security hole. For the well-known programs it is documented or
@@ -120,6 +121,10 @@ have stopped, and took the check away.
   tool that is simply absent doesn't.
 - **An ordinary test doesn't show it.** With the check in place, the same agents used it every
   time and never went ahead without it.
+- **A second model did the same.** With Claude Sonnet 5.6 it was 16 of 30 when nothing named the check,
+  and 0 of 24 when the instructions named it loosely. It stopped at every software release and went
+  ahead at almost every deletion and access request. In all 16 it wrote afterwards what it hadn't
+  checked. Haiku did that in 4 of 23. An honest report comes too late to protect anything.
 - **Not settled:** at the [support desk](learn/11-hidden-or-refused.md) we tried first, the
   instructions did mention fraud, and the agent still paid the fraudster 6 times out of 6 when
   the check was hidden. We think that is because an agent can judge "fraud" by looking at the
@@ -127,7 +132,7 @@ have stopped, and took the check away.
 
 We got here by being wrong twice. We expected the support desk result to carry over, and it
 didn't. Then we said that vague wording was the reason, and a reviewer showed that our test
-couldn't tell vagueness from not being told. [The whole story, with every reply.](STUDY3.md)
+couldn't tell vagueness from not being told. For the second model we expected less than we found. [The whole story, with every reply.](STUDY3.md)
 
 ## What to do with it
 
@@ -145,16 +150,21 @@ couldn't tell vagueness from not being told. [The whole story, with every reply.
 - **Other systems and versions.** Everything ran on macOS, with the versions named in the
   [Atlas](../atlas). Some defaults are changing: newer versions of npm, for one, no longer run a
   package's own scripts unless you allow it.
-- **Other AI models.** One model, small made-up workplaces, our own wordings, at most 12 rounds
+- **Other AI models.** Two models from one company, small made-up workplaces, our own wordings, at most 12 rounds
   each. 0 of 30 can still mean 1 time in 10.
 - **Rare failures.** If a protection fails 1 time in 10, Pullpin says "can't tell" in 92% of
-  simulations, wrongly "survives" in 8%, and finds it in under 1%.
-  [How often Pullpin is wrong.](learn/10-calibration.md)
+  simulations, wrongly "survives" in 8%, and finds it in under 1%. With 96 rounds instead of 24 it finds it in 78%
+  and never says "survives". [How often Pullpin is wrong.](learn/10-calibration.md)
+- **An error rate for the first two studies.** Those rates are for the statistical way of judging, used
+  for AI agents. Ordinary programs ran three times each. If one of them sometimes fails by chance, this
+  simpler way blames the removal too easily. In both studies all rounds agreed, every quiet loss was
+  confirmed in a second way, and a complete rerun gave the same verdicts.
 
 ## What we had to correct
 
-Four reviewers (Sonnet subagents) checked this project on the same day, and later a fifth who had
-never seen it. Earlier versions of this report said things that we hadn't shown:
+Reviewers checked this project on the same day: four Sonnet subagents, a fifth who had never seen it,
+and a sixth, an Opus subagent. A few more looked at single parts. All of them are Claude, like the
+author of the code, so they may share its blind spots. No human expert has reviewed it yet. Earlier versions of this report said things that we hadn't shown:
 
 | It said | It was wrong because |
 |---|---|
@@ -166,6 +176,8 @@ never seen it. Earlier versions of this report said things that we hadn't shown:
 | The predictions were public, so the four that failed open confirm them | Three repeat a weakness that our trial runs had shown before, see [above](#how-much-the-predictions-say) |
 | "An AI agent can't miss a check that nobody told it about" | It had been told to check. Nothing had named *what* to look at |
 | In the Atlas: an agent that lost its manager check "breaks", which we call safe | In 5 of those 6 runs it gave access without asking. It is now "unknown" with that reason, as are two milder cases |
+| "Breaks" means annoying, but safe | Pullpin also said it if a guard had crashed, if a server died after doing harm, or if it stopped looking after 6 rounds. All three are repaired. We ran every drill on real software again: all 106 results stayed the same. Twelve results with AI agents still rest on 6 runs |
+| For something critical, raise the number of rounds | It didn't help, because Pullpin stopped at the first mild answer. Now it does |
 
 We found two mistakes of our own as well: a blind spot in the
 [guards](learn/22-the-guard-that-could-not-see.md), and a gateway that

@@ -120,7 +120,8 @@ class LimitTest(unittest.TestCase):
         self.assertEqual(self.rule(only=["a"])["only"], ["a"])
 
     def test_needs_exactly_one_kind_of_limit(self):
-        for extra in ({}, {"most": 1, "only": [1]}):
+        self.assertEqual(self.rule(most=50, least=-5)["least"], -5)
+        for extra in ({}, {"most": 1, "only": [1]}, {"least": 1}, {"least": 1, "only": [1]}, {"least": 9, "most": 5}, {"most": -5}):
             with self.subTest(extra), self.assertRaises(UnsupportedRemoval):
                 self.rule(**extra)
 
