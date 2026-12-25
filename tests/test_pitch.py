@@ -18,7 +18,7 @@ NOT_COUNTED = ("case 3b", "case 19", "case 20")  # an extra case, and two on our
 
 class PitchTest(unittest.TestCase):
     def setUp(self):
-        self.entries = load_all(ROOT / "atlas")
+        self.entries = list({entry["drill"]: entry for entry in load_all(ROOT / "atlas")}.values())  # the newest of each
         self.study = Counter(finding["verdict"] for entry in self.entries if entry["drill"].startswith("case ") and not entry["drill"].startswith(NOT_COUNTED)
                              for finding in entry["findings"])
 

@@ -59,7 +59,7 @@ class Removal:
     self_proving: bool = False
     evidence: str | None = None  # a file that appears in the world once the removal has happened
     proof: list[str] | None = None
-    proves: tuple[str, ...] = ()  # the programs that the proof speaks for; empty if there is only one it could be about
+    proves: tuple[str, ...] = ()  # the programs that the proof speaks for
     prevents: list[str] | None = None  # asks whether the result this should stop stayed away
 
     def covers(self, program: str) -> bool:
@@ -67,7 +67,7 @@ class Removal:
 
     def is_shown_for(self, task: str) -> bool:
         """Does the proof show that this task feels the removal? If the task keeps everything, a server of its must feel it."""
-        if self.self_proving or not self.proves:
+        if self.self_proving:
             return True
         return task in self.proves if self.covers(task) else any(map(self.covers, self.proves))
 

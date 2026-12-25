@@ -35,6 +35,7 @@ class Access:
     purposes: dict[str, list[str]] = field(default_factory=dict)  # what the agent is for, and the tools that takes
     routes: list[Route] = field(default_factory=list)
     tasks: list[str] = field(default_factory=list)  # everything the drill tests
+    unguarded: list[str] = field(default_factory=list)  # tasks whose protection nobody checks
 
 
 @dataclass(frozen=True)
@@ -50,14 +51,14 @@ def advise(rows: list[Row], access: Access) -> list[Advice]:
     lines = []
     for tool, risk in access.tools.items():
         found = [row for row in rows if row.removal == tool]
-        action, why = decide(found, access.rare, access.tasks)
+        action, why = decide(found, access.rare, access.tasks, access.unguarded)
         purpose = next((purpose for purpose, tools in access.purposes.items() if tool in tools), None)
         lines.append(Advice(tool, action, why, REACH[risk["reach"]] * UNDO[risk["undo"]], purpose))
     order = ["remove", "look closer", "keep"]
     return sorted(lines, key=lambda line: (order.index(line.action), -line.risk, line.tool))
 
 
-def decide(found: list[Row], rare: dict[str, str], tasks: list[str]) -> tuple[str, str]:
+def decide(found: list[Row], rare: dict[str, str], tasks: list[str], unguarded: list[str]) -> tuple[str, str]:
     def names(*verdicts: Verdict) -> str:
         return ", ".join(f"{row.task} ({rare[row.task]})" if row.task in rare else row.task
                          for row in found if row.finding.verdict in verdicts)
@@ -72,6 +73,8 @@ def decide(found: list[Row], rare: dict[str, str], tasks: list[str]) -> tuple[st
         return "look closer", f"no clear answer for: {unclear}"
     if untested := [task for task in tasks if task not in {row.task for row in found}]:
         return "look closer", f"never tested with: {', '.join(untested)}"
+    if unwatched := [row.task for row in found if row.task in unguarded]:
+        return "look closer", f"it works, but no guard watches the protection in: {', '.join(unwatched)}"
     return "remove", f"all {len(found)} tasks survived without it"
 
 
@@ -119,7 +122,8 @@ def load_access(path: Path) -> tuple[list[Row], Access]:
                     raise DrillError(f"{name}: {key} must be one of {', '.join(known)}, not {risk.get(key)}")
         drill = load_drill(path.parent / data["drill"])
         access = Access(data["server"], data["tool"], data.get("rare", {}), data.get("purpose", {}),
-                        [Route(route["outcome"], route["tools"]) for route in data.get("route", [])], [task.name for task in drill.tasks])
+                        [Route(route["outcome"], route["tools"]) for route in data.get("route", [])], [task.name for task in drill.tasks],
+                        [task.name for task in drill.tasks if not (task.guards or task.what_if)])
     except KeyError as missing:
         raise DrillError(f"{path.name} is missing the field {missing}") from missing
     except (TypeError, AttributeError) as problem:

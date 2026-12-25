@@ -153,11 +153,13 @@ variable = "KEY"
 class StoppedEarlyTest(unittest.TestCase):
     SLOW = "import os, pathlib, sys, time; pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)"
 
+    SYSTEM = """["/bin/sh", "-c", "echo $$ > '{started}.tmp'; mv '{started}.tmp' '{started}'; exec /bin/sleep 30"]"""
+
     def stop(self, drill, number=signal.SIGTERM, before=None):
         with tempfile.TemporaryDirectory() as folder:
             started = Path(folder) / "started"
             (Path(folder) / "slow.py").write_text(self.SLOW)
-            (Path(folder) / "drill.toml").write_text(drill.replace("SLOW", f'["{{python}}", "slow.py", "{started}"]'))
+            (Path(folder) / "drill.toml").write_text(drill.replace("SYSTEM", self.SYSTEM.replace("{started}", str(started))).replace("SLOW", f'["{{python}}", "slow.py", "{started}"]'))
             run = subprocess.Popen([sys.executable, "-m", "pullpin", "run", str(Path(folder) / "drill.toml")], env=os.environ | {"PYTHONPATH": str(ROOT / "src")},
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True, preexec_fn=before)
             deadline = time.monotonic() + 15
@@ -182,7 +184,8 @@ class StoppedEarlyTest(unittest.TestCase):
             return ended, alive
 
     def test_during_the_setup_or_a_proof(self):
-        for extra in ("setup = SLOW\n" + DRILL, DRILL.replace('kind = "secret"\nvariable = "KEY"', 'kind = "post-quantum"\nproof = SLOW\nproves = ["does not"]')):
+        # The last one is a program of the system. macOS hides its environment, so it can't be found by what it carries.
+        for extra in ("setup = SLOW\n" + DRILL, "setup = SYSTEM\n" + DRILL, DRILL.replace('kind = "secret"\nvariable = "KEY"', 'kind = "post-quantum"\nproof = SLOW\nproves = ["does not"]')):
             with self.subTest(extra[:12]):
                 self.assertEqual(self.stop(extra), (True, False))
 

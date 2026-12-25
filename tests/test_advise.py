@@ -17,8 +17,8 @@ def rows(**tools):
     return [Row(tool, task, Finding(verdict, "", 3, 3)) for tool, seen in tools.items() for task, verdict in seen]
 
 
-def access(tools, rare=(), purposes=None, routes=()):
-    return Access(server="desk", tools=tools, rare=dict(rare), purposes=purposes or {}, routes=list(routes))
+def access(tools, rare=(), purposes=None, routes=(), unguarded=()):
+    return Access(server="desk", tools=tools, rare=dict(rare), purposes=purposes or {}, routes=list(routes), unguarded=list(unguarded))
 
 
 ONE, ALL = {"reach": "one", "undo": "yes"}, {"reach": "all", "undo": "no"}
@@ -56,6 +56,10 @@ class AdviceTest(unittest.TestCase):
         line = {one.tool: one for one in advise(found, Access("desk", {"export": ALL}, tasks=["daily", "yearly audit"]))}["export"]
         self.assertEqual(line.action, "look closer")
         self.assertIn("yearly audit", line.why)
+
+    def test_a_task_whose_protection_nobody_checks_is_doubt_too(self):
+        lines = advise(rows(export=[("daily", SURVIVES), ("weekly", SURVIVES)]), access({"export": ALL}, unguarded=["weekly"]))
+        self.assertEqual((lines[0].action, lines[0].why), ("look closer", "it works, but no guard watches the protection in: weekly"))
 
     def test_the_riskiest_suggestion_comes_first(self):
         safe = [("daily", SURVIVES)]

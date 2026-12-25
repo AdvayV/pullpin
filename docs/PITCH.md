@@ -46,7 +46,8 @@ AI agents have their own version of this. I gave Claude Haiku three jobs, each w
 check: deleting a database, releasing software, granting access. Then I hid the check. If the
 instructions named what to look at, even loosely, the agent refused to go on, sixty times out of
 sixty. If they only said "check that it is safe", it went ahead in twenty-three of thirty. And when
-the check was refused instead of hidden, it never went ahead. With the check in place all of them behave, so an ordinary test
+the check was refused instead of hidden, it never went ahead. Naming isn't a guarantee: in an earlier
+test I said "check it for fraud", and the agent still paid the fraudster, six times out of six. With the check in place all of them behave, so an ordinary test
 shows nothing. I was wrong twice on the way here, and that is in the write-up.
 
 **7. From finding out to taking it away**

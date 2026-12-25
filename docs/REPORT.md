@@ -22,7 +22,8 @@ an encryption method) and watched whether it stopped or carried on unprotected.
   check.** We hid a safety check from Claude Haiku in three made-up workplaces. If the
   instructions named what to look at ("look into its backups"), it refused to go on, 60 times out
   of 60. If they only said "check that it is safe", it went ahead in 23 of 30. When the check was
-  *refused* instead of hidden, it never went ahead.
+  *refused* instead of hidden, it never went ahead. Naming it isn't always enough: an earlier
+  test at a support desk is a [counterexample](#third-study-ai-agents-and-hidden-checks).
 
 None of this is a new security hole. For the well-known programs it is documented or
 deliberate behaviour. Most print nothing. Some leave a hint: SSH says that it added a new

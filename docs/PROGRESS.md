@@ -23,7 +23,7 @@ All phases of the [plan](MASTER_PLAN.md) are built, except what needs a decision
 |---|---|
 | Next package | None after 10.14. Everything left needs a decision from the user, see "Questions waiting for the user" |
 | Unfinished work | none |
-| Tests | 428 passing, and all 188 planted mistakes caught (tests for programs that aren't installed are skipped) |
+| Tests | 430 passing, and all 190 planted mistakes caught (tests for programs that aren't installed are skipped) |
 
 ## Done
 

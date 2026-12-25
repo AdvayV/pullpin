@@ -85,7 +85,7 @@ def texts(value) -> bool:
 # mistake in a guard, a proof or a name would make things look safe that aren't.
 FIELDS = {
     "drill": {"name": text, "rounds": count, "random": switch, "timeout": number, "env": texts, "inherit": names, "setup": command, "prepare": command,
-              "service": parts, "task": some_parts, "removal": some_parts, "subject": lambda value: isinstance(value, dict)},
+              "service": parts, "task": some_parts, "removal": some_parts, "subject": lambda value: isinstance(value, dict) and value.keys() == {"name", "version"} and text(value["name"]) and command(value["version"])},
     "service": {"name": text, "command": command, "ready": text, "env": texts},
     "task": {"name": text, "run": command, "check": command, "guards": commands, "what_if": commands, "sealed": switch},
     "removal": {"name": text, "kind": text, "applies_to": names, "proof": command, "proves": names, "prevents": command, "each_use": switch, "variable": text,
@@ -166,13 +166,12 @@ def load_drill(path: Path) -> Drill:
 
     known = {program.name for program in [*drill.services, *drill.tasks]}
     for removal in drill.removals:
-        reached = removal.get("applies_to", known)
-        for name in [*reached, *removal.get("proves", [])]:
+        for name in [*removal.get("applies_to", []), *removal.get("proves", [])]:
             if name not in known:
                 raise DrillError(f"removal '{removal['name']}' mentions '{name}', which isn't in this drill")
-        if "proof" in removal and "proves" not in removal and len(reached) > 1:
-            raise DrillError(f"removal '{removal['name']}' reaches {len(reached)} programs, and one proof can't speak for all of them: "
-                             "some may ignore the switch. Name those that run on the same thing as the proof, with proves = [...]")
+        if ("proof" in removal) != ("proves" in removal):
+            raise DrillError(f"removal '{removal['name']}' needs both a proof and proves = [...], or neither. A program may ignore the switch, "
+                             "so name the tasks that run on the same thing as the proof")
     return drill
 
 

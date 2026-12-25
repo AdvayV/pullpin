@@ -1263,8 +1263,8 @@ tests = ["test_drill"]
 [[breakage]]
 name = "drill: nobody has to say what a proof is about"
 file = "src/pullpin/drill.py"
-find = "\"proves\" not in removal and len(reached) > 1:"
-replace = "\"proves\" not in removal and False:"
+find = "if (\"proof\" in removal) != (\"proves\" in removal):"
+replace = "if False:"
 tests = ["test_drill"]
 
 [[breakage]]
@@ -1322,3 +1322,10 @@ file = "src/pullpin/runner.py"
 find = "        stop_strays(f\"PULLPIN_SHARED={shared}\", 5)\n"
 replace = ""
 tests = ["test_drill"]
+
+[[breakage]]
+name = "advise: a protection that nobody checks counts as fine"
+file = "src/pullpin/advise.py"
+find = "if unwatched := [row.task for row in found if row.task in unguarded]:"
+replace = "if unwatched := []:"
+tests = ["test_advise"]

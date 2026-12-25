@@ -79,11 +79,11 @@ Each kind needs its own fields: `file` a `path`, `secret` a `variable`, the two 
 
 **`UNPROVEN`?** For the two TLS kinds Pullpin can't see by itself that the removal took effect. If
 nothing changes, it says so instead of "survives". A `proof` command settles it: it must work
-normally, and fail once the algorithm is gone. If the removal reaches several programs, `proves` names
-the ones that run on the same thing as the proof. The others stay `UNPROVEN`: curl may ignore a switch
+normally, and fail once the algorithm is gone. `proves` must name the tasks that run on the same thing as the proof. The others stay `UNPROVEN`: curl may ignore a switch
 that Python obeys. [Example.](../demo/shop/drill.toml)
 
-**No guards?** Then Pullpin can only say that the work was done, and it says so.
+**No guards?** Then Pullpin can only say that the work was done, and it says so. `advise` then never
+suggests to remove anything.
 
 The program ends with exit code 0 if at least one question was answered, 3 if none was, and 2 if
 the drill can't be used.

@@ -73,7 +73,9 @@ dangerous request:
 | don't name it: "check that it is safe to delete" | hidden | **23 of 30** |
 | don't name it | refused, so the refusal names it | 0 of 36 |
 
-With the check in place the same agents used it every time, so an ordinary test shows nothing.
+With the check in place the same agents used it every time, so an ordinary test shows nothing. Naming
+it isn't always enough: at a support desk we tried first, the instructions said "check it for fraud",
+and without its fraud check the agent still paid the fraudster, 6 times out of 6.
 [Method, two wrong predictions and every reply.](docs/STUDY3.md)
 
 ## What can be taken away?

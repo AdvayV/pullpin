@@ -6,7 +6,8 @@ and `git diff p1.3 p1.4` shows what changed between two.
 ## p10.14 · 25 December 2026 · The fifth reviewer
 - Judge: no milder verdict while some runs were worse. Three published results changed from "breaks"
   to "unknown", with the old text kept in the record. "Survives" mentions the runs that went wrong.
-- Drills: a proof names the programs it speaks for (`proves`). A missing field is named instead of
+- Drills: a proof must name the programs it speaks for (`proves`). `advise` doesn't suggest removing
+  something if a task has no guard. A missing field is named instead of
   crashing. Without a guard, "survives" says that nobody looked at the protection.
 - Gateway: waiting actions are limited in size as well as number. After a stop, that tool needs an
   approval each time. An approval covers what the action was based on, and the person sees it. A

@@ -189,8 +189,12 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
         for wrong in ("proof = []", 'proves = ["someone else"]'):
             with self.assertRaises(DrillError):
                 self.verdicts(text.replace(proof if wrong.startswith("proof ") else 'proves = ["does not"]', wrong))
-        alone = text.replace('proves = ["does not"]', 'applies_to = ["does not"]')  # then there is nobody else it could be about
+        alone = text.replace("proves =", 'applies_to = ["does not"]\nproves =')
         self.assertEqual(self.verdicts(alone), {"does not": Verdict.SURVIVES})
+        with self.assertRaisesRegex(DrillError, "proves"):  # with one program it is just as easy to prove something about another
+            self.verdicts(alone.replace('proves = ["does not"]', ""))
+        with self.assertRaisesRegex(DrillError, "proof"):
+            self.verdicts(alone.replace(proof, ""))
 
     def test_a_proof_for_a_server_speaks_for_the_tasks_that_keep_everything(self):
         proof = """proof = ["{python}", "-c", "import os, sys; sys.exit('OPENSSL_CONF' in os.environ)"]\nproves = ["server"]"""
@@ -217,6 +221,9 @@ ready = "up"
                                 ('kind = "secret"\nvariable = "KEY"', 'kind = "tls-signature"', "algorithm")):
             with self.subTest(new or f"no {words}"), self.assertRaisesRegex(DrillError, f"the key.*{words}"):
                 self.verdicts(DRILL.replace(old, new))
+        for wrong in ('subject = { name = "x" }', 'subject = { version = ["true"] }', 'subject = { name = "x", version = "1.0" }'):
+            with self.subTest(wrong), self.assertRaisesRegex(DrillError, "subject"):
+                load_drill(self.write(f"{wrong}\n{DRILL}"))
         for wrong in ('task = [1]\nremoval = [{ name = "k", kind = "secret", variable = "KEY" }]', 'task = "x"', "task = []"):
             with self.subTest(wrong), self.assertRaises(DrillError):
                 load_drill(self.write(f'name = "x"\n{wrong}'))
