@@ -1,6 +1,7 @@
 // Attacks that worked once. A reviewer (a Sonnet subagent) found them on 25 December 2026.
 // Each test says what should hold.
 import { afterEach, expect, test } from "vitest";
+import { readConfig } from "../src/config";
 import { APPROVER, gateway, REAL_KEY, sha } from "./gateway";
 
 const open: { stop(): Promise<void> }[] = [];
@@ -10,7 +11,15 @@ const start = async (...options: Parameters<typeof gateway>) => {
   return one;
 };
 afterEach(async () => { await Promise.all(open.splice(0).map((one) => one.stop())); });
-const records = async (one: any) => (await one.ask("/records/support", undefined, APPROVER)).json;
+const records = async (one: any) => { // all pages
+  const all: any[] = [];
+  for (let path: string | undefined = "/records/support"; path;) {
+    const page = (await one.ask(path, undefined, APPROVER)).json;
+    path = page.at(-1)?.more;
+    all.push(...(path ? page.slice(0, -1) : page));
+  }
+  return all;
+};
 const raw = (args: string, tool = "refund") => `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"${tool}","arguments":${args}}}`;
 const limit = { rules: [{ server: "desk", tool: "refund", how: "limited", input: "amount", most: 50 }] };
 
@@ -157,6 +166,10 @@ test("an agent can't make its records unreadable by writing a lot", async () => 
   let n = 0;
   for (; n < 400; n++) expect((await one.call("refund", { blob, n })).status).toBe(200);
   const read = await one.ask("/records/support", undefined, APPROVER);
+  expect(read.text.length).toBeLessThan(1_400_000); // one page, and it says where to read on
+  const all = await records(one);
+  expect(all.map((entry) => entry.number)).toEqual(Array.from({ length: 400 }, (_, at) => at + 1));
+  expect((await one.ask("/records/support?after=x", undefined, APPROVER)).status).toBe(400);
   const receipt = await one.ask("/receipt/support", undefined, APPROVER);
   const still = await one.call("read_order", { order: "1" });
   expect.soft(read.status).toBe(200);
@@ -518,4 +531,90 @@ test("the number of a message is a number or a short text, not a way to send som
   for (const id of ['{"amount":900}', "[1]", "true", "1.5", `"${"x".repeat(101)}"`]) expect((await ask(id)).json.error.code, id).toBe(-32600);
   expect(one.seen).toEqual([]);
   for (const id of ["7", '"abc-7"', "null"]) expect((await ask(id)).status, id).toBe(200);
+});
+
+// --- the last round: six Opus subagents at once ----------------------------------------------------
+
+const wait = (seconds: number) => new Promise((later) => setTimeout(later, seconds * 1000));
+const approve = async (one: any, tool: string) => {
+  const waiting = (await pending(one)).find((action: any) => action.tool === tool && action.waitsFor === "approval");
+  expect((await one.ask("/approve", { agent: "support", action: waiting.action }, APPROVER)).status).toBe(200);
+};
+const both = { approval: [{ server: "desk", tool: "refund" }], delay: [{ server: "desk", tool: "refund", seconds: 0.5 }, { server: "desk", tool: "email", seconds: 60 }] };
+
+test("asking again and again doesn't keep an approval alive", async () => {
+  const one = await start(both, undefined, { minutes: 0.01 }); // 0.6 seconds, and once the delay on top
+  await one.call("refund", { amount: 5 });
+  await approve(one, "refund");
+  for (let round = 0; round < 3; round++) { // each flood pushes the refund's wait off the list, so it starts again
+    await one.call("refund", { amount: 5 });
+    await Promise.all(Array.from({ length: 101 }, (_, n) => one.call("email", { n, round })));
+    await wait(0.3);
+  }
+  await one.call("refund", { amount: 5 });
+  await wait(0.6);
+  expect((await one.call("refund", { amount: 5 })).json.result.isError).toBe(true);
+  expect(one.seen).toEqual([]);
+}, 30_000);
+
+test("a new approval starts a new delay, so a person has time to stop it", async () => {
+  const one = await start(both, undefined, { minutes: 0.001 });
+  await one.call("refund", { amount: 5 });
+  await approve(one, "refund");
+  expect(said(await one.call("refund", { amount: 5 }))).toContain("must wait");
+  await wait(0.8); // the approval has run out, and the wait is over
+  await one.call("refund", { amount: 5 });
+  await approve(one, "refund");
+  expect(said(await one.call("refund", { amount: 5 }))).toContain("must wait");
+  expect(one.seen).toEqual([]);
+});
+
+test("a tool that comes back starts its delays again", async () => {
+  const one = await start({ delay: [{ server: "desk", tool: "refund", seconds: 0.3 }] });
+  await one.call("refund", { amount: 5 });
+  await one.ask("/remove", { agent: "support", rule: { server: "desk", tool: "refund", how: "refused" } }, APPROVER);
+  await wait(0.4);
+  await one.ask("/restore", { agent: "support", server: "desk", tool: "refund" }, APPROVER);
+  expect(said(await one.call("refund", { amount: 5 }))).toContain("must wait");
+  expect(one.seen).toEqual([]);
+});
+
+test("a stop also ends the approvals given before", async () => {
+  const one = await start(both);
+  await one.call("refund", { amount: 5 });
+  await approve(one, "refund");
+  await one.call("refund", { amount: 5 });
+  const waiting = (await pending(one)).find((action: any) => action.waitsFor === "delay");
+  await one.ask("/veto", { agent: "support", action: waiting.action }, APPROVER);
+  await one.ask("/restore", { agent: "support", server: "desk", tool: "refund" }, APPROVER);
+  expect(said(await one.call("refund", { amount: 5 }))).toContain("needs approval");
+});
+
+test("the list says which actions need a yes, and which happen unless someone stops them", async () => {
+  const one = await start({ approval: [{ server: "desk", tool: "refund" }], delay: [{ server: "desk", tool: "email", seconds: 60 }] });
+  await one.call("refund", { amount: 5 });
+  await one.call("email", { to: "all" });
+  const list = await pending(one);
+  expect(Object.fromEntries(list.map((action: any) => [action.tool, action.waitsFor]))).toEqual({ refund: "approval", email: "delay" });
+  const ready = list.find((action: any) => action.tool === "email").ready;
+  expect(ready).toBeGreaterThan(Date.now() + 50_000);
+});
+
+test("settings that validate must mean what they seem to", async () => {
+  const web = (allow: unknown) => ({ servers: { desk: { url: "https://desk.example/mcp", secret: "DESK_KEY" }, orders: { url: "https://orders.example/api", secret: "DESK_KEY", allow } } });
+  for (const allow of ["", false, 0, null, "GET /orders/", [1], ["GET orders/"], ["/orders/"]]) {
+    expect(() => readConfig(JSON.stringify({ ...web(allow), agents: {}, approvers: {}, approvalMinutes: 1 })), JSON.stringify(allow)).toThrow("allow");
+  }
+  readConfig(JSON.stringify({ ...web(["GET /orders/", "POST /refunds"]), agents: {}, approvers: {}, approvalMinutes: 1 }));
+  const agent = (n: number, budget: number) => ({ standIn: sha(`${n}`), servers: ["desk"], group: "team", prices: { refund: 1 }, budget });
+  expect(() => readConfig(JSON.stringify({ ...web([]), agents: { a: agent(1, 5), b: agent(2, 500) }, approvers: {}, approvalMinutes: 1 }))).toThrow("budget");
+});
+
+test("headers that go along can't carry much", async () => {
+  const one = await start();
+  const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+  for (const header of ["mcp-session-id", "mcp-protocol-version"]) expect((await one.ask("/mcp/desk", list, undefined, "POST", { [header]: "x".repeat(300) })).status).toBe(400);
+  expect((await one.ask("/http/orders/refunds", { a: 1 }, undefined, "POST", { "content-type": `application/json; note=${"x".repeat(300)}` })).status).toBe(400);
+  expect(one.seen).toEqual([]);
+  expect((await one.ask("/mcp/desk", list, undefined, "POST", { "mcp-session-id": "7f3a-41" })).status).toBe(200);
 });

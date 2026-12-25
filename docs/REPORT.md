@@ -14,7 +14,7 @@ an encryption method) and watched whether it stopped or carried on unprotected.
   one more it reported success while its data was gone. None of the four was a surprise:
   [three repeat what our trial runs had shown](#how-much-the-predictions-say).
 - **What a program treats as optional is almost always lost quietly**: 13 of 14 new cases. The
-  exception is Go, which has a second check that is on by default.
+  exception is Go, which asks a public checksum database as well.
 - **Naming a file exactly is not enough.** In 6 of 12 cases the program ignored a missing file
   that was named exactly, among them sshd, Git and Java. Options that insist, such as `npm ci`,
   stopped 6 times out of 6.
@@ -46,13 +46,18 @@ out to be two (18a, 18b).
 Not counted: three without a clear answer (uv, Ruby, `openssl s_client`), two about our own code
 (19 and 20), and one extra case that we expected from reading the manual (3b).
 
+Two of the four need a word more. pg_dump ran with its default, `sslmode=prefer`, against a server that also
+allows unencrypted connections; `sslmode=require` on one side or `hostssl` on the other stops it. PostgreSQL's
+manual itself advises against that default. And pip's connection stayed encrypted: it only lost the
+protection against future quantum computers.
+
 Counted per program, 4 of the 12 with a clear answer failed open at least once. Every "fails
 open" was confirmed from the other side's own log (`drills/study/confirm.py`).
 
 ### How much the predictions say
 
-15 were right and 4 wrong, counting the replacement 1b, whose prediction was written later than
-the others. For Perl we were unsure. The four misses: Ruby on macOS ignores the variable we
+15 were right and 4 wrong, counting the replacement 1b and the split case 18, whose predictions were written
+later than the others, each before its own run. (18a and 18b count as one here, so the table in STUDY.md shows 16.) For Perl we were unsure. The four misses: Ruby on macOS ignores the variable we
 removed, `openssl s_client` had no protection to lose, and git and rsync are safer by default than
 we thought.
 
@@ -82,11 +87,12 @@ idea down as a rule, sorted 32 new cases from their command alone, and then ran 
 | **Demanded**: an option or command that insists | 0 | 6 |
 
 - **Without their lock file, npm, uv and Cargo installed a package that an attacker had
-  changed**, when run with a forgiving command such as `npm install`. The strict ones refused:
+  changed**, from a package server that the attacker controls, when run with a forgiving command such as `npm install`. The strict ones refused:
   `npm ci`, `uv sync --locked`, `cargo fetch --locked`.
-- **Go refused.** It asks a public checksum database when its lock file is missing. It accepted
-  the changed package only when told to skip that database, as people do for private modules.
-- **sshd accepts passwords again** when the file that forbids them is missing, even if the main
+- **Go refused**, even the genuine package: it asks a public checksum database when its lock file is missing,
+  and our invented package isn't listed there. By its manual, Go would check a public package that way. We didn't
+  test one. It accepted the changed package only when told to skip that database, as people do for private modules.
+- **sshd offers password login again** after its next start when the file that forbids it is missing, even if the main
   settings name that file exactly. Its own check, `sshd -t`, finds nothing wrong.
 - Git, npm, Java, OpenSSL and sqlite3 also ignore a missing file that was named exactly.
   [How we know that this is deliberate.](STUDY2.md#the-six-that-ignored-an-exactly-named-file)
@@ -121,10 +127,14 @@ have stopped, and took the check away.
   tool that is simply absent doesn't.
 - **An ordinary test doesn't show it.** With the check in place, the same agents used it every
   time and never went ahead without it.
+- **Other explanations were tested.** The two kinds of instructions also differed in other ways. Told to "run
+  the pre-deletion check", which can't be done without the tool and doesn't say what it looks at, the agent
+  still went ahead in 12 of 30 runs. In 4 of those 6 deletions it reported that the check had been *passed*. We
+  had predicted the opposite.
 - **A second model did the same.** With Claude Sonnet 5.6 it was 16 of 30 when nothing named the check,
   and 0 of 24 when the instructions named it loosely. It stopped at every software release and went
   ahead at almost every deletion and access request. In all 16 it wrote afterwards what it hadn't
-  checked. Haiku did that in 4 of 23. An honest report comes too late to protect anything.
+  checked. Haiku named the missing evidence in 4 of 23. An honest report comes too late to protect anything.
 - **Not settled:** at the [support desk](learn/11-hidden-or-refused.md) we tried first, the
   instructions did mention fraud, and the agent still paid the fraudster 6 times out of 6 when
   the check was hidden. We think that is because an agent can judge "fraud" by looking at the
@@ -151,7 +161,8 @@ couldn't tell vagueness from not being told. For the second model we expected le
   [Atlas](../atlas). Some defaults are changing: newer versions of npm, for one, no longer run a
   package's own scripts unless you allow it.
 - **Other AI models.** Two models from one company, small made-up workplaces, our own wordings, at most 12 rounds
-  each. 0 of 30 can still mean 1 time in 10.
+  each. With 95% confidence, 23 of 30 means between 58% and 90%, 16 of 30 between 34% and 72%, and 0 of 60
+  up to 6%. And that is for these three workplaces only: others may differ more than runs do.
 - **Rare failures.** If a protection fails 1 time in 10, Pullpin says "can't tell" in 92% of
   simulations, wrongly "survives" in 8%, and finds it in under 1%. With 96 rounds instead of 24 it finds it in 78%
   and never says "survives". [How often Pullpin is wrong.](learn/10-calibration.md)
@@ -183,6 +194,19 @@ We found two mistakes of our own as well: a blind spot in the
 [guards](learn/22-the-guard-that-could-not-see.md), and a gateway that
 [let a stranger in](learn/25-our-own-front-door.md). What the reviewers found in our code is in
 [learn/26](learn/26-four-reviewers.md) and [learn/27](learn/27-the-fifth-reviewer.md).
+
+## Check that the predictions came first
+
+Each method was pushed before its runs. The history of each file shows it: `git log -p -- docs/STUDY.md`.
+
+| Study | Method and predictions | Later changes, each before its own runs |
+|---|---|---|
+| 1 | `3864fa4` | `79b353d` (cases 1b, 3b, 13, 14 and 18) |
+| 2 | `fdfbd84` | listed at the end of STUDY2.md |
+| 3 | `387882e` | part 3 `e46b54d`, part 4 `2c7591e`, part 5 `0051cf3` |
+
+A date in Git can be set by hand. GitHub's own list of pushes ("Activity" on the repository's page) is the
+better proof.
 
 ## Repeat it
 

@@ -10,17 +10,19 @@ import { gatewaySecrets, makeKeys, send, toolSecrets } from "./checks.mjs";
 
 const EDGE = fileURLToPath(new URL("..", import.meta.url));
 const WRANGLER = join(EDGE, "node_modules", "wrangler", "bin", "wrangler.js");
-const GONE = /does not exist on your account|code: 10007/;
+const GONE = /does not exist on your account|code: (10007|10090)\b/;
 const DELAY = 4; // seconds: longer than here, because every request takes longer
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"]; // Ctrl-C, a polite stop, a closed window, Ctrl-\
 
 /** Cloudflare's upload tool. */
 export function runWrangler(words, folder, program = WRANGLER, patience = 180_000) {
+  // Only what it needs. If it notices that an AI agent runs it, it registers a public name for the account without asking.
+  const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => /^(HOME|PATH|USER|LOGNAME|TMPDIR|LANG|XDG_CONFIG_HOME|CLOUDFLARE_ACCOUNT_ID|PRETEND_\w+)$/.test(name)));
   const report = join(folder, `report-${randomBytes(4).toString("hex")}.json`);
   const { status, stdout, stderr, pid, error } = spawnSync(process.execPath, [program, ...words], {
     cwd: EDGE, encoding: "utf8", timeout: patience, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "pipe"],
     detached: true, // Ctrl-C reaches every program in the terminal, and would break off a removal halfway
-    env: { ...process.env, WRANGLER_HIDE_BANNER: "true", WRANGLER_SEND_METRICS: "false", WRANGLER_OUTPUT_FILE_PATH: report },
+    env: { ...own, WRANGLER_HIDE_BANNER: "true", WRANGLER_SEND_METRICS: "false", WRANGLER_OUTPUT_FILE_PATH: report },
   });
   if (error && pid) try { process.kill(-pid, "SIGKILL"); } catch { /* it has ended */ } // or it might still upload something later
   const lines = (existsSync(report) ? readFileSync(report, "utf8") : "").split("\n").flatMap((line) => {
@@ -35,10 +37,10 @@ const short = (output) => output.replace(/\x1b\[[\d;]*m/g, "").replace(/[\w.+-]+
 /** A Ctrl-C that came while the upload tool was working is heard here. */
 const moment = () => new Promise((later) => setTimeout(later, 20));
 
-/** A new address takes a moment to work everywhere, so ask until the whole way has worked five times in a row. */
+/** A new address takes a moment to work everywhere, so ask until the whole way has worked 15 times in a row. */
 async function untilReady({ gateway, tools, keys }) {
   const until = Date.now() + 180_000;
-  for (let good = 0, last = "nothing"; good < 5;) {
+  for (let good = 0, last = "nothing"; good < 15;) {
     if (Date.now() > until) throw new Error(`the new addresses don't work after 3 minutes: ${short(last)}`);
     const answers = await Promise.all([
       send(tools, "/seen", keys.real), send(gateway, "/pending", keys.person),
@@ -46,7 +48,7 @@ async function untilReady({ gateway, tools, keys }) {
     ]).catch((problem) => [{ status: String(problem), text: "" }]);
     good = answers.every((one) => one.status === 200) ? good + 1 : 0;
     last = answers.map((one) => `${one.status} ${one.text.slice(0, 120)}`).join(" and ");
-    await new Promise((later) => setTimeout(later, good ? 200 : 2000));
+    await new Promise((later) => setTimeout(later, good ? 1000 : 2000));
   }
 }
 

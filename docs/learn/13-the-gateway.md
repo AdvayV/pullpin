@@ -40,7 +40,11 @@ messages, and agents approving themselves.
 **How we know it doesn't change behaviour.** The support desk runs twice, with and without
 the gateway, and the verdicts must be identical.
 
-**What it doesn't do yet.** Only actions are recorded: tool calls and web requests. Asking for the
+**What a person sees.** `/pending` lists what waits, and says for each action whether it needs a yes
+(`"waitsFor": "approval"`) or happens unless someone stops it (`"delay"`, with the time). `/records/AGENT` gives one
+page at a time, and its last item says where to read on.
+
+**What it doesn't do yet.** Prices and budgets count tool calls, not web requests. Only actions are recorded: tool calls and web requests. Asking for the
 list of tools isn't. It keeps the real key out of answers that repeat it by accident, but a server
 that wants to give its key away always can. It has run on one computer
 only, never on Cloudflare's network ([the test for that is ready](28-ready-for-the-real-network.md)). It can't stop an agent that has another way to reach

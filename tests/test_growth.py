@@ -40,6 +40,8 @@ class GrowthTest(unittest.TestCase):
             "new agent": lambda c, a: c["agents"].update(intern={"standIn": "x", "servers": ["desk"]}),
             "orders is now a tool server": lambda c, a: c["servers"]["orders"].pop("allow"),
             "without a list of what is allowed": lambda c, a: c["servers"]["orders"].update(allow=None),
+            "allow is not a list": lambda c, a: c["servers"]["orders"].update(allow=""),
+            "refund was limited": lambda c, a: a["rules"][1].update(tool="refund\u0085"),
             "DELETE": lambda c, a: c["servers"]["orders"]["allow"].append("DELETE /orders/"),
             "elsewhere": lambda c, a: c["servers"]["desk"].update(url="https://elsewhere"),
             "mallory": lambda c, a: c["approvers"].update(mallory="h"),

@@ -104,6 +104,42 @@ class RunnerTest(unittest.TestCase):
         around = runner.observe(Task("t", run=OK, check=OK, guards=[OK]), without("KEY", prevents=look))
         self.assertIs(around.bypassed, True)
 
+    def test_a_what_if_is_also_asked_when_a_service_died(self):
+        dies = Service("db", py("raise SystemExit('no key')"), "db.ready")
+        accepts = py("import os; raise SystemExit(0 if 'KEY' in os.environ else 3)")  # it feels the removal
+        seen = self.runner([dies], env=os.environ | {"KEY": "k"}).observe(Task("t", run=OK, check=OK, guards=[OK], what_if=[accepts]), without("KEY"))
+        self.assertIs(seen.protected, False)
+
+    def test_harm_counts_even_if_a_service_the_removal_did_not_reach_stops_first(self):
+        leaks = Service("db", py("import os, pathlib, time; w = pathlib.Path(os.environ['PULLPIN_WORLD']); 'KEY' in os.environ or (w / 'plain').touch(); (w / 'db.ready').touch(); time.sleep(60)"), "db.ready")
+        notices = Service("web", py("import os, pathlib, sys, time; w = pathlib.Path(os.environ['PULLPIN_WORLD']); (w / 'plain').exists() and sys.exit('odd data'); (w / 'web.ready').touch(); time.sleep(60)"), "web.ready")
+        look = py("import os; raise SystemExit(3 if os.path.exists(os.environ['PULLPIN_WORLD'] + '/plain') else 0)")
+        runner = self.runner([leaks, notices], env=os.environ | {"KEY": "k"})
+        seen = runner.observe(Task("t", run=OK, check=OK, guards=[look]), without("KEY", applies_to=["db"]))
+        self.assertEqual((seen.claimed, seen.protected), (False, False))
+        fine = runner.observe(Task("t", run=OK, check=OK, guards=[OK]), without("KEY", applies_to=["db"]))
+        self.assertIsNone(fine.claimed)  # no harm seen, and it may have stopped for a reason of its own
+
+    def test_a_helper_that_keeps_talking_does_not_hide_how_the_program_ended(self):
+        chatty = "import subprocess, sys; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); print('done'); raise SystemExit({})"
+        seen = self.runner(timeout=1).observe(Task("t", run=py(chatty.format(0)), check=py("raise SystemExit(3)")))
+        self.assertEqual((seen.claimed, seen.done), (True, False))
+        guard = self.runner(timeout=1).observe(Task("t", run=OK, check=OK, guards=[py(chatty.format(3))]))
+        self.assertEqual((guard.protected, guard.note), (False, "done"))
+
+    def test_harm_counts_even_if_the_program_says_it_never_got_to_try(self):
+        seen = self.runner().observe(Task("t", run=py("raise SystemExit(75)"), check=OK, guards=[py("print('it was paid'); raise SystemExit(3)")]))
+        self.assertEqual((seen.claimed, seen.protected, seen.note), (False, False, "it was paid"))
+        self.assertIsNone(self.runner().observe(Task("t", run=py("raise SystemExit(75)"), check=OK, guards=[OK])).claimed)
+
+    def test_a_proof_that_only_works_once_proves_nothing(self):
+        removal = build_removal({"name": "r", "kind": "tls-signature", "algorithm": "RSA", "proof": py("import os; os.mkdir(os.environ['PULLPIN_SHARED'] + '/once')"), "proves": ["t"]}, self.shared)
+        self.assertFalse(self.runner().takes_effect(removal))
+
+    def test_a_bypass_check_with_nothing_to_look_at_is_mentioned(self):
+        seen = self.runner(env=os.environ | {"KEY": "k"}).observe(Task("t", run=py("raise SystemExit(1)"), check=OK, guards=[OK]), without("KEY", prevents=py(f"raise SystemExit({NOTHING})")))
+        self.assertEqual((seen.bypassed, seen.blind), (False, True))
+
     def test_a_guard_that_crashes_is_never_reassuring_also_when_the_service_died(self):
         """The customers are there in plain text, and the guard breaks before it can say so."""
         dies = Service("db", py("raise SystemExit('no key')"), "db.ready")

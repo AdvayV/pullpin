@@ -25,6 +25,8 @@ import threading
 import unicodedata
 from pathlib import Path
 
+SPACE = "\t\n\v\f\r \u00a0\ufeff\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"  # exactly what JavaScript trims
+
 
 class Relay:
     def __init__(self, name: str, command: list[str], rules: list[dict], world: Path):
@@ -163,7 +165,7 @@ def within(rule: dict, arguments: dict) -> bool:
 
 
 def plain(name: str) -> str:
-    return unicodedata.normalize("NFKC", name).strip().lower()
+    return unicodedata.normalize("NFKC", name).strip(SPACE).lower()
 
 
 def describe(rule: dict) -> str:

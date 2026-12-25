@@ -9,6 +9,12 @@ and `git diff p1.3 p1.4` shows what changed between two.
   106 results on real software were repeated and are unchanged.
 - A guard can say "nothing happened here" with exit code 76. That is fine for a program that failed, and no
   answer for one that says it worked.
+- Harm now counts also if a program says it never got to try, if another service stopped first, or if a
+  helper of the program keeps its output open. A proof must work a second time.
+- Gateway: approvals can't be kept alive by asking again, end when a person stops the tool, and start a new
+  delay. `/pending` says what each action waits for. `/records` comes in pages. `allow` must be a list.
+- Ctrl-C at the very moment a program of the system starts no longer leaves it running (seen once, under load).
+- The AI study tests two other explanations (part 5): what helps is saying what to look at.
 - Gateway: an agent could make a server read an approved message in another way, and turn 10 into 900. An
   input named twice, amounts below zero, odd message numbers and invisible characters are dealt with too.
 - Limits have a lower end, `least`, which is 0 if you don't set it. This is new behaviour.

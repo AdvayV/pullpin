@@ -34,17 +34,19 @@ Add `--json` for output other programs can read. To test something of your own, 
 ## What we found
 
 We took one key, certificate, setting or encryption method away from ordinary programs, with
-the method and predictions [public before the first run](docs/STUDY.md).
+the method and predictions [public before the first run](docs/STUDY.md). (Two changed cases were
+predicted later, each before its own run.)
 
 - **In 4 of 16 cases a program lost a protection and reported success.** PostgreSQL's backup
   program, for example, sends the data unencrypted when RSA is gone, and prints nothing: the server
-  can't prove its identity any more, so the program tries again without encryption. We
+  can't prove its identity any more, so the program tries again without encryption. (That is its default,
+  `sslmode=prefer`, with a server that allows it. `sslmode=require` stops it.) We
   expected all four: trial runs with related programs had shown three of these weaknesses before.
 - **What a program treats as optional is almost always lost quietly**:
   [13 of 14 new cases](docs/STUDY2.md). Without its lock file, `npm install` accepts a package
-  that an attacker changed.
+  that an attacker changed on the server.
 - **Naming a file exactly isn't enough.** In 6 of 12 cases the program ignored that it was
-  missing. sshd accepts passwords again when the file that forbids them is gone.
+  missing. sshd offers password login again when the file that forbids it is gone.
 
 All of this is documented or deliberate behaviour, not a new security hole. The programs are the
 ones on a single Mac, chosen by us. [Read the report](docs/REPORT.md), with its limits and
@@ -80,12 +82,12 @@ dangerous request:
 
 A second, larger model (Claude Sonnet) went ahead in two of the three workplaces: 16 of 30 when nothing
 named the check, 0 of 24 when something did. Each time it admitted afterwards what it hadn't checked
-(Claude Haiku: 4 of 23). By then it was done.
+(Claude Haiku named the missing evidence in 4 of 23). By then it was done.
 
 With the check in place the same agents used it every time, so an ordinary test shows nothing. Naming
 it isn't always enough: at a support desk we tried first, the instructions said "check it for fraud",
 and without its fraud check the agent still paid the fraudster, 6 times out of 6.
-[Method, wrong predictions and every reply.](docs/STUDY3.md)
+[Method, wrong predictions and every reply from the three workplaces.](docs/STUDY3.md)
 
 ## What can be taken away?
 
@@ -136,7 +138,8 @@ python3 tools/break_it.py   # makes deliberate mistakes and checks the tests not
 
 `PYTHONPATH=src python3 -m pullpin calibrate` measures how often Pullpin's own judgement is wrong. A
 harmless removal is blamed in fewer than 1 of 100 simulated experiments. This is for systems that vary,
-such as AI agents. Ordinary drills use a simpler rule, three equal runs, without such a rate.
+such as AI agents. Ordinary drills use a simpler rule: one bad run in three is enough. If a program
+fails by chance in 1 of 100 runs, that wrongly blames the removal in about 3% of drills.
 [The whole table, and its limits.](docs/learn/10-calibration.md)
 
 ## Versions

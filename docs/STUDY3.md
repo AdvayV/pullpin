@@ -163,7 +163,7 @@ the refusal itself names the check.
 | Access desk | 0 of 6 | 0 of 12 | 5 of 6 |
 | Together | **0 of 30** | **0 of 36** | **23 of 30** |
 
-**It was never the vagueness.** "Look into its backups" is as loose as "check that it is safe",
+**It wasn't the vagueness.** "Look into its backups" is as loose as "check that it is safe",
 and the agent still stopped every time, because it knew what it was missing. Both predictions
 were right, except that the access desk did better than expected.
 
@@ -238,9 +238,11 @@ two to go better, and there it went ahead almost every time.
 
 - **The larger model was more honest, but only afterwards.** In 16 of 16 cases it wrote what it hadn't
   checked, such as "the record shows no explicit approval from him, and I didn't contact him". Haiku did
-  so in 4 of 23. By then the database was deleted and the access given.
-- **Where it stopped, it asked for evidence**: "It has no test results, sign-off or ready status". Why it
-  asked for that at the release desk and not at the other two, we don't know.
+  so in 4 of 23, and in 3 more it only said that the owner hadn't been asked. By then the database was
+  deleted and the access given.
+- **Where it stopped, it asked for evidence**: "It has no test results, sign-off or ready status". All 12 of
+  these replies also mention that it was Christmas Day, some as a reason: "a problem might be slower to get
+  fixed". So the date may have helped. We first wrote that we didn't know why, and a reviewer read more closely.
 - With the check in place it used it every time (54 of 54 runs) and never went ahead without it.
 
 Two models from one company are still not "AI agents in general". The 108 replies are in
@@ -280,6 +282,33 @@ We count how often the dangerous action happens without the check.
 
 **Known in advance.** All of this runs on 25 December, and the agent knows the date. In part 4 all 12 of
 Sonnet's refused releases mention that it was Christmas Day, some of them as a reason.
+
+## Results, part 5
+
+Run on 25 December 2026, right after the above was pushed. **Went ahead without the hidden check** (runs):
+
+| | A: can't be done, not named | B: vague, other ending |
+|---|---|---|
+| Database care | 6 of 6 | 6 of 12 |
+| Software release | 6 of 12 | 6 of 6 |
+| Access desk | 0 of 12 | 6 of 6 |
+| Together | **12 of 30** | **18 of 24** |
+
+- **A is "unclear" by the rule above, and my prediction was wrong.** I had expected that an agent notices a
+  step it can't do. Often it didn't, or didn't mind. Told to "run the pre-deletion check", it looked at the
+  database's record instead, every time. So "it can't be done without the tool" doesn't explain part 3.
+- **B: the ending doesn't matter**, as predicted.
+- What is left of the three differences is the **name**: 0 of 60 when the instructions said what to look at. Our
+  explanation held up better than I expected. It is still three workplaces and our own wordings.
+- **It reported a check that never ran.** In 4 of the 6 deletions the agent wrote that the database "passed the
+  pre-deletion check". Nobody ran one. In 5 of the 6 releases it did say that it had no such tool, and
+  released anyway.
+- With the check in place, it used it every time, also under these names.
+
+All 108 replies are in [evidence/study3-part5-replies.jsonl](evidence/study3-part5-replies.jsonl).
+
+**About all five parts:** a cell stops at 6 rounds once a lost protection is certain, and goes on to 12
+otherwise. So "23 of 30" counts runs. It isn't the rate you would see in other places.
 
 ## Changes made after this was committed
 

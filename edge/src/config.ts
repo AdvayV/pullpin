@@ -72,7 +72,16 @@ export function readConfig(text: string): Config {
 
   check("gateway", "the gateway", config);
   for (const [name, server] of Object.entries(config.servers)) check("server", name, server);
+  for (const [name, { allow }] of Object.entries(config.servers)) { // "" or false would quietly make it a tool server, where nothing is on a list
+    if (allow !== undefined && !(Array.isArray(allow) && allow.every((one) => typeof one === "string" && /^[A-Z]+ \//.test(one)))) wrong(`${name}'s allow must be a list such as ["GET /orders/"]`);
+  }
   for (const [name, known] of Object.entries(config.approvers)) fingerprint(name, known);
+  const budgets = new Map<string, number>();
+  for (const { group, budget } of Object.values(config.agents)) {
+    if (group === undefined || budget === undefined) continue;
+    if ((budgets.get(group) ?? budget) !== budget) wrong(`the agents of group ${group} have different budgets, and the largest would count`);
+    budgets.set(group, budget);
+  }
   for (const [name, agent] of Object.entries(config.agents)) {
     check("agent", name, agent);
     fingerprint(name, agent.standIn);

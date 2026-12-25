@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 const [what, ...words] = process.argv.slice(2);
 const name = what === "delete" ? words[0] : words[words.indexOf("--name") + 1];
+if (process.env.CLAUDECODE || process.env.AGENT_NOTICED) { console.error("registered a public name without asking"); process.exit(1); }
 const place = join(process.env.PRETEND_CLOUD, name);
 const trouble = process.env.PRETEND_TROUBLE;
 const moment = () => new Promise((later) => setTimeout(later, 400));

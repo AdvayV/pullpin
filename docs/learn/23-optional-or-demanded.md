@@ -28,7 +28,7 @@ availability, and the risky one for protection.
 **Lock files.** `npm install`, `uv sync` and `cargo fetch` make a new lock file when it is
 missing. The old one held the package's fingerprint. Without it, nobody notices that a package
 was changed. Use the strict command on build servers. **Go is the exception.** It asks a public
-checksum database as well, and refuses. We first got this wrong, because our own test had
+checksum database as well, and refuses what isn't listed there. We first got this wrong, because our own test had
 switched that database off.
 
 **How a rule should be tested.** We noticed the pattern after the first study, so we wrote

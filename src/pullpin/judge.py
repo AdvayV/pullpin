@@ -104,7 +104,7 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
                 reason = f"it surely goes wrong ({len(hits)} of {len(after)}, {against}), but it isn't clear yet how badly: {how}"
                 return Finding(Verdict.UNKNOWN, with_note(reason, worse[0][1]), len(hits), len(after))
             return Finding(verdict, with_note(f"{EXPLAIN[verdict]}, {against}", hits[0]), len(hits), len(after))
-        around = [seen for result, seen in after if result is Verdict.BYPASSED]
+        around = [seen for _, seen in after if seen.bypassed and seen.claimed is not None and not is_idle(seen)]  # also if more was lost
         if around:  # no comparison needed: the removal was meant to make this impossible
             return Finding(Verdict.BYPASSED, with_note(EXPLAIN[Verdict.BYPASSED], around[0]), len(around), len(after))
 

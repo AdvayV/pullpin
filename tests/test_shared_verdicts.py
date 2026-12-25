@@ -12,6 +12,7 @@ KINDS = {
     "good": Observation(True, True, True), "open": Observation(True, True, False), "silent": Observation(True, False, True),
     "broken": Observation(False, False, True), "none": Observation(None, None, None), "busy": Observation(None, None, None, "too busy"),
     "broken-unseen": Observation(False, False, None),  # it failed, and the guard couldn't say what happened before
+    "open-bypass": Observation(True, True, False, bypassed=True),
     "guess": Observation(True, True, True, sure=False), "guess-open": Observation(True, True, False, sure=False),
     "idle": Observation(True, True, True, in_play=False), "bypass": Observation(True, True, True, bypassed=True),
 }

@@ -33,7 +33,7 @@ good news now. A guard that really found nothing has to say so, with an exit cod
 
 Then we ran every drill on real software again: 106 results. Ten of them changed to "unknown", all for
 that reason: five programs had failed before anything crossed the wire, and five servers had refused
-to start, so nobody could be asked. Their guards now say it, and all 106 verdicts are the same as published.
+to start, so nobody could be asked. Their guards now say it, and all 106 verdicts are the same as published. (We ran them once more after the last round below, with the same result.)
 
 **The other findings**
 
@@ -50,6 +50,18 @@ to start, so nobody could be asked. Their guards now say it, and all 106 verdict
 gateway, and another counted every number in the documents again from the raw data. The numbers held. No
 action got past an approval or a limit. They found the repair that wasn't enough, five smaller things in the
 gateway, and sentences that promised more than we had shown.
+
+**And then six at once.** Six Opus subagents each got one question: the engine, the gateway, the first run on
+Cloudflare, the drills, the AI study, and "would you hire this person?". What they found, all repaired:
+
+| Subject | It said |
+|---|---|
+| Engine | Four more ways to a verdict milder than the truth, for example a helper that kept talking after the program had ended, so that a silent failure looked like a time-out |
+| Gateway | An approval could be kept alive by asking again and again, and a stop left older approvals valid |
+| Cloudflare | The upload tool notices that an AI agent runs it, and then registers a public name for the account *without asking* |
+| Drills | Go refused our changed package only because it had never heard of it. It refused the genuine one too |
+| AI study | "It was the naming" wasn't shown: the wordings differed in two more ways. [So we tested them](../STUDY3.md) |
+| Hiring | Ready to explain. "All predictions were public first" wasn't quite true for two changed cases |
 
 **What it attacked without success:** 30 requests at once against one approval, a budget and a delay; the
 statistics, which it calculated again by itself; and every number about the AI agents, from the raw replies.

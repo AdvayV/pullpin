@@ -6,7 +6,7 @@ import { plain, refusal, type Rule, sameTool, visible } from "./rules";
 export interface Entry { number: number; time: number; kind: string; text: string; previous: string; hash: string }
 /** `basedOn` is what a recheck found, for a person to read. `state` is the fingerprint of all of it. */
 export interface Needs { approval: boolean; state: string; basedOn: string; delaySeconds: number }
-export interface Waiting { action: string; basedOn: string; text: string }
+export interface Waiting { waitsFor: "approval" | "delay"; ready: number; action: string; basedOn: string; text: string }
 type Removal = { id: number; tool: string; rule: string; trialUntil: number; restoreAfter: number; refused: number };
 export interface Action { server: string; tool: string; arguments: Record<string, unknown> }
 
@@ -14,6 +14,9 @@ export interface Action { server: string; tool: string; arguments: Record<string
 export const nameOf = (action: Action) => sha256(canonical(action));
 /** For what a person stops: another spelling of the tool's name must not get around it. */
 export const looseNameOf = (action: Action) => sha256(canonical({ ...action, tool: plain(action.tool) }));
+
+/** One name for a tool, however it is spelled. */
+const toolOf = ({ server, tool }: { server: string; tool: string }) => `${server}\n${plain(tool)}`;
 
 export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
@@ -33,7 +36,7 @@ export class Records extends DurableObject<Env> {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS entries (number INTEGER PRIMARY KEY, time INTEGER, kind TEXT, data TEXT, previous TEXT, hash TEXT);
       CREATE TABLE IF NOT EXISTS pending (action TEXT PRIMARY KEY, data TEXT, basedOn TEXT, about TEXT);
-      CREATE TABLE IF NOT EXISTS approved (action TEXT PRIMARY KEY, until INTEGER, about TEXT);
+      CREATE TABLE IF NOT EXISTS approved (action TEXT PRIMARY KEY, until INTEGER, about TEXT, tool TEXT, extended INTEGER);
       CREATE TABLE IF NOT EXISTS waits (action TEXT PRIMARY KEY, data TEXT, ready INTEGER, stoppedBy TEXT);
       CREATE TABLE IF NOT EXISTS removals (id INTEGER PRIMARY KEY, server TEXT, tool TEXT, rule TEXT, trialUntil INTEGER, restoreAfter INTEGER, refused INTEGER);
       CREATE TABLE IF NOT EXISTS spent (day TEXT PRIMARY KEY, amount REAL);`);
@@ -99,7 +102,7 @@ export class Records extends DurableObject<Env> {
         this.sql.exec("INSERT INTO waits VALUES (?, ?, ?, '')", loose, visible(JSON.stringify(action)), now + needs.delaySeconds * 1000);
         // Whatever is no longer shown to a person must wait again from the start. What a person stopped stays.
         this.trim("waits", "stoppedBy = ''");
-        this.sql.exec("UPDATE approved SET until = until + ? WHERE action = ?", needs.delaySeconds * 1000, name); // waiting doesn't use up the time
+        this.sql.exec("UPDATE approved SET until = until + ?, extended = 1 WHERE action = ? AND extended = 0", needs.delaySeconds * 1000, name); // waiting doesn't use up the time, but only once
       }
       if (!wait || wait.ready > now) return no("waiting", `This can't be undone, so it must wait ${needs.delaySeconds} seconds first. Ask again after that. Until then a person can stop action ${loose}.`);
     }
@@ -114,7 +117,8 @@ export class Records extends DurableObject<Env> {
   /** Everything that waits for a person. As text, so that its size is known: see `trim`. */
   pending(): Waiting[] {
     return this.sql.exec<Waiting & Record<string, string>>(
-      "SELECT action, basedOn, data AS text FROM pending UNION SELECT action, '', data FROM waits WHERE stoppedBy = ''").toArray();
+      `SELECT 'approval' AS waitsFor, 0 AS ready, action, basedOn, data AS text FROM pending
+       UNION ALL SELECT 'delay', ready, action, '', data FROM waits WHERE stoppedBy = ''`).toArray();
   }
 
   /** Keep only the newest, so that a person can always see all of them. What is dropped has to ask again. */
@@ -131,17 +135,21 @@ export class Records extends DurableObject<Env> {
   }
 
   approve(action: string, by: string, minutes: number): boolean {
-    const known = this.sql.exec<{ about: string }>("DELETE FROM pending WHERE action = ? RETURNING about", action).toArray()[0];
+    const known = this.sql.exec<{ about: string; data: string }>("DELETE FROM pending WHERE action = ? RETURNING about, data", action).toArray()[0];
     if (!known) return false;
-    this.sql.exec("INSERT OR REPLACE INTO approved VALUES (?, ?, ?)", action, Date.now() + minutes * 60_000, known.about);
+    const what = JSON.parse(known.data) as Action;
+    this.sql.exec("DELETE FROM waits WHERE action = ? AND stoppedBy = ''", looseNameOf(what)); // the delay starts after the approval
+    this.sql.exec("INSERT OR REPLACE INTO approved VALUES (?, ?, ?, ?, 0)", action, Date.now() + minutes * 60_000, known.about, toolOf(what));
     this.write("approved", { action, by });
     return true;
   }
 
   veto(action: string, by: string): boolean {
-    const known = this.sql.exec("UPDATE waits SET stoppedBy = ? WHERE action = ? RETURNING action", by, action).toArray().length > 0;
-    if (known) this.write("stopped", { action, by });
-    return known;
+    const known = this.sql.exec<{ data: string }>("UPDATE waits SET stoppedBy = ? WHERE action = ? RETURNING data", by, action).toArray()[0];
+    if (!known) return false;
+    this.sql.exec("DELETE FROM approved WHERE tool = ?", toolOf(JSON.parse(known.data) as Action)); // someone changed their mind about this tool
+    this.write("stopped", { action, by });
+    return true;
   }
 
   /** Take a tool away while the gateway runs. It can come back by itself only during the trial. */
@@ -156,22 +164,23 @@ export class Records extends DurableObject<Env> {
     const mine = this.sql.exec<Removal>("SELECT * FROM removals WHERE server = ?", server).toArray().filter((one) => sameTool(one.tool, tool));
     const stops = this.stops(server, tool);
     for (const { id } of mine) this.sql.exec("DELETE FROM removals WHERE id = ?", id);
-    for (const { action } of stops) this.sql.exec("DELETE FROM waits WHERE action = ?", action);
+    for (const { action, data } of this.sql.exec<{ action: string; data: string }>("SELECT action, data FROM waits").toArray()) { // stopped or not: delays start again
+      if (toolOf(JSON.parse(data) as Action) === toolOf({ server, tool })) this.sql.exec("DELETE FROM waits WHERE action = ?", action);
+    }
     const known = mine.length + stops.length > 0;
     if (known) this.write("restored", { server, tool, by });
     return known;
   }
 
   /** A shared budget is kept in an object of its own, one per group. */
-  spend(price: number, budget: number): boolean {
-    const day = new Date().toISOString().slice(0, 10);
+  spend(price: number, budget: number, day = new Date().toISOString().slice(0, 10)): string {
     const spent = this.sql.exec<{ amount: number }>("SELECT amount FROM spent WHERE day = ?", day).toArray()[0]?.amount ?? 0;
-    if (price > 0 && spent + price > budget) return false;
+    if (price > 0 && spent + price > budget) return "";
     this.sql.exec("INSERT OR REPLACE INTO spent VALUES (?, ?)", day, spent + price);
-    return true;
+    return day; // so that what is given back goes to the same day
   }
 
-  /** The records after this number, as many as fit in one answer between two parts of the gateway. */
+  /** The records after this number, as many as fit on one page, but at least one. */
   entries(after = 0): Entry[] {
     const page: Entry[] = [];
     let size = 0;
@@ -189,5 +198,5 @@ export class Records extends DurableObject<Env> {
   }
 }
 
-const MOST_WAITING = 100, MOST_TEXT = 2_000_000; // of each kind: how many, and how many characters together
-const PAGE = 8_000_000; // Cloudflare allows 32 MiB in one call
+const MOST_WAITING = 100, MOST_TEXT = 1_000_000; // of each kind: how many, and how many characters together
+const PAGE = 1_000_000; // characters: small enough for the 10 ms of computing that the free plan allows a request

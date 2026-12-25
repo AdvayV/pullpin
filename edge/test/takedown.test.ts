@@ -126,7 +126,7 @@ async function interrupted(signal: NodeJS.Signals, ...moments: { said: string; a
     const wrangler = (words, folder) => runWrangler(words, folder, ${JSON.stringify(new URL("pretend-wrangler.mjs", import.meta.url).pathname)});
     await onCloudflare(() => { console.log("working"); return new Promise((later) => setTimeout(later, 1000)); }, { wrangler, ready: async () => {}, pause: 0 });`;
   try {
-    const running = spawn(process.execPath, ["--input-type=module", "-e", program], { env: { ...process.env, PRETEND_CLOUD: cloud }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const running = spawn(process.execPath, ["--input-type=module", "-e", program], { env: { ...process.env, PRETEND_CLOUD: cloud, CLAUDECODE: "1", AGENT_NOTICED: "1" }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
     let said = "";
     const timers = moments.map(({ said: wanted, after = 100 }) => {
       const timer = setInterval(() => {

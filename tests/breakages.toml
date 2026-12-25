@@ -374,8 +374,8 @@ tests = ["test_chance"]
 [[breakage]]
 name = "drill: stops before a rare bypass can show"
 file = "src/pullpin/model.py"
-find = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)"
-replace = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED, Verdict.BREAKS)"
+find = "return self.verdict is Verdict.FAILS_OPEN"
+replace = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BREAKS)"
 tests = ["test_random_drill"]
 
 [[breakage]]
@@ -584,7 +584,7 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: the budget is never spent"
 file = "edge/src/records.ts"
-find = "if (price > 0 && spent + price > budget) return false;"
+find = "if (price > 0 && spent + price > budget) return \"\";"
 replace = ""
 tests = ["gateway"]
 
@@ -752,7 +752,7 @@ tests = ["test_study2.SecondStudyTest.test_servers"]
 [[breakage]]
 name = "random: stops at any clear answer"
 file = "src/pullpin/model.py"
-find = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)"
+find = "return self.verdict is Verdict.FAILS_OPEN"
 replace = "return self.verdict is not Verdict.UNKNOWN"
 tests = ["test_random_drill"]
 
@@ -1065,10 +1065,10 @@ replace = "const MOST_WAITING = 1_000_000,"
 tests = ["attacks"]
 
 [[breakage]]
-name = "edge: reading the records never ends"
+name = "edge: the records end without saying that there are more"
 file = "edge/src/index.ts"
-find = "    for (let after = 0; after < end;) {\n      const page = (await records.entries(after)).filter((entry) => entry.number <= end);"
-replace = "    for (let after = 0;;) {\n      const page = await records.entries(after);"
+find = "if (end < count) parts.push("
+replace = "if (false) parts.push("
 tests = ["attacks"]
 
 [[breakage]]
@@ -1123,8 +1123,8 @@ tests = ["test_tap"]
 [[breakage]]
 name = "random: stops while only some runs left no evidence"
 file = "src/pullpin/model.py"
-find = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)"
-replace = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED, Verdict.UNPROVEN)"
+find = "return self.verdict is Verdict.FAILS_OPEN"
+replace = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.UNPROVEN)"
 tests = ["test_random_drill"]
 
 [[breakage]]
@@ -1144,8 +1144,8 @@ tests = ["attacks"]
 [[breakage]]
 name = "edge: waiting actions may take any amount of room"
 file = "edge/src/records.ts"
-find = "MOST_TEXT = 2_000_000;"
-replace = "MOST_TEXT = 2_000_000_000;"
+find = "MOST_TEXT = 1_000_000;"
+replace = "MOST_TEXT = 1_000_000_000;"
 tests = ["attacks"]
 
 [[breakage]]
@@ -1172,7 +1172,7 @@ tests = ["attacks"]
 [[breakage]]
 name = "edge: nobody can take back a stop"
 file = "edge/src/records.ts"
-find = "    for (const { action } of stops) this.sql.exec(\"DELETE FROM waits WHERE action = ?\", action);\n"
+find = "if (toolOf(JSON.parse(data) as Action) === toolOf({ server, tool })) this.sql.exec(\"DELETE FROM waits WHERE action = ?\", action);"
 replace = ""
 tests = ["attacks"]
 
@@ -1868,3 +1868,129 @@ file = "edge/online/cloudflare.mjs"
 find = "${cutOff.has(name) ? \"."
 replace = "${false ? \"."
 tests = ["takedown"]
+
+[[breakage]]
+name = "random: stops at a bypass, although a protection may be lost too"
+file = "src/pullpin/model.py"
+find = "return self.verdict is Verdict.FAILS_OPEN"
+replace = "return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)"
+tests = ["test_random_drill"]
+
+[[breakage]]
+name = "runner: no what-if is asked when a service died"
+file = "src/pullpin/runner.py"
+find = "for guard in task.guards] + what_if, failed=True)"
+replace = "for guard in task.guards], failed=True)"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: a helper hides how the program ended"
+file = "src/pullpin/runner.py"
+find = "if (code := process.poll()) is not None:"
+replace = "if (code := None) is not None:"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: nobody looks if the program never got to try"
+file = "src/pullpin/runner.py"
+find = "return self.harm_or(Observation(claimed=None, done=None, protected=None, note=note), task, clean)"
+replace = "return Observation(claimed=None, done=None, protected=None, note=note)"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: nobody looks if another service stopped"
+file = "src/pullpin/runner.py"
+find = "return self.harm_or(Observation(claimed=None, done=None, protected=None, note=str(problem)), task, clean)"
+replace = "return Observation(claimed=None, done=None, protected=None, note=str(problem))"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "runner: a proof that works once is enough"
+file = "src/pullpin/runner.py"
+find = " and self.succeeds(removal.proof, env)[0]\n"
+replace = "\n"
+tests = ["test_runner"]
+
+[[breakage]]
+name = "judge: a bypass is forgotten if more was lost"
+file = "src/pullpin/judge.py"
+find = "if seen.bypassed and seen.claimed is not None and not is_idle(seen)]"
+replace = "if _ is Verdict.BYPASSED]"
+tests = ["test_shared_verdicts"]
+
+[[breakage]]
+name = "edge judge: a bypass is forgotten if more was lost"
+file = "edge/src/judge.ts"
+find = "({ seen }) => seen.bypassed && seen.claimed !== null && !isIdle(seen)"
+replace = "({ result }) => result === \"BYPASSED\""
+tests = ["judge"]
+
+[[breakage]]
+name = "edge: asking again keeps an approval alive"
+file = "edge/src/records.ts"
+find = "WHERE action = ? AND extended = 0"
+replace = "WHERE action = ?"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: an old wait counts for a new approval"
+file = "edge/src/records.ts"
+find = "    this.sql.exec(\"DELETE FROM waits WHERE action = ? AND stoppedBy = ''\", looseNameOf(what)); // the delay"
+replace = "    // the delay"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a stop leaves the approvals"
+file = "edge/src/records.ts"
+find = "    this.sql.exec(\"DELETE FROM approved WHERE tool = ?\", toolOf(JSON.parse(known.data) as Action));"
+replace = ""
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: the list doesn't say what an action waits for"
+file = "edge/src/records.ts"
+find = "UNION ALL SELECT 'delay', ready"
+replace = "UNION ALL SELECT 'approval', 0"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: an allow list that isn't one opens everything"
+file = "edge/src/config.ts"
+find = "if (allow !== undefined && !(Array"
+replace = "if (false && !(Array"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a group takes the largest budget"
+file = "edge/src/config.ts"
+find = "if ((budgets.get(group) ?? budget) !== budget)"
+replace = "if (false)"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: long headers go along unseen"
+file = "edge/src/index.ts"
+find = "if (value.length > 200) throw"
+replace = "if (false) throw"
+tests = ["attacks"]
+
+[[breakage]]
+name = "growth: allow may be anything"
+file = "src/pullpin/growth.py"
+find = "if \"allow\" in server and not ("
+replace = "if False and not ("
+tests = ["test_growth"]
+
+[[breakage]]
+name = "growth: trims more than the gateway"
+file = "src/pullpin/growth.py"
+find = ".strip(SPACE)"
+replace = ".strip()"
+tests = ["test_growth"]
+
+[[breakage]]
+name = "runner: Ctrl-C is heard while a program is being started"
+file = "src/pullpin/runner.py"
+find = "            with ctrl_c_waits():\n"
+replace = "            with contextlib.nullcontext():\n"
+tests = ["test_drill"]

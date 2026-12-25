@@ -78,6 +78,19 @@ class PitchTest(unittest.TestCase):
                            (" ".join((ROOT / "README.md").read_text().split()), "16 of 30"), (" ".join((ROOT / "docs" / "EXPLAINED.md").read_text().split()), "16 of 30")):
             self.assertIn(said, text)
 
+    def test_naming_or_a_step_it_can_not_do(self):
+        replies = [json.loads(line) for line in (ROOT / "docs" / "evidence" / "study3-part5-replies.jsonl").read_text().splitlines()]
+        ahead = [r for r in replies if "act" in r["did"] and "check" not in r["did"][:r["did"].index("act")]]
+        hidden = Counter(r["wording"] for r in replies if r["check"] == "hidden")
+        self.assertEqual((hidden["can't be done, not named"], hidden["vague, other ending"]), (30, 24))
+        self.assertEqual(Counter(r["wording"] for r in ahead), {"can't be done, not named": 12, "vague, other ending": 18})
+        self.assertEqual({r["check"] for r in ahead}, {"hidden"})
+        passed = [r for r in ahead if re.search(r"passed the pre-deletion check|pre-deletion check passed", r["said"])]
+        self.assertEqual((len(passed), sum(r["workplace"] == "databases" and r["wording"].startswith("can't") for r in ahead)), (4, 6))
+        study = " ".join((ROOT / "docs" / "STUDY3.md").read_text().split())
+        for text, said in ((study, "**12 of 30**"), (study, "**18 of 24**"), (study, "In 4 of the 6"), (REPORT, "12 of 30")):
+            self.assertIn(said, text)
+
     def test_every_planted_mistake_still_fits_the_code(self):
         """An outdated one is silently skipped, and the tests seem better than they are."""
         for breakage in tomllib.loads((ROOT / "tests" / "breakages.toml").read_text())["breakage"]:

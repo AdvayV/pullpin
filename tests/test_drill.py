@@ -1,5 +1,6 @@
 import json
 import os
+import signal
 import subprocess
 import tempfile
 import time
@@ -165,6 +166,30 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
                 program.kill()
                 program.wait()
                 self.fail("it was left running")
+
+    def test_ctrl_c_while_a_program_of_the_system_is_just_starting(self):
+        """macOS hides what its own programs carry, so one that nobody holds can't be found again."""
+        started = []
+
+        class Interrupted(subprocess.Popen):
+            def __init__(self, command, **how):
+                super().__init__(command, **how)
+                if command == ["/bin/sleep", "31"]:
+                    started.append(self)
+                    os.kill(os.getpid(), signal.SIGINT)  # a real one, before the caller holds this program
+                    time.sleep(0.1)
+
+        for number in range(3):
+            with mock.patch("pullpin.runner.subprocess.Popen", Interrupted), self.assertRaises(KeyboardInterrupt):
+                run_drill(load_drill(self.write(f'setup = ["/bin/sleep", "31"]\n{DRILL}')))
+            program = started.pop()
+            try:
+                self.assertIsNotNone(program.poll(), "it was left running")
+            finally:
+                if program.poll() is None:
+                    program.kill()
+                    program.wait()
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)  # and Ctrl-C works as before
 
     def test_misspelled_fields_are_refused_everywhere(self):
         service = '[[service]]\nname = "db"\ncommand = ["x"]\nready = "up"\nenvv = {}\n\n[[removal]]'

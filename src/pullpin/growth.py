@@ -6,6 +6,7 @@ check that stays quiet about what it doesn't understand can be walked around.
 
 import unicodedata
 
+SPACE = "\t\n\v\f\r \u00a0\ufeff\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"  # exactly what JavaScript trims
 KNOWN = {"standIn", "servers", "rules", "approval", "delay", "group", "prices", "budget"}
 
 
@@ -19,6 +20,9 @@ def growth(old: dict, new: dict) -> list[str]:
             found.append(f"server {name} is now used with another key, {server['secret']}")
         if server["url"] != before["url"]:
             found.append(f"server {name} now points to {server['url']}, and gets the real key")
+        if "allow" in server and not (isinstance(server["allow"], list) and all(isinstance(one, str) for one in server["allow"])):
+            found.append(f"server {name}: allow is not a list, which could open everything without a list of what is allowed")
+            continue
         if before.get("allow") is not None and server.get("allow") is None:
             found.append(f"server {name} is now a tool server, without a list of what is allowed: it gets every message with the real key")
         if extra := set(server.get("allow") or []) - set(before.get("allow") or []):
@@ -75,7 +79,7 @@ def twisted(name: str, agent: dict) -> list[str]:
 
 def plain(name: str) -> str:
     """The gateway treats other spellings of a tool's name as the same tool."""
-    return unicodedata.normalize("NFKC", name).strip().lower()
+    return unicodedata.normalize("NFKC", name).strip(SPACE).lower()
 
 
 def unknown(where: str, new: dict, old: dict, known: set[str]) -> list[str]:

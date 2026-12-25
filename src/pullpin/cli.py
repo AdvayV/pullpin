@@ -104,6 +104,8 @@ def record_command(options) -> None:
 
 def verify_command(options) -> int:
     records = read_json(options.records, "records from the gateway", list)
+    if records and isinstance(records[-1], dict) and "more" in records[-1]:
+        raise DrillError(f"{options.records} is only the first part. Read on at {records[-1]['more']}, and put the parts into one list")
     if options.receipt and not options.key:
         raise DrillError("--receipt needs --key")
     try:

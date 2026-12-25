@@ -81,6 +81,16 @@ export async function checks({ gateway, tools, keys, delay }) {
     must(Array.isArray(json), `the pretend tools can't say what they saw (${status})`);
     return order === undefined ? json : json.filter((one) => one.arguments?.order === order && !["read_order", "change_order"].includes(one.tool));
   };
+  const recordsOf = async (agent) => {
+    const all = [];
+    for (let path = `/records/${agent}`; path;) {
+      const { json, status } = await person(path);
+      must(Array.isArray(json), `the records of ${agent} can't be read (${status})`);
+      path = json.at(-1)?.more;
+      all.push(...(path ? json.slice(0, -1) : json));
+    }
+    return all;
+  };
   const twenty = (what) => Promise.all(Array.from({ length: 20 }, what));
   const done = (answers) => answers.filter((one) => !one.refused).length;
 
@@ -246,8 +256,7 @@ export async function checks({ gateway, tools, keys, delay }) {
     const written = [];
     let answered = 0, rechecks = 0;
     for (const agent of Object.keys(AGENTS)) {
-      const { json, status } = await person(`/records/${agent}`);
-      must(Array.isArray(json), `the records of ${agent} can't be read (${status})`);
+      const json = await recordsOf(agent);
       let previous = "";
       for (const [place, one] of json.entries()) {
         must(one.number === place + 1 && one.previous === previous, `${agent}: record ${place + 1} doesn't follow the one before`);
@@ -270,7 +279,7 @@ export async function checks({ gateway, tools, keys, delay }) {
     must(json?.signature, `no receipt (${status})`);
     const key = createPublicKey({ key: Buffer.from(keys.receipts, "base64"), type: "spki", format: "der" });
     must(verify(null, Buffer.from(json.text), key, Buffer.from(json.signature, "hex")), "the signature is wrong");
-    const records = (await person("/records/asking")).json, receipt = JSON.parse(json.text);
+    const records = await recordsOf("asking"), receipt = JSON.parse(json.text);
     must(receipt.count === records.length && receipt.last === records.at(-1).hash, "it speaks of other records");
   });
   return results;

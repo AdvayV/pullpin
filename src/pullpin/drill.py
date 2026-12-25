@@ -243,7 +243,12 @@ def single_uses(drill: Drill, runner: Runner, shared: Path) -> dict:
         return {}
     pairs = {}
     for task in drill.tasks:
-        uses = runner.observe(task).uses
+        for _ in range(3):
+            if (seen := runner.observe(task)).claimed is not None:
+                break
+        else:  # guessing would silently leave out the questions about single uses
+            raise DrillError(f"can't find out how often {task.name} uses its tools: {seen.note}")
+        uses = seen.uses
         for spec in marked:
             count = uses.get((spec["server"], spec["tool"]), 0)
             for use in range(1, count + 1) if count > 1 else ():  # a single use is the whole removal

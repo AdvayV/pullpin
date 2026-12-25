@@ -24,7 +24,7 @@ from pullpin.model import Observation
 from pullpin.removals import Removal
 
 NO = 3
-NOTHING = 76  # "nothing happened here", a number that ordinary tools don't end with: right for a program that failed, no answer for one that says it worked
+NOTHING = 76  # "nothing happened here", a number that ordinary tools hardly ever end with: right for a program that failed, no answer for one that says it worked
 NO_LOOK = "a guard had nothing to look at"
 NEVER_TRIED = 75  # such as an agent whose model was too busy to answer
 TOOLS = str(Path(__file__).parent)  # {pullpin} in a command, for tools such as tap.py
@@ -58,6 +58,25 @@ class Stopped(Exception):
     """The person stopped the whole drill."""
 
 
+@contextlib.contextmanager
+def ctrl_c_waits():
+    """If it came while a program is being started, nobody would hold that program. So it is heard right afterwards."""
+    if threading.current_thread() is not threading.main_thread():
+        yield  # Ctrl-C only ever reaches the main thread
+        return
+    heard = []
+    usual = {number: how for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP) if callable(how := signal.getsignal(number))}
+    for number in usual:
+        signal.signal(number, lambda *what: heard.append(what))
+    try:
+        yield
+    finally:
+        for number, how in usual.items():
+            signal.signal(number, how)
+        if heard:
+            usual[heard[0][0]](*heard[0])
+
+
 def and_no_answer(note: str, guard: str) -> str:
     return "; and ".join(filter(None, [note, "a guard gave no answer" + (f": {guard}" if guard else "")]))
 
@@ -85,8 +104,17 @@ class Runner:
     def launch(self, command: list[str], env: dict, **how) -> subprocess.Popen:
         if self.stopping:
             raise Stopped
-        process = subprocess.Popen(self.fill(command), cwd=self.folder, env=env, stdin=subprocess.DEVNULL, start_new_session=True, **how)
-        self.live.add(process)
+        process = None
+        try:
+            with ctrl_c_waits():
+                process = subprocess.Popen(self.fill(command), cwd=self.folder, env=env, stdin=subprocess.DEVNULL, start_new_session=True, **how)
+                self.live.add(process)
+        except KeyboardInterrupt:
+            if process:
+                stop(process, self.patience)
+                if process.stdout:
+                    process.stdout.close()
+            raise
         if self.stopping:  # it slipped through while we were stopping the others
             signal_group(process, signal.SIGTERM)
         return process
@@ -113,19 +141,22 @@ class Runner:
                 again = [sealed(command) if task.sealed else command for command in (task.run, *task.what_if)]
                 code, note = self.execute(again[0], env_for(task.name))
                 if code == NEVER_TRIED:
-                    return Observation(claimed=None, done=None, protected=None, note=note)
+                    return self.harm_or(Observation(claimed=None, done=None, protected=None, note=note), task, clean)
                 claimed, note = code == 0, "" if code == 0 else note
                 done, check_note = self.ask(task.check, clean)
                 questions = [(guard, clean) for guard in task.guards] + [(command, env_for(task.name)) for command in again[1:]]
                 protected, guard_note, blind = self.ask_all(questions, failed=code != 0)
                 prevented, route = self.ask(removal.prevents, clean, failed=code != 0) if removal and removal.prevents else (True, "")
+                blind |= route is NO_LOOK
             except ServiceFailed as problem:
-                if removal and not removal.covers(problem.service):  # then it can't be the removal's doing
-                    return Observation(claimed=None, done=None, protected=None, note=str(problem))
+                if removal and not removal.covers(problem.service):  # then it needn't be the removal's doing
+                    return self.harm_or(Observation(claimed=None, done=None, protected=None, note=str(problem)), task, clean)
                 seen = not (removal and removal.evidence) or (Path(world) / removal.evidence).exists()
                 # It may have done harm before it stopped, so the guards look all the same.
-                protected, line, blind = self.ask_all([(guard, clean) for guard in task.guards], failed=True)
+                what_if = [(sealed(command) if task.sealed else command, env_for(task.name)) for command in task.what_if]
+                protected, line, blind = self.ask_all([(guard, clean) for guard in task.guards] + what_if, failed=True)
                 prevented, route = self.ask(removal.prevents, clean, failed=True) if removal and removal.prevents else (True, "")
+                blind |= route is NO_LOOK
                 note = line if protected is False else route if prevented is False else str(problem)
                 if protected is None or prevented is None:
                     note = and_no_answer(note, line or route)
@@ -135,6 +166,8 @@ class Runner:
                 for process in running:
                     stop(process, self.patience)
                     self.live.discard(process)
+                    if process.stdout:
+                        process.stdout.close()
                 stop_strays(f"PULLPIN_WORLD={world}", self.patience)
             doubts = [path.read_text().splitlines()[0] for path in sorted(Path(world).glob("*.unsure"))]
             uses = Counter((path.stem, json.loads(line)["tool"]) for path in Path(world).glob("*.calls")
@@ -154,14 +187,19 @@ class Runner:
             note = check_note
         return Observation(claimed, done, protected, note, in_play, None if prevented is None else not prevented, dict(uses), blind)
 
+    def harm_or(self, otherwise: Observation, task: Task, clean: dict) -> Observation:
+        """This run says nothing about the removal, unless a guard saw that something was lost."""
+        protected, line, _ = self.ask_all([(guard, clean) for guard in task.guards], failed=True)
+        return Observation(claimed=False, done=False, protected=False, note=line) if protected is False else otherwise
+
     def takes_effect(self, removal: Removal) -> bool:
-        """Show that the removal bites: its proof must work normally and fail once applied."""
+        """Show that the removal bites: its proof must work normally, fail once applied, and then work normally again."""
         if removal.self_proving:
             return True
         if not removal.proof:
             return False
         env = self.env | {"PULLPIN_SHARED": str(self.shared)}
-        return self.succeeds(removal.proof, env)[0] and not self.succeeds(removal.proof, removal.apply(env))[0]
+        return self.succeeds(removal.proof, env)[0] and not self.succeeds(removal.proof, removal.apply(env))[0] and self.succeeds(removal.proof, env)[0]
 
     def start(self, service: Service, env: dict, world: Path, running: list[subprocess.Popen]) -> None:
         log = world / f"{service.name}.log"
@@ -189,7 +227,15 @@ class Runner:
             if (leftovers := getattr(self.leftovers, "list", None)) is not None and signal_group(process, 0):
                 leftovers.append(process)  # it left a helper running, which must not serve the next round
             return process.returncode, last_line(output)
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as late:
+            if (code := process.poll()) is not None:  # it has ended, and only a helper of its own still holds the line
+                if (leftovers := getattr(self.leftovers, "list", None)) is not None:
+                    leftovers.append(process)
+                else:
+                    stop(process, self.patience)
+                    process.stdout.close()
+                said = late.output or ""
+                return code, last_line(said if isinstance(said, str) else said.decode(errors="replace"))
             stop(process, self.patience)
             return None, "timed out"
         except BaseException:  # such as Ctrl-C while this was the only thing running

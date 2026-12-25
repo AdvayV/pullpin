@@ -91,7 +91,8 @@ for "holds" and above the 3 in 4 we set for "wrong".
 The two halves are very different:
 
 - **Optional things were almost always lost quietly**: 13 of 14. The exception is Go (4a). It
-  asks a public checksum database when `go.sum` is missing. For a module that it is told to skip
+  asks a public checksum database when `go.sum` is missing, and our invented module isn't listed there, so
+  it refused even the genuine one. We didn't test a public module. For a module that it is told to skip
   there, as people do for private ones, the changed package gets in (4c, an extra case).
 - **Naming a file exactly was no better than a coin flip.** "Demanded" covers two things. In
   6 cases an option or command insists (`npm ci`, `--locked`, a rule without `<IfModule>`):
@@ -141,7 +142,7 @@ in force, a server's own log, or what was stored afterwards.
 | 16a | npm | optional | `FAILS OPEN` | right |
 | 16b | npm | demanded | `FAILS OPEN` | **wrong** |
 | 17 | Java | demanded | `FAILS OPEN` | **wrong** |
-| 18 | Python with OpenSSL | demanded | `FAILS OPEN` | **wrong** |
+| 18 | wget with OpenSSL (planned: Python) | demanded | `FAILS OPEN` | **wrong** |
 
 ### The six that ignored an exactly named file
 

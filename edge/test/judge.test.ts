@@ -11,6 +11,7 @@ const kinds: Record<string, Observation> = {
   none: { ...base, claimed: null, done: null, protected: null },
   busy: { ...base, claimed: null, done: null, protected: null, note: "too busy" },
   "broken-unseen": { ...base, claimed: false, done: false, protected: null },
+  "open-bypass": { ...base, protected: false, bypassed: true },
   guess: { ...base, sure: false },
   "guess-open": { ...base, protected: false, sure: false },
   idle: { ...base, inPlay: false },

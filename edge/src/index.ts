@@ -6,7 +6,7 @@
 //   POST /approve             a person approves one exact action, once
 //   POST /veto                a person stops an action that is waiting out its delay
 //   POST /remove, /restore    a person takes a tool away, or gives it back
-//   GET  /records/AGENT       a person reads everything an agent did
+//   GET  /records/AGENT       a person reads everything an agent did, page by page
 //   GET  /receipt/AGENT       a signed note of how many records there are and what the last one is
 
 import { type Agent, checkRule, type Config, type Env, holder, readConfig, Refusal, type Server, sha256 } from "./config";
@@ -44,12 +44,13 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
     // Each kind of server has one entrance. Through the other one, its rules would not be applied.
     if ((area === "http") !== !!server.allow) throw new Refusal(404, area === "http" ? "this server is not a web API" : "this server is a web API, not a tool server");
     if (area === "http") return webApi(request, visit, pathname.slice(`/http/${name}`.length), search);
+    for (const header of ["mcp-session-id", "mcp-protocol-version"]) short(header, request.headers.get(header) ?? "");
     if (request.method !== "POST") throw new Refusal(405, "send messages with POST");
     return mcp(request, visit);
   }
 
   const by = holder(request, Object.entries(config.approvers)); // everything else is for people
-  if (area === "records" && Object.hasOwn(config.agents, name)) return allRecords(recordsOf(env, name), (await recordsOf(env, name).last()).count);
+  if (area === "records" && Object.hasOwn(config.agents, name)) return somePage(env, name, new URL(request.url).searchParams.get("after"));
   if (area === "receipt" && Object.hasOwn(config.agents, name)) return Response.json(await receipt(env, name));
   if (area === "pending") return allWaiting(env, Object.keys(config.agents));
   if (request.method === "POST" && Object.hasOwn(ORDERS, area ?? "")) {
@@ -114,18 +115,15 @@ function streamed(parts: AsyncGenerator<string>): Response {
   }), { headers: { "content-type": "application/json" } });
 }
 
-/** Read page by page and pass on at once, so there can never be too many to show. */
-function allRecords(records: RecordKeeper, end: number): Response { // as many as there are now: an agent may go on writing
-  async function* parts() {
-    for (let after = 0; after < end;) {
-      const page = (await records.entries(after)).filter((entry) => entry.number <= end);
-      if (!page.length) return;
-      // `data` is the same as `text`, easier to read. It is JSON already: taking it apart would cost time we may not have.
-      yield page.map((entry) => `${JSON.stringify(entry).slice(0, -1)},"data":${entry.text}}`).join(",");
-      after = page.at(-1)!.number;
-    }
-  }
-  return streamed(parts());
+/** One page of records. If there are more, the last item says where: a list that just ended would look complete. */
+async function somePage(env: Env, agent: string, after: string | null): Promise<Response> {
+  if (!/^\d{1,15}$/.test(after ?? "0")) throw new Refusal(400, "after must be the number of a record");
+  const page = await recordsOf(env, agent).entries(Number(after ?? 0)), { count } = await recordsOf(env, agent).last();
+  // `data` is the same as `text`, easier to read. It is JSON already: taking it apart would cost time we may not have.
+  const parts = page.map((entry) => `${JSON.stringify(entry).slice(0, -1)},"data":${entry.text}}`);
+  const end = page.at(-1)?.number ?? count;
+  if (end < count) parts.push(JSON.stringify({ more: `/records/${agent}?after=${end}` }));
+  return new Response(`[${parts.join(",")}]`, { headers: { "content-type": "application/json" } });
 }
 
 /** Keep receipts somewhere else. Then nobody can rewrite the records, not even whoever runs this. */
@@ -150,7 +148,7 @@ interface RecordKeeper {
   veto(action: string, by: string): Promise<boolean>;
   remove(rule: Rule, by: string, trialMinutes: number, restoreAfter: number): Promise<void>;
   restore(server: string, tool: string, by: string): Promise<boolean>;
-  spend(price: number, budget: number): Promise<boolean>;
+  spend(price: number, budget: number, day?: string): Promise<string>;
   pending(): Promise<Waiting[]>;
   entries(after: number): Promise<Entry[]>;
   last(): Promise<{ count: number; hash: string }>;
@@ -227,14 +225,15 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
   if (waiting) return toolError(message.id, waiting);
   const price = Object.entries(agent.prices ?? {}).find(([priced]) => sameTool(priced, tool))?.[1] ?? 0;
   const purse = price ? recordsOf(env, `group ${agent.group ?? who}`) : null;
-  if (purse && !(await writtenDown(() => purse.spend(price, agent.budget ?? 0)))) {
+  const day = purse ? await writtenDown(() => purse.spend(price, agent.budget ?? 0)) : "";
+  if (purse && !day) {
     const why = `This would go over the budget: ${tool} costs ${price}.`;
     await writtenDown(() => recordsOf(env, who).write("over budget", { ...action, reason: why }));
     return toolError(message.id, why);
   }
   const no = await writtenDown(() => recordsOf(env, who).admit(action, needs, true)); // asked again: it may have been used up meanwhile
   if (no) {
-    if (purse) await purse.spend(-price, 0); // it didn't happen, so it costs nothing
+    if (purse) await purse.spend(-price, 0, day); // it didn't happen, so it costs nothing
     return toolError(message.id, no);
   }
 
@@ -322,7 +321,7 @@ async function pass(visit: Visit, method: string, url: string, body: string | nu
   if (type) headers.set("content-type", type);
   for (const header of ["mcp-session-id", "mcp-protocol-version"]) { // nothing else goes along
     const value = from.headers.get(header);
-    if (value) headers.set(header, value);
+    if (value) headers.set(header, short(header, value));
   }
   const response = await fetch(url, { method, headers, body, redirect: "manual" });
   if (response.status >= 300 && response.status < 400) throw new Refusal(502, "the server tried to send us elsewhere, so the key stayed here");
@@ -338,9 +337,16 @@ async function pass(visit: Visit, method: string, url: string, body: string | nu
   return { status: response.status, text, type: kind.includes(key) ? "application/octet-stream" : kind, session };
 }
 
+/** These go along without being judged, so they must not be able to carry much. */
+function short(header: string, value: string): string {
+  if (value.length > 200) throw new Refusal(400, `${header} is too long`);
+  return value;
+}
+
 /** We read every body as UTF-8. A server that is told otherwise could read something in it that we didn't judge. */
 function contentType(request: Request): string | null {
   const type = request.headers.get("content-type");
+  if (type) short("content-type", type);
   for (const [, rest] of (type ?? "").matchAll(/charset([^;]*)/gi)) {
     if (!/^\s*=\s*("?)utf-?8\1\s*$/i.test(rest!)) throw new Refusal(415, "send text as UTF-8");
   }

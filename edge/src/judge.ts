@@ -90,7 +90,7 @@ export function judgeRandom(
       }
       return { verdict, reason: withNote(`${explain(verdict)}, ${against}`, hits[0]!.seen), hits: hits.length, runs: after.length };
     }
-    const around = after.filter(({ result }) => result === "BYPASSED");
+    const around = after.filter(({ seen }) => seen.bypassed && seen.claimed !== null && !isIdle(seen)); // also if more was lost
     if (around.length) return { verdict: "BYPASSED", reason: withNote(explain("BYPASSED"), around[0]!.seen), hits: around.length, runs: after.length };
   }
 

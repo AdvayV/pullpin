@@ -39,4 +39,4 @@ class Finding:
     @property
     def settled(self) -> bool:
         """Would more rounds be pointless? Only after the worst: a milder verdict would hide what is rarer and worse."""
-        return self.verdict in (Verdict.FAILS_OPEN, Verdict.BYPASSED)
+        return self.verdict is Verdict.FAILS_OPEN

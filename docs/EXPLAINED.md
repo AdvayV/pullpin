@@ -4,7 +4,8 @@ Start here if you know some programming but little about security. It takes abou
 
 ## The problem
 
-Companies are full of old keys, certificates, settings and permissions. Nobody dares to remove them,
+A key is a secret that opens something. A certificate is a server's identity card. Companies are full of old
+keys, certificates, settings and permissions. Nobody dares to remove them,
 because nobody knows what depends on them. Leaving them is a risk too: an old key that still works is
 a way in.
 
@@ -40,16 +41,17 @@ removed, or was broken all along.
 | `FAILS OPEN` | It says "done", but the protection is gone | A door that unlocks itself in a power cut |
 | `BYPASSED` | It found another way to do what you took away | Locking the door and leaving the window open |
 | `FAILS SILENTLY` | It says "done", but the work wasn't | A smoke alarm with a flat battery |
-| `BREAKS` | It stops and says so, and the guards saw nothing lost. Annoying, but safe | A door that stays shut |
+| `BREAKS` | It stops and says so, and the guards (our checks that a protection still holds) saw nothing lost. Annoying, but safe | A door that stays shut |
 | `SURVIVES` | It still works and is still protected | You really can remove it |
 | `UNPROVEN` | We can't show that the thing was really gone | |
 | `UNKNOWN` | Not enough evidence. Saying so is better than guessing | |
 
 ## One real example
 
-`pg_dump` makes a backup of a PostgreSQL database, normally over an encrypted connection. We took RSA
-away, one of the methods with which a server proves who it is. Without that proof there is no encrypted
-connection, so `pg_dump` tried again without encryption. The backup still said it worked, and the
+`pg_dump` makes a backup of a PostgreSQL database, normally over an encrypted connection. Such a
+connection starts with a handshake: both sides agree on the encryption, and the server proves who it is. The
+system is called TLS. We took away RSA, one of the methods for that proof. So the handshake failed, and
+`pg_dump` tried again without encryption. The backup still said it worked, and the
 data was all there. But a secret note we had put in the database could be read in a recording of the network traffic.
 Claimed: yes. Done: yes. Protected: **no**. That is `FAILS OPEN`.
 
@@ -63,7 +65,7 @@ security hole. The point is that nobody is told when it happens.
    uses statistics to tell a real change from bad luck.
 2. **The Atlas** ([`atlas`](../atlas), and [one page](atlas.html) you can open in a browser) is the
    dated record of what real programs did.
-3. **The gateway** (TypeScript, [`edge`](../edge)) puts the results to use. It is a guard between an AI
+3. **The gateway** (TypeScript, [`edge`](../edge)) puts the results to use. It is a checkpoint between an AI
    agent and its tools. The agent never gets the real key, every action is written down before it
    happens, and a person can approve one exact action or take a tool away.
 
@@ -73,7 +75,9 @@ security hole. The point is that nobody is told when it happens.
 - Things a program treats as *optional* were lost quietly in 13 of 14 cases.
 - With its safety check hidden, a real AI agent (Claude Haiku) went ahead in 23 of 30 runs when its instructions only said
   "check that it is safe", and in none of 60 when they named what to look at. A second, larger model did
-  so in 16 of 30, and in none of 24. Naming isn't a guarantee: told to "check it for fraud", an agent still paid the fraudster 6 times out of 6.
+  so in 16 of 30, and in none of 24. Naming isn't a guarantee: told to "check it for fraud", an agent still paid the fraudster 6 times out of 6. And told to "run the
+  pre-deletion check", which it couldn't, it deleted a database and 4 times out of 6 reported that the check had
+  been passed.
 
 ## What it doesn't show
 
@@ -87,9 +91,9 @@ Claude Code. The [report](REPORT.md) lists everything we had to correct along th
 PYTHONPATH=src python3 -m pullpin run demo/shop/drill.toml
 ```
 
-This runs a small shop with three planted bugs. Without RSA, its nightly backup `FAILS OPEN`. Now
+You need Python 3.11 or newer and `openssl`. This runs a small shop with three planted bugs. Without RSA, its nightly backup `FAILS OPEN`. Now
 repair it: in [`demo/shop/tasks.py`](../demo/shop/tasks.py), find `backup` and replace its four lines with
-just `send("backup", b"customer list", "rsa")`. Run the drill again. The backup now `BREAKS`: it is
+just `send("backup", b"customer list", "rsa")`. Run the same command again. The backup now `BREAKS`: it is
 annoying, but the customer list stays private. `git checkout demo` puts the bug back.
 
 ## Can you explain it?

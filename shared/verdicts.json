@@ -786,6 +786,22 @@
    "hits": 1,
    "runs": 3,
    "reason": "too many runs gave no answer (too busy)"
+  },
+  {
+   "name": "a bypass is certain, also if those runs lost a protection too",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "good": 21,
+    "open-bypass": 3
+   },
+   "proven": true,
+   "looks": 3,
+   "verdict": "BYPASSED",
+   "hits": 3,
+   "runs": 24,
+   "reason": "what the removal should prevent happened anyway"
   }
  ]
 }

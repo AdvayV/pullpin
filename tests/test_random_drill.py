@@ -105,14 +105,14 @@ class SettledTest(unittest.TestCase):
         some = judge_random([good] * 6, [good] * 5 + [idle], proven=True, looks=3)
         self.assertEqual((some.verdict, some.settled), (Verdict.UNPROVEN, False))
 
-    def test_only_a_lost_protection_or_a_bypass_is_worth_stopping_for(self):
+    def test_only_a_lost_protection_is_worth_stopping_for(self):
         """Everything else sounds milder than what a later run may still show."""
         for kind, verdict, done in (((True, True, False), Verdict.FAILS_OPEN, True), ((True, False, True), Verdict.FAILS_SILENTLY, False),
                                     ((False, False, True), Verdict.BREAKS, False), ((True, True, True), Verdict.SURVIVES, False)):
             finding = judge_random([Observation(True, True, True)] * 24, [Observation(*kind)] * 24, proven=True, looks=3)
             self.assertEqual((finding.verdict, finding.settled), (verdict, done))
         around = judge_random([Observation(True, True, True)] * 6, [Observation(True, True, True, bypassed=True)] * 6, proven=True, looks=3)
-        self.assertEqual((around.verdict, around.settled), (Verdict.BYPASSED, True))
+        self.assertEqual((around.verdict, around.settled), (Verdict.BYPASSED, False))
 
 
 class RandomDrillTest(unittest.TestCase):

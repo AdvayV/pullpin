@@ -4,7 +4,7 @@ Tested on 25 December 2026 with Redis 8.12.2 on macOS, using a throwaway server.
 
 | How Redis gets its password | When it goes missing |
 |---|---|
-| **`--requirepass "$REDIS_PASSWORD"`, the usual line in a start script** | **Fails open: anyone who can reach it can read the sessions** |
+| **`--requirepass "$REDIS_PASSWORD"`, the usual line in a start script** | **Fails open: any program on the same machine can read the sessions** |
 | A file with users (`--aclfile`) | Breaks: the server refuses to start |
 
 **What happens.** If the variable isn't set, the line becomes `--requirepass ""`, and an
@@ -15,7 +15,7 @@ the shop keeps running, and nothing looks broken.
 **Is it a security hole?** No, and Redis does warn. Its log says it "does not require
 authentication" and accepts "any local client". In its default *protected mode* that
 means programs on the same machine only. Protected mode can be switched off, and we
-didn't test that. The risk is that a start script turns a forgotten setting into an open
+didn't test that. (Docker's official Redis image switches it off, says its documentation.) The risk is that a start script turns a forgotten setting into an open
 door for every program on that machine, and the only sign is one line in a log.
 
 **How to avoid it.** Make the script stop when the variable is missing. In a shell,

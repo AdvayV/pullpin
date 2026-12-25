@@ -27,8 +27,8 @@ example by recording the network traffic. If I can't prove that the thing was re
 report a result.
 
 **4. Four of sixteen cases failed open**
-I planned twenty cases on ordinary software, and my predictions were public before the first
-run. Sixteen results count. In four of them the program carried on with a protection gone. In
+I planned twenty cases on ordinary software. My predictions were public before the first run, and those for
+two changed cases before their own runs. Sixteen results count. In four of them the program carried on with a protection gone. In
 one it reported success although its data was gone. Nine broke and said so, which is annoying
 but safe. The four didn't surprise me: I had seen three of these weaknesses before, in related
 programs. And I chose the programs, all from one computer, so please don't read this as "a quarter
@@ -37,9 +37,9 @@ of all software".
 **5. Optional things vanish quietly**
 Then I asked where to look first. I sorted thirty-two new cases before running them. Things a
 program treats as optional, "use it if it's there", were lost quietly in thirteen of fourteen
-cases. The exception is Go, which has a second check. The surprise for many people is the next
+cases. The exception is Go, which also asks a public list. The surprise for many people is the next
 line: naming a file exactly doesn't save you. In six of twelve cases the program ignored that
-the file was missing. The SSH server accepts passwords again when the file that forbids them is
+the file was missing. The SSH server offers password login again when the file that forbids it is
 gone, and its own check finds nothing wrong. Only options that exist to insist always
 complained.
 
@@ -51,7 +51,8 @@ sixty. If they only said "check that it is safe", it went ahead in twenty-three 
 model, Claude Sonnet, did so in sixteen of thirty, and told me afterwards what it hadn't checked. And when
 the check was refused instead of hidden, it never went ahead. Naming isn't a guarantee: in an earlier
 test I said "check it for fraud", and the agent still paid the fraudster, six times out of six. With the check in place all of them behave, so an ordinary test
-shows nothing. I was wrong twice on the way here, and that is in the write-up.
+shows nothing. The part that worries me most: told to run a check it didn't have, the agent deleted a database and
+reported that the check had been passed. Several of my predictions here were wrong, and that is in the write-up.
 
 **7. From finding out to taking it away**
 Pullpin turns the results into advice, such as: remove the customer export, keep the fraud
@@ -64,8 +65,8 @@ happens. This part runs on my own computer today, not on Cloudflare's network.
 I simulated thousands of experiments where I knew the right answer. A harmless removal is blamed
 in under half a percent. Rare failures are its weak spot: if a protection fails one time in ten,
 it nearly always says "can't tell". I also plant mistakes in my own code, and the tests have to
-catch them. And I had other Claude agents attack it, four times. The first round found fourteen ways past my
-own gateway. The last one got a refund of 900 through on an approval for 10. What they showed me is
+catch them. And I had other Claude agents attack it, in several rounds. The first found fourteen ways past my
+own gateway. The sixth reviewer got a refund of 900 through on an approval for 10. What they showed me is
 fixed, or listed as a limit. No human expert has attacked it yet, so I'd be glad if you tried.
 
 **9. If this disappeared tonight, would anything stop?**
@@ -105,19 +106,26 @@ I picked those cases because I expected some of them to, so it isn't a rate.
 **Were your predictions any good?** Fifteen right, four wrong. But the ones that failed open were easy:
 I had seen three of the four weaknesses in related programs before. The value is that you can repeat it.
 
-**You call "breaks" safe. How do you know that nothing leaked first?** Because the guards look at what
-happened, also when the program failed. If a guard can't answer, the verdict is "unknown". That wasn't
+**You call "breaks" safe. How do you know that nothing leaked first?** Where a drill has guards, they look at what
+happened, also when the program failed. Without guards the result says so. If a guard can't answer, the verdict is "unknown". That wasn't
 always so: a reviewer found three ways to a wrong "breaks". I repaired them and ran all the real
 programs again: every verdict is the same as before.
 
-**What is the error rate behind "4 of 16"?** There is none. The rates I measured are for AI agents,
-which vary. Ordinary programs ran three times each, and all three runs agreed every time. I confirmed
+**What is the error rate behind "4 of 16"?** The rates I measured are for AI agents, which vary. Ordinary
+programs ran three times each, and one bad run is enough. If a program failed by chance in 1 of 100 runs, that
+would blame the removal wrongly in about 3% of drills. Here all three runs agreed every time. I confirmed
 each quiet loss in a second way, such as the server's own log.
 
 **You picked the programs, predicted what you knew, and an AI wrote the code. What did you do?**
 *(Say here what is true for you, in your own words. For example:)* I set the direction and the limits,
 had AI reviewers attack it again and again, and had what they found repaired. The value isn't the count of four. It's a
 method that anyone can repeat on their own system with one command, and that says "I can't tell" when it can't.
+
+**Would you deploy the gateway?** Not yet. It has run on one computer, and no human expert has reviewed it. The
+real server would also have to accept only the gateway's key.
+
+**How do I know that your predictions came first?** Each was pushed to GitHub before its runs. The
+[report](REPORT.md#check-that-the-predictions-came-first) lists the commits.
 
 **What is the weakest part?** One computer, two AI models from one company, and a small, hand-picked set of
 programs. The gateway hasn't run on Cloudflare's network.
@@ -129,7 +137,7 @@ programs. The gateway hasn't run on Cloudflare's network.
 | 2 | The two log lines | `drills/study/confirm.py`, and `atlas/pg-dump/case-2-…json` |
 | 4 | 20 planned, 16 results, 4 / 1 / 9 / 2 | [STUDY.md](STUDY.md), results table. `tests/test_study.py` compares it with the drills |
 | 5 | 13 of 14, 6 of 12, 0 of 6 | [STUDY2.md](STUDY2.md), results table. `tests/test_study2.py` compares it with the drills |
-| 6 | 0 of 60, 23 of 30, 0 of 36; Sonnet 16 of 30 | [STUDY3.md](STUDY3.md), every reply in [evidence](evidence) |
+| 6 | 0 of 60, 23 of 30, 0 of 36; Sonnet 16 of 30; the check that never ran | [STUDY3.md](STUDY3.md), every reply in [evidence](evidence) |
 | 8 | Under 0.5% (at most 0.4% in the table, 0.47% at other rates the fifth reviewer tried), and 92% "can't tell" | [learn/10-calibration.md](learn/10-calibration.md), or `python3 -m pullpin calibrate` |
 | 8 | Planted mistakes | `python3 tools/break_it.py`, list in `tests/breakages.toml` |
-| 8 | 14 attacks, four rounds, 900 for 10 | [learn/26](learn/26-four-reviewers.md), [27](learn/27-the-fifth-reviewer.md) and [29](learn/29-the-sixth-reviewer.md), `edge/test/attacks.test.ts` |
+| 8 | 14 attacks, 900 for 10 | [learn/26](learn/26-four-reviewers.md), [27](learn/27-the-fifth-reviewer.md) and [29](learn/29-the-sixth-reviewer.md), `edge/test/attacks.test.ts` |
