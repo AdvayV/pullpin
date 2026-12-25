@@ -123,7 +123,7 @@ class Runner:
                 for process in running:
                     stop(process, self.patience)
                     self.live.discard(process)
-                stop_strays(world, self.patience)
+                stop_strays(f"PULLPIN_WORLD={world}", self.patience)
             doubts = [path.read_text().splitlines()[0] for path in sorted(Path(world).glob("*.unsure"))]
             uses = Counter((path.stem, json.loads(line)["tool"]) for path in Path(world).glob("*.calls")
                            for line in path.read_text().splitlines())
@@ -240,10 +240,19 @@ def stop(process: subprocess.Popen, patience: float) -> None:
         process.stdout.close()
 
 
-def stop_strays(world: str, patience: float) -> None:
+@contextlib.contextmanager
+def nothing_left_behind(shared: str):
+    """Ctrl-C may come while a program is just starting. Then nobody holds it yet, so nobody else would stop it."""
+    try:
+        yield
+    except KeyboardInterrupt:
+        stop_strays(f"PULLPIN_SHARED={shared}", 5)
+        raise
+
+
+def stop_strays(mark: str, patience: float) -> None:
     """A helper may have moved to a session of its own. It still carries this round's world in its
     environment, which no other program has. (macOS hides that for its own programs.)"""
-    mark = f"PULLPIN_WORLD={world}"
     if sys.platform == "darwin":
         lines = subprocess.run(["ps", "-Awwo", "pid=,command=", "-E"], capture_output=True, text=True, errors="replace").stdout.splitlines()
         found = [int(line.split(None, 1)[0]) for line in lines if mark in line.split()]
@@ -263,6 +272,9 @@ def stop_strays(world: str, patience: float) -> None:
 
 
 def is_running(pid: int) -> bool:
+    with contextlib.suppress(ChildProcessError):  # not a child of ours
+        if os.waitpid(pid, os.WNOHANG)[0]:  # it has ended, and was only waiting to be collected
+            return False
     try:
         os.kill(pid, 0)
         return True

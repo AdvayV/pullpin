@@ -1088,7 +1088,7 @@ tests = ["attacks"]
 [[breakage]]
 name = "runner: a helper in its own session serves the next round"
 file = "src/pullpin/runner.py"
-find = "                stop_strays(world, self.patience)\n"
+find = "                stop_strays(f\"PULLPIN_WORLD={world}\", self.patience)\n"
 replace = ""
 tests = ["test_runner"]
 
@@ -1315,3 +1315,10 @@ file = "src/pullpin/page.py"
 find = "rf\"(?:{usual})(?:,"
 replace = "rf\"[^(]*(?:,"
 tests = ["test_page"]
+
+[[breakage]]
+name = "drill: Ctrl-C while a program is starting leaves it behind"
+file = "src/pullpin/runner.py"
+find = "        stop_strays(f\"PULLPIN_SHARED={shared}\", 5)\n"
+replace = ""
+tests = ["test_drill"]

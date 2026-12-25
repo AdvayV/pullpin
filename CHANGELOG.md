@@ -14,6 +14,8 @@ and `git diff p1.3 p1.4` shows what changed between two.
   must say how it ends, and mistakes in a person's order are refused.
 - `pullpin growth` notices a web API that loses its list. A second result of the same day is kept.
 - Claims: how little the correct predictions say, and what the AI agent had and hadn't been told.
+- Ctrl-C at the very moment a program starts no longer leaves it running (seen once, then in 1 of 120
+  repeats of the test, now in 0 of 400).
 - Tests pass on Python 3.14 and 3.11 too, with one skipped. Missing programs are reported as skipped.
 
 ## p10.13 · 25 December 2026 · Second round of the review

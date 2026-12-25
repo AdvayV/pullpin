@@ -1,6 +1,8 @@
 import json
 import os
+import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -133,6 +135,29 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
         [row] = [row for row in run_drill(load_drill(self.write(text))) if row.task == "needs the key"]
         self.assertNotIn("never bypassed", row.finding.reason)
         self.assertIn("couldn't tell", row.finding.reason)
+
+    def test_ctrl_c_while_a_program_is_just_starting_does_not_leave_it_behind(self):
+        """Then nobody holds the new program yet: the call that starts it never returns."""
+        class Interrupted(subprocess.Popen):
+            def __init__(self, command, **how):
+                super().__init__(command, **how)
+                if "slow" in command:
+                    started.append(self)
+                    raise KeyboardInterrupt
+
+        slow = """["{python}", "-c", "import time; time.sleep(30)", "slow"]"""
+        for text in (f"setup = {slow}\n{DRILL}", DRILL.replace('kind = "secret"\nvariable = "KEY"', f'kind = "post-quantum"\nproof = {slow}\nproves = ["does not"]')):
+            started, before = [], time.monotonic()
+            with self.subTest(text[:5]), mock.patch("pullpin.runner.subprocess.Popen", Interrupted), self.assertRaises(KeyboardInterrupt):
+                run_drill(load_drill(self.write(text)))
+            [program] = started
+            try:
+                self.assertIsNotNone(program.wait(timeout=3))
+                self.assertLess(time.monotonic() - before, 4, "it had ended, but we went on waiting for it")
+            except subprocess.TimeoutExpired:
+                program.kill()
+                program.wait()
+                self.fail("it was left running")
 
     def test_misspelled_fields_are_refused_everywhere(self):
         service = '[[service]]\nname = "db"\ncommand = ["x"]\nready = "up"\nenvv = {}\n\n[[removal]]'

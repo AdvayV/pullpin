@@ -12,7 +12,7 @@ from pullpin.judge import judge, judge_random
 from pullpin.model import Finding, Verdict
 from pullpin.removals import Removal, UnsupportedRemoval, build_removal
 from pullpin.report import Row
-from pullpin.runner import Runner, Service, Task
+from pullpin.runner import Runner, Service, Task, nothing_left_behind
 
 
 class DrillError(Exception):
@@ -182,7 +182,7 @@ def read_task(fields: dict) -> Task:
 
 def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
     jobs = jobs or min(6, os.cpu_count() or 1)
-    with tempfile.TemporaryDirectory(prefix="pullpin-shared-") as folder, ThreadPoolExecutor(jobs) as pool:
+    with tempfile.TemporaryDirectory(prefix="pullpin-shared-") as folder, nothing_left_behind(folder), ThreadPoolExecutor(jobs) as pool:
         shared = Path(folder)
         runner = Runner(drill.folder, shared, drill.services, drill.timeout, environment(drill), drill.prepare)
 
