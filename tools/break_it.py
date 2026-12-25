@@ -32,8 +32,9 @@ def attempt(breakage: dict) -> str:
         for part in PARTS:
             source, copy = ROOT / part, Path(folder) / part
             shutil.copytree(source, copy, ignore=shutil.ignore_patterns("node_modules")) if source.is_dir() else shutil.copy(source, copy)
-        if (ROOT / "edge" / "node_modules").exists():
-            (Path(folder) / "edge" / "node_modules").symlink_to(ROOT / "edge" / "node_modules")
+        for installed in ("edge/node_modules", ".venv"):  # without these, some tests would be skipped and notice nothing
+            if (ROOT / installed).exists():
+                (Path(folder) / installed).symlink_to(ROOT / installed)
         target = Path(folder) / breakage["file"]
         if "find" in breakage:
             text = target.read_text()

@@ -1994,3 +1994,45 @@ file = "src/pullpin/runner.py"
 find = "            with ctrl_c_waits():\n"
 replace = "            with contextlib.nullcontext():\n"
 tests = ["test_drill"]
+
+[[breakage]]
+name = "cryptography: a refusal of everything counts as safe"
+file = "drills/cryptography/bundles.py"
+find = "if ask(how, \"modern\").returncode:"
+replace = "if False:"
+tests = ["test_cryptography_drill"]
+
+[[breakage]]
+name = "cryptography: the guard never sees an opened bundle"
+file = "drills/cryptography/bundles.py"
+find = "if ask(how, \"obsolete\").returncode == 0:"
+replace = "if False:"
+tests = ["test_cryptography_drill"]
+
+[[breakage]]
+name = "cryptography: a crash counts as a refusal"
+file = "drills/cryptography/bundles.py"
+find = "if result.returncode not in (0, REFUSED):"
+replace = "if False:"
+tests = ["test_cryptography_drill"]
+
+[[breakage]]
+name = "cryptography: no stored key sounds like a locked one"
+file = "drills/cryptography/bundles.py"
+find = "sys.exit(76)"
+replace = "sys.exit(0)"
+tests = ["test_cryptography_drill"]
+
+[[breakage]]
+name = "cryptography: an unlocked key goes unnoticed"
+file = "drills/cryptography/bundles.py"
+find = "if \"BEGIN PRIVATE KEY\" in text:"
+replace = "if False:"
+tests = ["test_cryptography_drill"]
+
+[[breakage]]
+name = "cryptography: the rules file isn't used"
+file = "drills/cryptography/bundles.py"
+find = "if how == \"file\" else {}"
+replace = "if False else {}"
+tests = ["test_cryptography_drill"]

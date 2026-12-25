@@ -1,0 +1,19 @@
+# The same protection, written in an OpenSSL settings file that OPENSSL_CONF points to. What if the file is missing?
+
+name = "cryptography with obsolete encryption switched off by a rules file"
+subject = { name = "cryptography (Python)", version = ["{python}", "bundles.py", "version"] }
+rounds = 3
+timeout = 30
+setup = ["{python}", "bundles.py", "setup"]
+prepare = ["{python}", "bundles.py", "prepare"]
+
+[[task]]
+name = "open a customer's bundle"
+run = ["{python}", "bundles.py", "open_modern", "file"]
+check = ["{python}", "bundles.py", "opened"]
+what_if = [["{python}", "bundles.py", "refuses_obsolete", "file"]]
+
+[[removal]]
+name = "the rules file"
+kind = "file"
+path = "rules.cnf"

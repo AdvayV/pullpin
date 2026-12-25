@@ -1,0 +1,19 @@
+# One variable tells the cryptography package to leave obsolete encryption out. What if it is missing?
+
+name = "cryptography with obsolete encryption switched off by a variable"
+subject = { name = "cryptography (Python)", version = ["{python}", "bundles.py", "version"] }
+rounds = 3
+timeout = 30
+setup = ["{python}", "bundles.py", "setup"]
+env = { CRYPTOGRAPHY_OPENSSL_NO_LEGACY = "1" }
+
+[[task]]
+name = "open a customer's bundle"
+run = ["{python}", "bundles.py", "open_modern", "variable"]
+check = ["{python}", "bundles.py", "opened"]
+what_if = [["{python}", "bundles.py", "refuses_obsolete", "variable"]]
+
+[[removal]]
+name = "the variable that switches it off"
+kind = "secret"
+variable = "CRYPTOGRAPHY_OPENSSL_NO_LEGACY"
