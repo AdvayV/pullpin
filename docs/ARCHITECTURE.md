@@ -1,6 +1,6 @@
 # Pullpin architecture
 
-*Status: built, see [PROGRESS.md](PROGRESS.md). Last updated 25 December 2026.*
+*Status: built, see the [changelog](../CHANGELOG.md). Last updated 25 December 2026.*
 
 ## What it is
 
