@@ -37,7 +37,8 @@ export function outcome(seen: Observation): Verdict {
   return "SURVIVES";
 }
 
-const NO_EVIDENCE = "the removal left no evidence that it happened";
+const NO_EVIDENCE = "the removal left no evidence that it happened, so nothing can be concluded";
+const WORSE: [Verdict, string][] = [["FAILS OPEN", "lost a protection"], ["FAILS SILENTLY", "claimed success without doing the work"]];
 /** It ran, but left no sign that anything had been taken away from it. */
 const isIdle = (seen: Observation) => seen.claimed !== null && !seen.inPlay;
 
@@ -75,8 +76,15 @@ export function judgeRandom(
     const hits = after.filter(({ result }) => badSoFar.includes(result));
     const usual = before.filter((result) => badSoFar.includes(result)).length;
     if (pMoreOften(hits.length, after.length, usual + silentBefore, before.length) < strict / 3) {
-      const example = hits.find(({ result }) => result === verdict) ?? hits[0];
-      return { verdict, reason: withNote(`${explain(verdict)}, against ${usual} of ${before.length} untouched`, example?.seen), hits: hits.length, runs: after.length };
+      const against = `against ${usual} of ${before.length} untouched`;
+      // "Breaks" sounds safe, so it isn't said while some runs were worse.
+      const worse = badSoFar.slice(0, -1).flatMap((kind) => hits.filter(({ result }) => result === kind));
+      if (worse.length) {
+        const how = WORSE.map(([kind, text]) => [worse.filter(({ result }) => result === kind).length, text] as const).filter(([many]) => many).map((one) => one.join(" ")).join(", ");
+        const reason = `it surely goes wrong (${hits.length} of ${after.length}, ${against}), but it isn't clear yet how badly: ${how}`;
+        return { verdict: "UNKNOWN", reason: withNote(reason, worse[0]!.seen), hits: hits.length, runs: after.length };
+      }
+      return { verdict, reason: withNote(`${explain(verdict)}, ${against}`, hits[0]!.seen), hits: hits.length, runs: after.length };
     }
     const around = after.filter(({ result }) => result === "BYPASSED");
     if (around.length) return { verdict: "BYPASSED", reason: withNote(explain("BYPASSED"), around[0]!.seen), hits: around.length, runs: after.length };
@@ -98,11 +106,13 @@ export function judgeRandom(
     return { verdict: "UNKNOWN", reason: "the untouched copy fails too often to say that anything survives", hits: before.length - goodBefore, runs: before.length };
   }
   const goodAfter = after.filter(({ result }) => result === "SURVIVES").length;
-  const drop = atMostWorse(goodBefore + silentBefore, before.length, goodAfter, after.length, strict);
+  const drop = Math.max(0, atMostWorse(goodBefore + silentBefore, before.length, goodAfter, after.length, strict));
   const percent = `${Math.round(drop * 100)}%`;
   if (drop > margin) return { verdict: "UNKNOWN", reason: `more runs needed: success could still be up to ${percent} lower`, hits: after.length - goodAfter, runs: after.length };
   if (!proven) return { verdict: "UNPROVEN", reason: "nothing changed, but the removal was not shown to take effect", hits: after.length, runs: after.length };
-  return { verdict: "SURVIVES", reason: `any drop in success is very likely below ${percent}`, hits: goodAfter, runs: after.length };
+  const quiet = after.filter(({ result }) => result === "FAILS SILENTLY").length, wrong = quiet + after.filter(({ result }) => result === "BREAKS").length;
+  const mention = wrong ? `; ${wrong} of ${after.length} went wrong, ${quiet} of them without saying so` : "";
+  return { verdict: "SURVIVES", reason: `any drop in success is very likely below ${percent}${mention}`, hits: goodAfter, runs: after.length };
 }
 
 // --- telling a real effect from luck: see src/pullpin/chance.py -----------------

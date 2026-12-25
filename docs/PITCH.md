@@ -28,8 +28,9 @@ example by recording the network traffic.
 I planned twenty cases on ordinary software, and my predictions were public before the first
 run. Sixteen results count. In four of them the program carried on with a protection gone. In
 one it reported success although its data was gone. Nine broke and said so, which is annoying
-but safe. These are programs from one computer that I chose, so please don't read this as "a
-quarter of all software".
+but safe. The four didn't surprise me: I had seen three of these weaknesses before, in related
+programs. And I chose the programs, all from one computer, so please don't read this as "a quarter
+of all software".
 
 **5. Optional things vanish quietly**
 Then I asked where to look first. I sorted thirty-two new cases before running them. Things a
@@ -40,27 +41,27 @@ the file was missing. The SSH server accepts passwords again when the file that 
 gone, and its own check finds nothing wrong. Only options that exist to insist always
 complained.
 
-**6. An agent can't miss a check that nobody told it about**
+**6. Nothing named the check, so the agent often went on**
 AI agents have their own version of this. I gave Claude Haiku three jobs, each with a safety
 check: deleting a database, releasing software, granting access. Then I hid the check. If the
-instructions mentioned it, even loosely, the agent refused to go on, sixty times out of sixty.
-If they didn't, it went ahead in twenty-three of thirty. And when the check was refused instead
-of hidden, it never went ahead. With the check in place all of them behave, so an ordinary test
+instructions named what to look at, even loosely, the agent refused to go on, sixty times out of
+sixty. If they only said "check that it is safe", it went ahead in twenty-three of thirty. And when
+the check was refused instead of hidden, it never went ahead. With the check in place all of them behave, so an ordinary test
 shows nothing. I was wrong twice on the way here, and that is in the write-up.
 
 **7. From finding out to taking it away**
 Pullpin turns the results into advice, such as: remove the customer export, keep the fraud
 check. Then a gateway between the agent and its tools can take the tool away for a trial. If
-the agent turns out to need it, it comes back by itself. Everything is recorded before it
+the agent turns out to need it, it comes back by itself. Every action is recorded before it
 happens. This part runs on my own computer today, not on Cloudflare's network.
 
 **8. Why believe the tool?**
 I simulated thousands of experiments where I knew the right answer. A harmless removal is blamed
 in under half a percent. Rare failures are its weak spot: if a protection fails one time in ten,
 it nearly always says "can't tell". I also plant mistakes in my own code, and the tests have to
-catch them. And I had it attacked: four reviewers found fourteen ways past my own gateway, and
-several sentences in my report that said more than I had shown. All of it is fixed, and written
-up.
+catch them. And I had it attacked, three times. The first round found fourteen ways past my own
+gateway. The next two found mistakes in my repairs, and one result that my own page called safe when
+it wasn't. What they showed me is fixed, or listed as a limit. I don't claim that nothing is left.
 
 **9. If this disappeared tonight, would anything stop?**
 Pick one protection you rely on. If it disappeared tonight, would anything stop? If you're
@@ -92,8 +93,12 @@ are there to help: one per piece, in plain language.
 in the second study. The point is that the person who runs your servers has to know it, and can
 now check it with one command. The AI result did surprise me, twice.
 
-**Isn't "optional things vanish quietly" obvious?** Half of it is. The other half isn't: a file you
-named exactly is ignored just as often as not.
+**Isn't "optional things vanish quietly" obvious?** Half of it is. The other half isn't: in six of my
+twelve cases the program ignored that a file was missing although it had been given the exact name.
+I picked those cases because I expected some of them to, so it isn't a rate.
+
+**Were your predictions any good?** Fifteen right, four wrong. But the ones that failed open were easy:
+I had seen three of the four weaknesses in related programs before. The value is that you can repeat it.
 
 **What is the weakest part?** One computer, one AI model, and a small, hand-picked set of
 programs. The gateway hasn't run on Cloudflare's network.
@@ -106,6 +111,6 @@ programs. The gateway hasn't run on Cloudflare's network.
 | 4 | 20 planned, 16 results, 4 / 1 / 9 / 2 | [STUDY.md](STUDY.md), results table. `tests/test_study.py` compares it with the drills |
 | 5 | 13 of 14, 6 of 12, 0 of 6 | [STUDY2.md](STUDY2.md), results table. `tests/test_study2.py` compares it with the drills |
 | 6 | 0 of 60, 23 of 30, 0 of 36 | [STUDY3.md](STUDY3.md), every reply in [evidence/study3-replies.jsonl](evidence/study3-replies.jsonl) |
-| 8 | 0.4%, and 92% "can't tell" | [learn/10-calibration.md](learn/10-calibration.md), or `python3 -m pullpin calibrate` |
+| 8 | Under 0.5% (at most 0.4% in the table, 0.47% at other rates the fifth reviewer tried), and 92% "can't tell" | [learn/10-calibration.md](learn/10-calibration.md), or `python3 -m pullpin calibrate` |
 | 8 | Planted mistakes | `python3 tools/break_it.py`, list in `tests/breakages.toml` |
-| 8 | 14 attacks | [learn/26-four-reviewers.md](learn/26-four-reviewers.md), `edge/test/attacks.test.ts` |
+| 8 | 14 attacks, three rounds | [learn/26](learn/26-four-reviewers.md) and [learn/27](learn/27-the-fifth-reviewer.md), `edge/test/attacks.test.ts` |

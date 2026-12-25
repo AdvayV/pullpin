@@ -23,11 +23,13 @@ flowchart LR
    record can't be written, the action doesn't happen. That is safer than logging
    afterwards, where a crash leaves an action nobody can see.
 3. *Approval of one exact action.* "Refund order 1002, 30" gets a fingerprint of its own.
-   Approving it doesn't approve 900, or another order, or a second time.
+   Approving it doesn't approve 900, or another order, or a second time. If the gateway rechecks
+   what the action is based on, the person sees that too, and approves both together.
 4. *Refuse, never hide.* When a tool is taken away, the gateway says "permission denied".
    [Our experiments](11-hidden-or-refused.md) showed why.
 5. *Pass on your own reading.* The server receives the message as the gateway understood
-   it, never the original text, so the two can't disagree about what was asked.
+   it, never the original text, so the two can't disagree about what was asked. A number that would
+   be rounded on the way is refused: send it as text.
 
 **Ways in that are closed, each with a test:** following a redirect with the real key, a
 server that repeats the key back, paths in disguise such as `%2e%2e%2F`, batches of
@@ -36,7 +38,9 @@ messages, and agents approving themselves.
 **How we know it doesn't change behaviour.** The support desk runs twice, with and without
 the gateway, and the verdicts must be identical.
 
-**What it doesn't do yet.** It has run on one computer
+**What it doesn't do yet.** Only actions are recorded: tool calls and web requests. Asking for the
+list of tools isn't. It keeps the real key out of answers that repeat it by accident, but a server
+that wants to give its key away always can. It has run on one computer
 only, never on Cloudflare's network. It can't stop an agent that has another way to reach
 the server, so the real server should accept the gateway's key only.
 

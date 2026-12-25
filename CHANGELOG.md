@@ -3,6 +3,19 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.14 · 25 December 2026 · The fifth reviewer
+- Judge: no milder verdict while some runs were worse. Three published results changed from "breaks"
+  to "unknown", with the old text kept in the record. "Survives" mentions the runs that went wrong.
+- Drills: a proof names the programs it speaks for (`proves`). A missing field is named instead of
+  crashing. Without a guard, "survives" says that nobody looked at the protection.
+- Gateway: waiting actions are limited in size as well as number. After a stop, that tool needs an
+  approval each time. An approval covers what the action was based on, and the person sees it. A
+  number that would be rounded is refused. Keys hidden in JSON inside JSON are noticed. A trial
+  must say how it ends, and mistakes in a person's order are refused.
+- `pullpin growth` notices a web API that loses its list. A second result of the same day is kept.
+- Claims: how little the correct predictions say, and what the AI agent had and hadn't been told.
+- Tests pass on Python 3.14 and 3.11 too, with one skipped. Missing programs are reported as skipped.
+
 ## p10.13 · 25 December 2026 · Second round of the review
 - Gateway: the end of a trial gives back only what was on trial. At most 100 actions of each kind
   wait at a time, so a person always sees all of them. Reading the records ends while an agent goes

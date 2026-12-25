@@ -73,6 +73,10 @@ def some(value) -> bool:
     return isinstance(value, list) and bool(value)
 
 
+def some_parts(value) -> bool:
+    return some(value) and parts(value)
+
+
 def texts(value) -> bool:
     return isinstance(value, dict) and all(isinstance(one, str) for one in value.values())
 
@@ -81,10 +85,10 @@ def texts(value) -> bool:
 # mistake in a guard, a proof or a name would make things look safe that aren't.
 FIELDS = {
     "drill": {"name": text, "rounds": count, "random": switch, "timeout": number, "env": texts, "inherit": names, "setup": command, "prepare": command,
-              "service": parts, "task": some, "removal": some, "subject": lambda value: isinstance(value, dict)},
+              "service": parts, "task": some_parts, "removal": some_parts, "subject": lambda value: isinstance(value, dict)},
     "service": {"name": text, "command": command, "ready": text, "env": texts},
     "task": {"name": text, "run": command, "check": command, "guards": commands, "what_if": commands, "sealed": switch},
-    "removal": {"name": text, "kind": text, "applies_to": names, "proof": command, "prevents": command, "each_use": switch, "variable": text,
+    "removal": {"name": text, "kind": text, "applies_to": names, "proof": command, "proves": names, "prevents": command, "each_use": switch, "variable": text,
                 "algorithm": text, "path": text, "server": text, "tool": text, "how": text, "use": count, "input": text, "most": number, "only": some},
 }
 
@@ -162,9 +166,13 @@ def load_drill(path: Path) -> Drill:
 
     known = {program.name for program in [*drill.services, *drill.tasks]}
     for removal in drill.removals:
-        for name in removal.get("applies_to", []):
+        reached = removal.get("applies_to", known)
+        for name in [*reached, *removal.get("proves", [])]:
             if name not in known:
-                raise DrillError(f"removal '{removal['name']}' applies to '{name}', which isn't in this drill")
+                raise DrillError(f"removal '{removal['name']}' mentions '{name}', which isn't in this drill")
+        if "proof" in removal and "proves" not in removal and len(reached) > 1:
+            raise DrillError(f"removal '{removal['name']}' reaches {len(reached)} programs, and one proof can't speak for all of them: "
+                             "some may ignore the switch. Name those that run on the same thing as the proof, with proves = [...]")
     return drill
 
 
@@ -192,7 +200,7 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
 
-        proven = {removal.name: runner.takes_effect(removal) for _, removal in pairs.values()}
+        works = {removal.name: runner.takes_effect(removal) for _, removal in pairs.values()}
         control = {task.name: [] for task in drill.tasks}
         removed = {pair: [] for pair in pairs}
         looks, findings = look_after(drill), {}
@@ -211,10 +219,10 @@ def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
                     for results, task, removal in batch:
                         results.append(pool.submit(runner.observe, task, removal))
                 for pair in open_pairs:
-                    sides = collect(control[pair[1]]), collect(removed[pair]), proven[pair[0]]
+                    sides = collect(control[pair[1]]), collect(removed[pair]), works[pair[0]] and pairs[pair][1].is_shown_for(pair[1])
                     finding = judge_random(*sides, looks=len(looks)) if drill.random else judge(*sides)
                     if look == looks[-1] or settled(finding, pairs[pair][1]):
-                        findings[pair] = with_bypass_note(finding, pairs[pair][1], sides[1])
+                        findings[pair] = with_guard_note(with_bypass_note(finding, pairs[pair][1], sides[1]), pairs[pair][0])
         except UnsupportedRemoval as problem:
             raise DrillError(str(problem)) from problem
         except KeyboardInterrupt:  # rounds that are still waiting will find that nothing starts any more
@@ -258,6 +266,13 @@ def with_bypass_note(finding: Finding, removal: Removal, runs: list) -> Finding:
     silent = sum(seen.bypassed is None for seen in runs)
     note = f"couldn't tell whether it was bypassed in {silent} of {len(runs)} runs" if silent else f"never bypassed in {len(runs)} runs"
     return replace(finding, reason=f"{finding.reason}; {note}")
+
+
+def with_guard_note(finding: Finding, task: Task) -> Finding:
+    """Without a guard nobody looked, so don't sound as if someone had."""
+    if finding.verdict is not Verdict.SURVIVES or task.guards or task.what_if:
+        return finding
+    return replace(finding, reason=f"{finding.reason.removesuffix(' and stayed protected')}, but this task has no guards, so nobody looked whether it stayed protected")
 
 
 def look_after(drill: Drill) -> list[int]:

@@ -437,8 +437,8 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: an approval never runs out"
 file = "edge/src/records.ts"
-find = "\"SELECT state FROM approved WHERE action = ? AND until > ?\", name, now"
-replace = "\"SELECT state FROM approved WHERE action = ? AND until >= ?\", name, 0"
+find = "      this.sql.exec(\"DELETE FROM approved WHERE until <= ?\", now);\n"
+replace = ""
 tests = ["gateway"]
 
 [[breakage]]
@@ -598,16 +598,16 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: a veto is ignored"
 file = "edge/src/records.ts"
-find = "if (wait?.stoppedBy) return no"
+find = "if (same) return no"
 replace = "if (false) return no"
 tests = ["gateway"]
 
 [[breakage]]
 name = "edge: a changed world is ignored"
 file = "edge/src/records.ts"
-find = "if (given.state !== needs.state) {"
-replace = "if (false) {"
-tests = ["gateway"]
+find = "const name = needs.state ? sha256(about + needs.state) : about;"
+replace = "const name = about;"
+tests = ["gateway", "attacks"]
 
 [[breakage]]
 name = "growth: misses a raised limit"
@@ -808,15 +808,15 @@ tests = ["gateway"]
 [[breakage]]
 name = "edge: a failed recheck counts as unchanged"
 file = "edge/src/index.ts"
-find = "return result && !result.isError ? sha256(text) : null;"
-replace = "return sha256(text);"
+find = "if (!result || result.isError) return null;"
+replace = "if (!result) return null;"
 tests = ["gateway"]
 
 [[breakage]]
 name = "edge: a delay uses up the approval"
 file = "edge/src/records.ts"
-find = "\"SELECT state FROM approved WHERE action = ? AND until > ?\""
-replace = "\"DELETE FROM approved WHERE action = ? AND until > ? RETURNING state\""
+find = "\"SELECT 1 FROM approved WHERE action = ?\""
+replace = "\"DELETE FROM approved WHERE action = ? RETURNING action\""
 tests = ["gateway"]
 
 [[breakage]]
@@ -955,8 +955,8 @@ tests = ["attacks"]
 [[breakage]]
 name = "edge: a server can hand out the key with escapes"
 file = "edge/src/index.ts"
-find = "return plain.includes(written) ?"
-replace = "return false ?"
+find = "if (plain === null || plain.includes(unescaped(key) ?? key)) throw"
+replace = "if (false) throw"
 tests = ["attacks"]
 
 [[breakage]]
@@ -1060,22 +1060,22 @@ tests = ["attacks"]
 [[breakage]]
 name = "edge: an agent can bury what waits for a person"
 file = "edge/src/records.ts"
-find = "const MOST_WAITING = 100;"
-replace = "const MOST_WAITING = 1_000_000;"
+find = "const MOST_WAITING = 100,"
+replace = "const MOST_WAITING = 1_000_000,"
 tests = ["attacks"]
 
 [[breakage]]
 name = "edge: reading the records never ends"
 file = "edge/src/index.ts"
-find = "after < end ? (await records.entries(after)).filter((entry) => entry.number <= end) : []"
-replace = "await records.entries(after)"
+find = "    for (let after = 0; after < end;) {\n      const page = (await records.entries(after)).filter((entry) => entry.number <= end);"
+replace = "    for (let after = 0;;) {\n      const page = await records.entries(after);"
 tests = ["attacks"]
 
 [[breakage]]
 name = "edge: an approval covers a similar name"
 file = "edge/src/records.ts"
-find = "const name = nameOf(action), loose"
-replace = "const name = looseNameOf(action), loose"
+find = "const about = nameOf(action), loose"
+replace = "const about = looseNameOf(action), loose"
 tests = ["attacks"]
 
 [[breakage]]
@@ -1140,3 +1140,178 @@ file = "edge/src/records.ts"
 find = "export const looseNameOf = (action: Action) => sha256(canonical({ ...action, tool: plain(action.tool) }));"
 replace = "export const looseNameOf = (action: Action) => sha256(plain(action.tool));"
 tests = ["attacks"]
+
+[[breakage]]
+name = "edge: waiting actions may take any amount of room"
+file = "edge/src/records.ts"
+find = "MOST_TEXT = 2_000_000;"
+replace = "MOST_TEXT = 2_000_000_000;"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a waiting list that can't be read looks empty"
+file = "edge/src/index.ts"
+find = "        yield JSON.stringify({ agent, problem: \"what this agent waits for can't be read right now\" });\n"
+replace = ""
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: nobody is told how to stop a delayed action"
+file = "edge/src/records.ts"
+find = " Until then a person can stop action ${loose}."
+replace = ""
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a stopped action comes back with a small change"
+file = "edge/src/records.ts"
+find = "if (needs.approval || stops.length) {"
+replace = "if (needs.approval) {"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: nobody can take back a stop"
+file = "edge/src/records.ts"
+find = "    for (const { action } of stops) this.sql.exec(\"DELETE FROM waits WHERE action = ?\", action);\n"
+replace = ""
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a rounded number is passed on"
+file = "edge/src/index.ts"
+find = "if (rounded) return"
+replace = "if (false) return"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: only whole numbers are checked for rounding"
+file = "edge/src/index.ts"
+find = "return Number.isFinite(value) && source.length < 400 && digits(source) === digits(String(value));"
+replace = "return Number.isSafeInteger(value) || !Number.isInteger(value);"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: the person doesn't see what an action is based on"
+file = "edge/src/records.ts"
+find = "JSON.stringify(action), needs.basedOn, about"
+replace = "JSON.stringify(action), \"\", about"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: an outdated approval goes unmentioned"
+file = "edge/src/records.ts"
+find = "const why = outdated ?"
+replace = "const why = false ?"
+tests = ["gateway", "attacks"]
+
+[[breakage]]
+name = "edge: a trial may lack an end"
+file = "edge/src/index.ts"
+find = "if (trialMinutes && !("
+replace = "if (false && !("
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: a mistake in a person's order is ignored"
+file = "edge/src/index.ts"
+find = "if (odd) throw"
+replace = "if (false) throw"
+tests = ["attacks"]
+
+[[breakage]]
+name = "edge: escapes without an end are passed on"
+file = "edge/src/index.ts"
+find = "if (plain === null || plain.includes("
+replace = "if (plain?.includes("
+tests = ["attacks"]
+
+[[breakage]]
+name = "judge: says 'breaks' while some runs were worse"
+file = "src/pullpin/judge.py"
+find = "            if worse:\n"
+replace = "            if False:\n"
+tests = ["test_chance"]
+
+[[breakage]]
+name = "judge: survives without mentioning what went wrong"
+file = "src/pullpin/judge.py"
+find = " of them without saying so\" if wrong else \"\""
+replace = " of them without saying so\" if False else \"\""
+tests = ["test_chance"]
+
+[[breakage]]
+name = "edge judge: says 'breaks' while some runs were worse"
+file = "edge/src/judge.ts"
+find = "if (worse.length) {"
+replace = "if (false) {"
+tests = ["judge"]
+
+[[breakage]]
+name = "edge judge: survives without mentioning what went wrong"
+file = "edge/src/judge.ts"
+find = "const mention = wrong ?"
+replace = "const mention = false ?"
+tests = ["judge"]
+
+[[breakage]]
+name = "drill: one proof speaks for every program"
+file = "src/pullpin/drill.py"
+find = "works[pair[0]] and pairs[pair][1].is_shown_for(pair[1])"
+replace = "works[pair[0]]"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "drill: nobody has to say what a proof is about"
+file = "src/pullpin/drill.py"
+find = "\"proves\" not in removal and len(reached) > 1:"
+replace = "\"proves\" not in removal and False:"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "removal: a proof for a server speaks for the task too"
+file = "src/pullpin/removals.py"
+find = "return task in self.proves if self.covers(task) else any"
+replace = "return task in self.proves or any"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "drill: sounds as if a guard had looked"
+file = "src/pullpin/drill.py"
+find = "or task.guards or task.what_if:"
+replace = "or True:"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "removal: a missing field ends in a crash"
+file = "src/pullpin/removals.py"
+find = "    except KeyError as missing:\n"
+replace = "    except ZeroDivisionError as missing:\n"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "growth: a web API that becomes a tool server goes unnoticed"
+file = "src/pullpin/growth.py"
+find = "if before.get(\"allow\") is not None and server.get(\"allow\") is None:"
+replace = "if False:"
+tests = ["test_growth"]
+
+[[breakage]]
+name = "atlas: a second result of the day replaces the first"
+file = "src/pullpin/atlas.py"
+find = "    while path.exists():\n"
+replace = "    while False:\n"
+tests = ["test_atlas"]
+
+[[breakage]]
+name = "atlas: the results of one day come in any order"
+file = "src/pullpin/atlas.py"
+find = "key=lambda path: (len(path.name), path.name))"
+replace = "key=str)"
+tests = ["test_atlas"]
+
+[[breakage]]
+name = "page: leaves out what makes a result different"
+file = "src/pullpin/page.py"
+find = "rf\"(?:{usual})(?:,"
+replace = "rf\"[^(]*(?:,"
+tests = ["test_page"]

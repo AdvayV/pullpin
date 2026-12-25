@@ -126,7 +126,8 @@ kind = "secret"
 variable = "KEY"
 """)
                 run = subprocess.Popen([sys.executable, "-m", "pullpin", "run", str(Path(folder) / "slow.toml")], env=os.environ | {"PYTHONPATH": str(ROOT / "src")},
-                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True,
+                                       preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))  # a script's `&` switches it off
                 deadline = time.monotonic() + 20
                 while not started.exists() and time.monotonic() < deadline:
                     time.sleep(0.02)
@@ -181,7 +182,7 @@ class StoppedEarlyTest(unittest.TestCase):
             return ended, alive
 
     def test_during_the_setup_or_a_proof(self):
-        for extra in ("setup = SLOW\n" + DRILL, DRILL.replace('kind = "secret"\nvariable = "KEY"', 'kind = "post-quantum"\nproof = SLOW')):
+        for extra in ("setup = SLOW\n" + DRILL, DRILL.replace('kind = "secret"\nvariable = "KEY"', 'kind = "post-quantum"\nproof = SLOW\nproves = ["does not"]')):
             with self.subTest(extra[:12]):
                 self.assertEqual(self.stop(extra), (True, False))
 

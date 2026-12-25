@@ -10,11 +10,12 @@
 //   GET  /receipt/AGENT       a signed note of how many records there are and what the last one is
 
 import { type Agent, checkRule, type Config, type Env, holder, readConfig, Refusal, type Server, sha256 } from "./config";
-import { type Action, type Entry, type Needs, Records } from "./records";
+import { type Action, type Entry, type Needs, Records, type Waiting } from "./records";
 import { refusal, type Rule, sameTool } from "./rules";
 
 export { Records };
 
+const SHOWN = 2000; // characters of what an action is based on, for a person to read
 const LARGEST = 100_000; // characters in one message: small enough to write every action down whole
 const UNDERSTOOD = /^(initialize|ping|tools\/list|tools\/call|notifications\/[a-z_/]+)$/;
 
@@ -50,38 +51,76 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
   const by = holder(request, Object.entries(config.approvers)); // everything else is for people
   if (area === "records" && Object.hasOwn(config.agents, name)) return allRecords(recordsOf(env, name), (await recordsOf(env, name).last()).count);
   if (area === "receipt" && Object.hasOwn(config.agents, name)) return Response.json(await receipt(env, name));
-  if (area === "pending") {
-    const waiting = await Promise.all(Object.keys(config.agents).map(async (agent) =>
-      (await recordsOf(env, agent).pending()).map((action) => ({ agent, ...action }))));
-    return Response.json(waiting.flat());
-  }
-  if (request.method === "POST") {
-    const order = (await request.json()) as { agent: string; action: string; rule: Rule; server: string; tool: string; trialMinutes?: number; restoreAfter?: number };
+  if (area === "pending") return allWaiting(env, Object.keys(config.agents));
+  if (request.method === "POST" && Object.hasOwn(ORDERS, area ?? "")) {
+    const order = (await request.json().catch(() => null)) as Order | null;
+    if (!order || typeof order !== "object") throw new Refusal(400, "send what to do as JSON");
+    const odd = Object.keys(order).find((name) => !ORDERS[area!]!.includes(name));
+    if (odd) throw new Refusal(400, `${area} has no setting called ${odd}`);
     if (!Object.hasOwn(config.agents, order.agent)) throw new Refusal(404, "no such agent");
     const records = recordsOf(env, order.agent);
     if (area === "approve" && !(await records.approve(order.action, by, config.approvalMinutes))) throw new Refusal(404, "nobody asked for this action");
     if (area === "veto" && !(await records.veto(order.action, by))) throw new Refusal(404, "no such action is waiting");
     if (area === "remove") checkRule(order.rule, (what) => { throw new Refusal(400, what); });
     if (area === "remove" && (!Object.hasOwn(config.servers, order.rule.server) || config.servers[order.rule.server]!.allow)) throw new Refusal(404, "no such tool server");
-    if (area === "remove") await records.remove(order.rule, by, order.trialMinutes ?? 0, order.restoreAfter ?? 1);
+    if (area === "remove") {
+      const { trialMinutes = 0, restoreAfter = 0 } = order;
+      if (!(typeof trialMinutes === "number" && trialMinutes >= 0)) throw new Refusal(400, "trialMinutes must be a number");
+      if (trialMinutes && !(Number.isInteger(restoreAfter) && restoreAfter > 0)) throw new Refusal(400, "a trial needs restoreAfter: after how many refusals the tool comes back");
+      await records.remove(order.rule, by, trialMinutes, restoreAfter);
+    }
     if (area === "restore" && !(await records.restore(order.server, order.tool, by))) throw new Refusal(404, "nothing was taken away there");
-    if (["approve", "veto", "remove", "restore"].includes(area ?? "")) return Response.json({ done: area, by });
+    return Response.json({ done: area, by });
   }
   throw new Refusal(404, "no such page");
 }
 
-/** Read page by page and pass on at once, so there can never be too many to show. */
-function allRecords(records: RecordKeeper, end: number): Response { // as many as there are now: an agent may go on writing
-  let after = 0;
+/** What a person can tell the gateway to do, and what each order may say. */
+const ORDERS: Record<string, string[]> = {
+  approve: ["agent", "action"], veto: ["agent", "action"], remove: ["agent", "rule", "trialMinutes", "restoreAfter"], restore: ["agent", "server", "tool"],
+};
+interface Order { agent: string; action: string; rule: Rule; server: string; tool: string; trialMinutes?: number; restoreAfter?: number }
+
+/** One agent after the other. If one can't be read, that is on the list too: it must not hide the others, or itself. */
+function allWaiting(env: Env, agents: string[]): Response {
+  async function* parts() {
+    for (const agent of agents) {
+      try {
+        for (const { text, ...rest } of await recordsOf(env, agent).pending()) yield `${JSON.stringify({ agent, ...rest }).slice(0, -1)},${text.slice(1)}`;
+      } catch (problem) {
+        console.error(problem);
+        yield JSON.stringify({ agent, problem: "what this agent waits for can't be read right now" });
+      }
+    }
+  }
+  return streamed(parts());
+}
+
+/** A list that is passed on piece by piece, so it never has to fit in memory. */
+function streamed(parts: AsyncGenerator<string>): Response {
   const write = new TextEncoder();
+  let first = true;
   return new Response(new ReadableStream({
     async pull(out) {
-      const page = after < end ? (await records.entries(after)).filter((entry) => entry.number <= end) : [];
-      out.enqueue(write.encode((after === 0 ? "[" : page.length ? "," : "") + page.map((entry) => JSON.stringify(entry)).join(",")));
-      if (page.length) after = page.at(-1)!.number;
-      else { out.enqueue(write.encode("]")); out.close(); }
+      const { value, done } = await parts.next();
+      out.enqueue(write.encode(done ? (first ? "[]" : "]") : (first ? "[" : ",") + value));
+      first = false;
+      if (done) out.close();
     },
   }), { headers: { "content-type": "application/json" } });
+}
+
+/** Read page by page and pass on at once, so there can never be too many to show. */
+function allRecords(records: RecordKeeper, end: number): Response { // as many as there are now: an agent may go on writing
+  async function* parts() {
+    for (let after = 0; after < end;) {
+      const page = (await records.entries(after)).filter((entry) => entry.number <= end);
+      if (!page.length) return;
+      yield page.map((entry) => JSON.stringify(entry)).join(",");
+      after = page.at(-1)!.number;
+    }
+  }
+  return streamed(parts());
 }
 
 /** Keep receipts somewhere else. Then nobody can rewrite the records, not even whoever runs this. */
@@ -107,7 +146,7 @@ interface RecordKeeper {
   remove(rule: Rule, by: string, trialMinutes: number, restoreAfter: number): Promise<void>;
   restore(server: string, tool: string, by: string): Promise<boolean>;
   spend(price: number, budget: number): Promise<boolean>;
-  pending(): Promise<(Action & { action: string })[]>;
+  pending(): Promise<Waiting[]>;
   entries(after: number): Promise<Entry[]>;
   last(): Promise<{ count: number; hash: string }>;
 }
@@ -138,13 +177,17 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
   const text = await request.text();
   if (text.length > LARGEST) throw new Refusal(413, "message too large");
   let message: any;
-  try { message = JSON.parse(text); } catch { return rpcError(null, -32700, "Parse error"); }
+  let rounded = false; // reading turns 9007199254740993 into ...992, which may be someone else's order
+  try {
+    message = JSON.parse(text, (_, value, read?: { source?: string }) => { rounded ||= typeof value === "number" && !isExactly(read?.source ?? "", value); return value; });
+  } catch { return rpcError(null, -32700, "Parse error"); }
+  if (rounded) return rpcError(null, -32600, "Invalid request: it holds a number that can't be passed on exactly. Send it as text.");
   if (!message || typeof message !== "object" || Array.isArray(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
     return rpcError(null, -32600, "Invalid request");
   }
   if (!UNDERSTOOD.test(message.method)) return rpcError(message.id ?? null, -32601, `Method not found: ${message.method}`);
-  // From here on we judge and pass on our own reading, so the server can't see something else. Writing it
-  // out can change a value: -1e400 becomes null. So we read it once more, and only keep what we know.
+  // From here on we judge and pass on our own reading, so the server can't see something else.
+  // Writing it out could change a value, so we read it once more, and only keep what we know.
   let reading = JSON.stringify({ jsonrpc: "2.0", id: message.id, method: message.method, params: message.params });
   message = JSON.parse(reading);
   if (message.method !== "tools/call") return reply(await pass(visit, "POST", visit.server.url, reading, request, message.id));
@@ -163,13 +206,13 @@ async function mcp(request: Request, visit: Visit): Promise<Response> {
   const gone = await writtenDown(() => recordsOf(env, who).refuse(action));
   if (gone) return toolError(message.id, gone);
   const approval = mine(agent.approval);
-  const state = approval?.recheck ? await look(visit, request, approval.recheck, input) : "";
-  if (state === null) {
+  const found = approval?.recheck ? await look(visit, request, approval.recheck, input) : { state: "", basedOn: "" };
+  if (!found) {
     const why = "What this action is based on can't be checked right now, so it wasn't done.";
     await writtenDown(() => recordsOf(env, who).write("refused", { ...action, reason: why }));
     return toolError(message.id, why);
   }
-  const needs = { approval: !!approval, state, delaySeconds: mine(agent.delay)?.seconds ?? 0 };
+  const needs = { approval: !!approval, ...found, delaySeconds: mine(agent.delay)?.seconds ?? 0 };
   const waiting = await writtenDown(() => recordsOf(env, who).admit(action, needs, false));
   if (waiting) return toolError(message.id, waiting);
   const price = Object.entries(agent.prices ?? {}).find(([priced]) => sameTool(priced, tool))?.[1] ?? 0;
@@ -213,15 +256,17 @@ async function passAndNote(visit: Visit, data: Record<string, unknown>, send: ()
   }
 }
 
-/** A fingerprint of what an action is based on, such as the order behind a refund. Null if the server
- *  gave no proper answer: two identical errors must not count as "nothing changed". */
-async function look(visit: Visit, request: Request, how: { tool: string; inputs: string[] }, input: Record<string, unknown>): Promise<string | null> {
+/** What an action is based on, such as the order behind a refund: its fingerprint, and the text for a person.
+ *  Null if the server gave no proper answer: two identical errors must not count as "nothing changed". */
+async function look(visit: Visit, request: Request, how: { tool: string; inputs: string[] }, input: Record<string, unknown>): Promise<{ state: string; basedOn: string } | null> {
   const params = { name: how.tool, arguments: Object.fromEntries(how.inputs.map((one) => [one, input[one]])) };
   await writtenDown(() => recordsOf(visit.env, visit.who).write("rechecked", { server: visit.name, tool: how.tool, arguments: params.arguments }));
   const { text } = await pass(visit, "POST", visit.server.url, JSON.stringify({ jsonrpc: "2.0", id: "recheck", method: "tools/call", params }), request, "recheck");
   try {
     const { result } = JSON.parse(text);
-    return result && !result.isError ? sha256(text) : null;
+    if (!result || result.isError) return null;
+    const basedOn = JSON.stringify(result);
+    return { state: sha256(text), basedOn: basedOn.length > SHOWN ? `${basedOn.slice(0, SHOWN)} ... (cut off here)` : basedOn };
   } catch {
     return null;
   }
@@ -280,13 +325,33 @@ async function pass(visit: Visit, method: string, url: string, body: string | nu
   return { status: response.status, text, type: type.includes(key) ? "application/octet-stream" : type, session };
 }
 
-/** Take the key out, also when it is written with escapes such as \\u0072. */
+/** Take the key out. If it is still there once every escape such as \\u0072 is undone, keep the whole answer
+ *  here. This is for servers that repeat what they were sent: one that wants to give the key away always can. */
 function withoutKey(text: string, key: string): string {
   const cleaned = text.replaceAll(key, "[key removed]");
-  let plain: string;
-  try { plain = JSON.stringify(JSON.parse(cleaned)); } catch { return cleaned; }
-  const written = JSON.stringify(key).slice(1, -1);
-  return plain.includes(written) ? plain.replaceAll(written, "[key removed]") : cleaned; // unchanged where possible: rewriting could round large numbers
+  const plain = unescaped(cleaned);
+  if (plain === null || plain.includes(unescaped(key) ?? key)) throw new Refusal(502, "the server's answer held the real key in disguise, so it stays here");
+  return cleaned;
+}
+
+/** Also undoes escapes of escapes, as in JSON inside a text inside JSON. Null if there is no end to them. */
+function unescaped(text: string): string | null {
+  for (let layer = 0; layer < 10; layer++) {
+    const before = text;
+    text = text.replace(/(?<!\\)\\+(?:u([0-9a-f]{4})|(["/]))/gi, (_, code, sign) => (code ? String.fromCharCode(parseInt(code, 16)) : sign));
+    if (text === before) return text;
+  }
+  return null;
+}
+
+/** Is this the same number as the text it was read from? 1.50 and 15e-1 are; a long order number may be rounded. */
+function isExactly(source: string, value: number): boolean {
+  const digits = (text: string) => {
+    const [, sign, whole = "", part = "", power = "0"] = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(text) ?? [];
+    const all = (whole + part).replace(/^0+/, ""), short = all.replace(/0+$/, "");
+    return short && `${sign}${short}e${Number(power) - part.length + all.length - short.length}`;
+  };
+  return Number.isFinite(value) && source.length < 400 && digits(source) === digits(String(value));
 }
 
 /** Tool servers may answer as a stream of events. Pick out the one that answers our message. */

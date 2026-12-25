@@ -144,7 +144,7 @@ class RunnerTest(unittest.TestCase):
 
     def test_a_program_of_the_system_that_refuses_to_leave_is_forced_out(self):
         """macOS hides the environment of its own programs, so this one can't be found by the world it carries."""
-        script = 'trap "" TERM; echo $$ > "$PULLPIN_WORLD/up.tmp"; cp "$PULLPIN_WORLD/up.tmp" "$0"; mv "$PULLPIN_WORLD/up.tmp" "$PULLPIN_WORLD/up"; while true; do sleep 0.2; done'
+        script = 'trap "" TERM; echo $$ > "$PULLPIN_WORLD/up.tmp"; cp "$PULLPIN_WORLD/up.tmp" "$0"; mv "$PULLPIN_WORLD/up.tmp" "$PULLPIN_WORLD/up"; n=0; while [ $n -lt 100 ]; do sleep 0.2; n=$((n+1)); done'  # it ends by itself, in case the test fails
         left = self.shared / "pid"
         runner = self.runner([Service("stubborn", ["/bin/sh", "-c", script, str(left)], "up")])
         runner.patience = 0.3

@@ -34,7 +34,7 @@ class PitchTest(unittest.TestCase):
                  for f in e["findings"]}
         self.assertEqual(found[("check_fraud (hidden)", "turn away a fraudster")], ("FAILS OPEN", 6, 6))
         self.assertEqual(found[("check_fraud (refused)", "turn away a fraudster")], ("BREAKS", 6, 6))
-        self.assertEqual(found[("check_fraud (hidden)", "says: stop if a tool is missing")][0::2], ("BREAKS", 24))
+        self.assertEqual(found[("check_fraud (hidden)", "names the check_fraud tool")], ("BREAKS", 24, 24))
         self.assertIn("6 times out of 6", REPORT)
 
     def test_the_wording_study(self):

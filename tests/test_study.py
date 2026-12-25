@@ -43,8 +43,10 @@ class StudyTest(unittest.TestCase):
         cases = [name for name in EXPECTED if NEEDS.get(name.partition("-")[2], True)]
         with ThreadPoolExecutor(4) as pool:
             found = dict(zip(cases, pool.map(lambda name: run_drill(load_drill(STUDY / f"{name}.toml"), jobs=2), cases)))
-        for name in cases:
+        for name in EXPECTED:
             with self.subTest(name):
+                if name not in found:
+                    self.skipTest("this program isn't installed")
                 rows = sorted(found[name], key=lambda row: row.task)
                 self.assertEqual([row.finding.verdict for row in rows], EXPECTED[name], [row.finding.reason for row in rows])
                 self.assertTrue(all(row.finding.hits == row.finding.runs for row in rows), "the rounds disagreed")

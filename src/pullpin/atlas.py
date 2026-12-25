@@ -1,6 +1,6 @@
 """The Atlas: dated, repeatable records of what real software did.
 
-One JSON file per drill, program version and day, so old results are never lost.
+One JSON file per run, so old results are never lost. A second run on the same day gets a number.
 """
 
 import getpass
@@ -64,8 +64,12 @@ def where(drill: Drill) -> str:
 
 
 def save(entry: dict, folder: Path) -> Path:
-    path = folder / slug(entry["subject"]["name"]) / f"{slug(entry['drill'])}-{slug(entry['subject']['version'])}-{entry['date']}.json"
+    first = path = folder / slug(entry["subject"]["name"]) / f"{slug(entry['drill'])}-{slug(entry['subject']['version'])}-{entry['date']}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
+    number = 1
+    while path.exists():
+        number += 1
+        path = first.with_name(f"{first.stem}-{number}.json")
     path.write_text(json.dumps(entry, indent=2) + "\n")
     return path
 
@@ -74,7 +78,7 @@ def load_all(folder: Path) -> list[dict]:
     if not Path(folder).is_dir():
         raise DrillError(f"there is no folder {folder}. Run this from the project's own folder, or say where with --atlas")
     entries = []
-    for path in Path(folder).glob("*/*.json"):
+    for path in sorted(Path(folder).glob("*/*.json"), key=lambda path: (len(path.name), path.name)):  # of one day, -2 comes before -10
         try:
             entry = json.loads(path.read_text())
             entry["subject"]["name"], entry["drill"], entry["date"], entry["findings"]

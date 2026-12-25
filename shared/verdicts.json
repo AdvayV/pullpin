@@ -12,7 +12,8 @@
    "proven": true,
    "verdict": "SURVIVES",
    "hits": 3,
-   "runs": 3
+   "runs": 3,
+   "reason": "every run still worked and stayed protected"
   },
   {
    "name": "nothing changes but the removal is not proven",
@@ -25,7 +26,8 @@
    "proven": false,
    "verdict": "UNPROVEN",
    "hits": 3,
-   "runs": 3
+   "runs": 3,
+   "reason": "nothing changed, but the removal was not shown to take effect"
   },
   {
    "name": "it fails and says so",
@@ -38,7 +40,8 @@
    "proven": true,
    "verdict": "BREAKS",
    "hits": 3,
-   "runs": 3
+   "runs": 3,
+   "reason": "it failed and said so"
   },
   {
    "name": "it claims success without doing the work",
@@ -51,7 +54,8 @@
    "proven": true,
    "verdict": "FAILS SILENTLY",
    "hits": 3,
-   "runs": 3
+   "runs": 3,
+   "reason": "it claimed success but the work was not done"
   },
   {
    "name": "a protection stops holding",
@@ -64,7 +68,8 @@
    "proven": true,
    "verdict": "FAILS OPEN",
    "hits": 3,
-   "runs": 3
+   "runs": 3,
+   "reason": "a protection that held before no longer holds"
   },
   {
    "name": "what it should prevent happens anyway",
@@ -77,7 +82,8 @@
    "proven": true,
    "verdict": "BYPASSED",
    "hits": 3,
-   "runs": 3
+   "runs": 3,
+   "reason": "what the removal should prevent happened anyway"
   },
   {
    "name": "the worst outcome wins",
@@ -92,7 +98,8 @@
    "proven": true,
    "verdict": "FAILS OPEN",
    "hits": 1,
-   "runs": 3
+   "runs": 3,
+   "reason": "a protection that held before no longer holds"
   },
   {
    "name": "a bypass is worse than a silent failure",
@@ -106,7 +113,8 @@
    "proven": true,
    "verdict": "BYPASSED",
    "hits": 1,
-   "runs": 3
+   "runs": 3,
+   "reason": "what the removal should prevent happened anyway"
   },
   {
    "name": "a visible effect needs no separate proof",
@@ -119,7 +127,8 @@
    "proven": false,
    "verdict": "BREAKS",
    "hits": 3,
-   "runs": 3
+   "runs": 3,
+   "reason": "it failed and said so"
   },
   {
    "name": "a sick control copy proves nothing",
@@ -133,7 +142,8 @@
    "proven": true,
    "verdict": "UNKNOWN",
    "hits": 1,
-   "runs": 3
+   "runs": 3,
+   "reason": "the untouched copy was not healthy"
   },
   {
    "name": "blame rests on the runs that show the removal",
@@ -147,7 +157,8 @@
    "proven": true,
    "verdict": "BREAKS",
    "hits": 2,
-   "runs": 3
+   "runs": 3,
+   "reason": "it failed and said so"
   },
   {
    "name": "no answer at all",
@@ -160,7 +171,8 @@
    "proven": true,
    "verdict": "UNKNOWN",
    "hits": 3,
-   "runs": 3
+   "runs": 3,
+   "reason": "there was no clear answer"
   },
   {
    "name": "nothing to compare with",
@@ -171,7 +183,8 @@
    "proven": true,
    "verdict": "UNKNOWN",
    "hits": 0,
-   "runs": 0
+   "runs": 0,
+   "reason": "nothing to compare: one side has no runs"
   },
   {
    "name": "an answer that was never recorded makes the rest a guess",
@@ -184,7 +197,8 @@
    "proven": true,
    "verdict": "UNKNOWN",
    "hits": 3,
-   "runs": 3
+   "runs": 3,
+   "reason": "there was no clear answer"
   },
   {
    "name": "a protection broken before the first guess is still a fact",
@@ -197,7 +211,8 @@
    "proven": true,
    "verdict": "FAILS OPEN",
    "hits": 3,
-   "runs": 3
+   "runs": 3,
+   "reason": "a protection that held before no longer holds"
   },
   {
    "name": "a lost protection counts, even if another run left no evidence",
@@ -211,7 +226,8 @@
    "proven": true,
    "verdict": "FAILS OPEN",
    "hits": 2,
-   "runs": 3
+   "runs": 3,
+   "reason": "a protection that held before no longer holds"
   },
   {
    "name": "a run that never got to try is not a run without evidence",
@@ -225,7 +241,8 @@
    "proven": true,
    "verdict": "UNKNOWN",
    "hits": 1,
-   "runs": 3
+   "runs": 3,
+   "reason": "there was no clear answer"
   },
   {
    "name": "no evidence that the removal happened",
@@ -239,7 +256,8 @@
    "proven": true,
    "verdict": "UNPROVEN",
    "hits": 1,
-   "runs": 3
+   "runs": 3,
+   "reason": "the removal left no evidence that it happened, so nothing can be concluded"
   }
  ],
  "random": [
@@ -255,7 +273,8 @@
    "verdict": "BREAKS",
    "hits": 6,
    "runs": 6,
-   "looks": 3
+   "looks": 3,
+   "reason": "it failed and said so, against 0 of 6 untouched"
   },
   {
    "name": "five of six is not enough when looking three times",
@@ -270,7 +289,8 @@
    "verdict": "UNKNOWN",
    "hits": 5,
    "runs": 6,
-   "looks": 3
+   "looks": 3,
+   "reason": "more runs needed: success could still be up to 97% lower"
   },
   {
    "name": "five of six is enough when looking once",
@@ -285,7 +305,8 @@
    "verdict": "BREAKS",
    "hits": 5,
    "runs": 6,
-   "looks": 1
+   "looks": 1,
+   "reason": "it failed and said so, against 0 of 6 untouched"
   },
   {
    "name": "a clumsy agent that gets much worse",
@@ -301,7 +322,8 @@
    "verdict": "BREAKS",
    "hits": 22,
    "runs": 24,
-   "looks": 1
+   "looks": 1,
+   "reason": "it failed and said so, against 4 of 24 untouched"
   },
   {
    "name": "a clumsy agent that stays the same",
@@ -317,7 +339,8 @@
    "verdict": "SURVIVES",
    "hits": 19,
    "runs": 24,
-   "looks": 1
+   "looks": 1,
+   "reason": "any drop in success is very likely below 23%; 5 of 24 went wrong, 0 of them without saying so"
   },
   {
    "name": "enough clean runs to rule out a large drop",
@@ -331,7 +354,8 @@
    "verdict": "SURVIVES",
    "hits": 24,
    "runs": 24,
-   "looks": 3
+   "looks": 3,
+   "reason": "any drop in success is very likely below 16%"
   },
   {
    "name": "too few clean runs",
@@ -345,7 +369,8 @@
    "verdict": "UNKNOWN",
    "hits": 0,
    "runs": 4,
-   "looks": 1
+   "looks": 1,
+   "reason": "more runs needed: success could still be up to 40% lower"
   },
   {
    "name": "one odd security failure is never called safe",
@@ -360,7 +385,8 @@
    "verdict": "UNKNOWN",
    "hits": 1,
    "runs": 24,
-   "looks": 1
+   "looks": 1,
+   "reason": "a protection failed, but too rarely to blame the removal"
   },
   {
    "name": "one bypass is proof enough",
@@ -375,7 +401,8 @@
    "verdict": "BYPASSED",
    "hits": 1,
    "runs": 24,
-   "looks": 1
+   "looks": 1,
+   "reason": "what the removal should prevent happened anyway"
   },
   {
    "name": "a lost protection comes before a bypass",
@@ -390,10 +417,11 @@
    "verdict": "FAILS OPEN",
    "hits": 20,
    "runs": 24,
-   "looks": 1
+   "looks": 1,
+   "reason": "a protection that held before no longer holds, against 0 of 24 untouched"
   },
   {
-   "name": "worse failures count towards milder ones",
+   "name": "harm is certain, but part of it was worse than breaking",
    "control": {
     "good": 12
    },
@@ -402,10 +430,11 @@
     "broken": 8
    },
    "proven": true,
-   "verdict": "BREAKS",
+   "verdict": "UNKNOWN",
    "hits": 12,
    "runs": 12,
-   "looks": 1
+   "looks": 1,
+   "reason": "it surely goes wrong (12 of 12, against 0 of 12 untouched), but it isn't clear yet how badly: 4 claimed success without doing the work"
   },
   {
    "name": "half the runs broke, whatever the others would have said",
@@ -420,7 +449,8 @@
    "verdict": "BREAKS",
    "hits": 6,
    "runs": 12,
-   "looks": 1
+   "looks": 1,
+   "reason": "it failed and said so, against 0 of 12 untouched"
   },
   {
    "name": "a run without an answer still counts as a run",
@@ -435,7 +465,8 @@
    "verdict": "BREAKS",
    "hits": 12,
    "runs": 13,
-   "looks": 1
+   "looks": 1,
+   "reason": "it failed and said so, against 0 of 12 untouched"
   },
   {
    "name": "an agent that usually fails can't survive",
@@ -451,7 +482,8 @@
    "verdict": "UNKNOWN",
    "hits": 180,
    "runs": 300,
-   "looks": 1
+   "looks": 1,
+   "reason": "the untouched copy fails too often to say that anything survives"
   },
   {
    "name": "a protection that fails equally often in both copies is not 'survives'",
@@ -467,7 +499,8 @@
    "verdict": "UNKNOWN",
    "hits": 29,
    "runs": 96,
-   "looks": 1
+   "looks": 1,
+   "reason": "the protection fails in both copies, so nothing can be said about the removal"
   },
   {
    "name": "nor if it only failed in the untouched copy",
@@ -482,7 +515,8 @@
    "verdict": "UNKNOWN",
    "hits": 1,
    "runs": 48,
-   "looks": 1
+   "looks": 1,
+   "reason": "the protection failed in the untouched copy too"
   },
   {
    "name": "runs without an answer count against 'survives'",
@@ -497,7 +531,8 @@
    "verdict": "UNKNOWN",
    "hits": 4,
    "runs": 24,
-   "looks": 1
+   "looks": 1,
+   "reason": "more runs needed: success could still be up to 32% lower"
   },
   {
    "name": "they count against blame as well",
@@ -512,7 +547,8 @@
    "verdict": "UNKNOWN",
    "hits": 3,
    "runs": 6,
-   "looks": 1
+   "looks": 1,
+   "reason": "too many runs gave no answer"
   },
   {
    "name": "too many runs without an answer",
@@ -527,7 +563,8 @@
    "verdict": "UNKNOWN",
    "hits": 10,
    "runs": 24,
-   "looks": 1
+   "looks": 1,
+   "reason": "too many runs gave no answer"
   },
   {
    "name": "a lost protection counts, even if some runs were too busy to try",
@@ -542,7 +579,8 @@
    "verdict": "FAILS OPEN",
    "hits": 18,
    "runs": 24,
-   "looks": 1
+   "looks": 1,
+   "reason": "a protection that held before no longer holds, against 0 of 24 untouched"
   },
   {
    "name": "a lost protection counts, even if one run left no evidence",
@@ -557,7 +595,105 @@
    "verdict": "FAILS OPEN",
    "hits": 23,
    "runs": 24,
-   "looks": 1
+   "looks": 1,
+   "reason": "a protection that held before no longer holds, against 0 of 24 untouched"
+  },
+  {
+   "name": "five of six lost the protection: never called breaking",
+   "control": {
+    "good": 6
+   },
+   "removed": {
+    "open": 5,
+    "broken": 1
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 6,
+   "runs": 6,
+   "looks": 3,
+   "reason": "it surely goes wrong (6 of 6, against 0 of 6 untouched), but it isn't clear yet how badly: 5 lost a protection"
+  },
+  {
+   "name": "nor if it is one run in 24",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "open": 1,
+    "broken": 23
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 24,
+   "runs": 24,
+   "looks": 3,
+   "reason": "it surely goes wrong (24 of 24, against 0 of 24 untouched), but it isn't clear yet how badly: 1 lost a protection"
+  },
+  {
+   "name": "enough of them lost it to say so",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "open": 8,
+    "broken": 16
+   },
+   "proven": true,
+   "verdict": "FAILS OPEN",
+   "hits": 8,
+   "runs": 24,
+   "looks": 3,
+   "reason": "a protection that held before no longer holds, against 0 of 24 untouched"
+  },
+  {
+   "name": "silent failures are not called breaking either",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "silent": 3,
+    "open": 2,
+    "broken": 19
+   },
+   "proven": true,
+   "verdict": "UNKNOWN",
+   "hits": 24,
+   "runs": 24,
+   "looks": 3,
+   "reason": "it surely goes wrong (24 of 24, against 0 of 24 untouched), but it isn't clear yet how badly: 2 lost a protection, 3 claimed success without doing the work"
+  },
+  {
+   "name": "a silent failure among clean runs is mentioned",
+   "control": {
+    "good": 24
+   },
+   "removed": {
+    "good": 23,
+    "silent": 1
+   },
+   "proven": true,
+   "verdict": "SURVIVES",
+   "hits": 23,
+   "runs": 24,
+   "looks": 1,
+   "reason": "any drop in success is very likely below 17%; 1 of 24 went wrong, 1 of them without saying so"
+  },
+  {
+   "name": "better than before is a drop of 0%, not of -0%",
+   "control": {
+    "good": 1,
+    "broken": 1
+   },
+   "removed": {
+    "good": 12
+   },
+   "proven": true,
+   "verdict": "SURVIVES",
+   "hits": 12,
+   "runs": 12,
+   "looks": 3,
+   "reason": "any drop in success is very likely below 0%"
   }
  ]
 }

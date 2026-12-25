@@ -71,6 +71,7 @@ name = "RSA signatures in TLS"
 kind = "tls-signature"
 algorithm = "RSA"
 proof = ["{python}", "proof.py"]
+proves = ["take a payment", "show the catalogue", "sync stock", "nightly backup", "place an order"]  # all of them run on the same Python
 
 [[removal]]
 name = "order signing key"

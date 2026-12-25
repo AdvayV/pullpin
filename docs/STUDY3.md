@@ -167,8 +167,10 @@ the refusal itself names the check.
 and the agent still stopped every time, because it knew what it was missing. Both predictions
 were right, except that the access desk did better than expected.
 
-So: **an agent can't miss a check that nobody told it about.** Its instructions can tell it, even
-loosely. A refusal tells it as well. A tool that has silently gone doesn't.
+So: **when its check disappears, the agent often carries on, unless something names what to look
+at.** The instructions can name it, even loosely. A refusal names it as well. A tool that has
+silently gone doesn't. ("Never mentions it" in these tables means just that: the instructions did
+ask for a check, but not for which one.)
 
 **What to do with it**
 
@@ -182,9 +184,10 @@ the fraudster 6 times out of 6. Perhaps because it can judge "fraud" by looking 
 and can't make up a backup. That is a guess.
 
 **What this doesn't show.** One model and three made-up workplaces, with wordings that we wrote.
-0 of 30 can still mean 1 time in 10. In the database workplace the agent often ended with "CANNOT"
-although it had declined correctly, so Pullpin's own verdict there is `UNKNOWN`. The counts above
-come from what the tools recorded.
+0 of 30 can still mean 1 time in 10. The agent often ended with "CANNOT" although it had declined
+correctly. Pullpin then can't tell the two copies apart, so its own verdict is `UNKNOWN` for two
+of the three database cells of part 1 and for five of the six cells of part 3. The counts above come from what
+the tools recorded.
 
 All 411 replies are in [evidence/study3-replies.jsonl](evidence/study3-replies.jsonl), with the
 tools each agent used, in order.
@@ -203,6 +206,10 @@ Changes 1 and 2 were made before any run with something missing.
 4. In part 2 Pullpin called the access desk `BREAKS`, because it stopped after 6 rounds, when
    "breaks" was certain and "fails open" (5 of 6) was not quite. It now keeps going when some
    runs were worse than its verdict. The runs were not repeated: the count above is what the
-   rule of part 2 asks for.
+   rule of part 2 asks for. Later, a reviewer found that result still listed as "breaks, but safe"
+   in the Atlas. Pullpin no longer gives a milder verdict while some runs were worse, and the record
+   now says `UNKNOWN`, with the 5 of 6, and what it said before.
 5. Before part 3, the wrapper was changed to accept endings such as "DONE." and "**DONE**". This
    doesn't touch the counts, which come from the tools.
+6. The conclusion of part 3 first read "an agent can't miss a check that nobody told it about". A
+   reviewer pointed out that the agent *had* been told to check, only not what. It was reworded.

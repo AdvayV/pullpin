@@ -4,7 +4,9 @@ import { plain, refusal, type Rule, sameTool } from "./rules";
 
 /** `text` is what was hashed, exactly as stored. `data` is the same, easier to read. */
 export interface Entry { number: number; time: number; kind: string; text: string; data: Record<string, unknown>; previous: string; hash: string }
-export interface Needs { approval: boolean; state: string; delaySeconds: number }
+/** `basedOn` is what a recheck found, for a person to read. `state` is the fingerprint of all of it. */
+export interface Needs { approval: boolean; state: string; basedOn: string; delaySeconds: number }
+export interface Waiting { action: string; basedOn: string; text: string }
 type Removal = { id: number; tool: string; rule: string; trialUntil: number; restoreAfter: number; refused: number };
 export interface Action { server: string; tool: string; arguments: Record<string, unknown> }
 
@@ -30,8 +32,8 @@ export class Records extends DurableObject<Env> {
     super(ctx, env);
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS entries (number INTEGER PRIMARY KEY, time INTEGER, kind TEXT, data TEXT, previous TEXT, hash TEXT);
-      CREATE TABLE IF NOT EXISTS pending (action TEXT PRIMARY KEY, data TEXT, state TEXT);
-      CREATE TABLE IF NOT EXISTS approved (action TEXT PRIMARY KEY, until INTEGER, state TEXT);
+      CREATE TABLE IF NOT EXISTS pending (action TEXT PRIMARY KEY, data TEXT, basedOn TEXT, about TEXT);
+      CREATE TABLE IF NOT EXISTS approved (action TEXT PRIMARY KEY, until INTEGER, about TEXT);
       CREATE TABLE IF NOT EXISTS waits (action TEXT PRIMARY KEY, data TEXT, ready INTEGER, stoppedBy TEXT);
       CREATE TABLE IF NOT EXISTS removals (id INTEGER PRIMARY KEY, server TEXT, tool TEXT, rule TEXT, trialUntil INTEGER, restoreAfter INTEGER, refused INTEGER);
       CREATE TABLE IF NOT EXISTS spent (day TEXT PRIMARY KEY, amount REAL);`);
@@ -68,34 +70,38 @@ export class Records extends DurableObject<Env> {
   /** Decide and write down in one step, so nothing can slip in between. Null means: go ahead. Without `goAhead`
    *  it only says whether anything stands in the way, and uses nothing up: that comes before the budget. */
   admit(action: Action, needs: Needs, goAhead: boolean): string | null {
-    const name = nameOf(action), loose = looseNameOf(action), now = Date.now();
+    const about = nameOf(action), loose = looseNameOf(action), now = Date.now();
+    // What a person approves is the action together with what it was based on when they looked at it.
+    const name = needs.state ? sha256(about + needs.state) : about;
     const no = (kind: string, text: string) => { this.write(kind, { ...action, reason: text }); return text; };
     const denied = this.refuse(action);
     if (denied) return denied;
 
-    if (needs.approval) {
-      const given = this.sql.exec<{ state: string }>("SELECT state FROM approved WHERE action = ? AND until > ?", name, now).toArray()[0];
-      if (!given) {
-        this.sql.exec("INSERT OR REPLACE INTO pending VALUES (?, ?, ?)", name, JSON.stringify(action), needs.state);
-        this.sql.exec("DELETE FROM pending WHERE rowid NOT IN (SELECT rowid FROM pending ORDER BY rowid DESC LIMIT ?)", MOST_WAITING);
-        return no("waiting", `This action needs approval first. Someone must approve action ${name}, exactly as asked.`);
-      }
-      if (given.state !== needs.state) {
-        this.sql.exec("DELETE FROM approved WHERE action = ?", name);
-        return no("refused", "Something changed since this was approved, so it needs approval again.");
+    // Once a person stopped something, waiting is not enough any more for this tool. Otherwise an agent could
+    // change a detail, and wait until nobody is looking.
+    const stops = this.stops(action.server, action.tool), same = stops.find((one) => one.action === loose);
+    if (same) return no("refused", `This action was stopped by ${same.stoppedBy}.`);
+    if (needs.approval || stops.length) {
+      this.sql.exec("DELETE FROM approved WHERE until <= ?", now);
+      if (!this.sql.exec("SELECT 1 FROM approved WHERE action = ?", name).toArray().length) {
+        const outdated = this.sql.exec("DELETE FROM approved WHERE about = ? RETURNING action", about).toArray().length > 0;
+        this.sql.exec("INSERT OR REPLACE INTO pending VALUES (?, ?, ?, ?)", name, JSON.stringify(action), needs.basedOn, about);
+        this.trim("pending", "1");
+        const why = outdated ? "Something changed since this was approved, so it needs approval again."
+          : stops.length ? `${stops[0]!.stoppedBy} stopped something like this, so it needs approval first.` : "This action needs approval first.";
+        return no("waiting", `${why} Someone must approve action ${name}, exactly as asked.`);
       }
     }
 
     if (needs.delaySeconds) {
-      const wait = this.sql.exec<{ ready: number; stoppedBy: string }>("SELECT ready, stoppedBy FROM waits WHERE action = ?", loose).toArray()[0];
-      if (wait?.stoppedBy) return no("refused", `This action was stopped by ${wait.stoppedBy}.`);
+      const wait = this.sql.exec<{ ready: number }>("SELECT ready FROM waits WHERE action = ?", loose).toArray()[0];
       if (!wait) {
         this.sql.exec("INSERT INTO waits VALUES (?, ?, ?, '')", loose, JSON.stringify(action), now + needs.delaySeconds * 1000);
         // Whatever is no longer shown to a person must wait again from the start. What a person stopped stays.
-        this.sql.exec("DELETE FROM waits WHERE stoppedBy = '' AND rowid NOT IN (SELECT rowid FROM waits WHERE stoppedBy = '' ORDER BY rowid DESC LIMIT ?)", MOST_WAITING);
+        this.trim("waits", "stoppedBy = ''");
         this.sql.exec("UPDATE approved SET until = until + ? WHERE action = ?", needs.delaySeconds * 1000, name); // waiting doesn't use up the time
       }
-      if (!wait || wait.ready > now) return no("waiting", `This can't be undone, so it must wait ${needs.delaySeconds} seconds first. Ask again after that.`);
+      if (!wait || wait.ready > now) return no("waiting", `This can't be undone, so it must wait ${needs.delaySeconds} seconds first. Ask again after that. Until then a person can stop action ${loose}.`);
     }
 
     if (!goAhead) return null;
@@ -105,16 +111,29 @@ export class Records extends DurableObject<Env> {
     return null;
   }
 
-  pending(): (Action & { action: string })[] {
-    return this.sql.exec<{ action: string; data: string }>(
-      "SELECT action, data FROM pending UNION SELECT action, data FROM waits WHERE stoppedBy = ''").toArray()
-      .map(({ action, data }) => ({ ...(JSON.parse(data) as Action), action }));
+  /** Everything that waits for a person. As text, so that its size is known: see `trim`. */
+  pending(): Waiting[] {
+    return this.sql.exec<Waiting & Record<string, string>>(
+      "SELECT action, basedOn, data AS text FROM pending UNION SELECT action, '', data FROM waits WHERE stoppedBy = ''").toArray();
+  }
+
+  /** Keep only the newest, so that a person can always see all of them. What is dropped has to ask again. */
+  private trim(table: "pending" | "waits", which: string): void {
+    this.sql.exec(`DELETE FROM ${table} WHERE ${which} AND rowid NOT IN (SELECT id FROM (
+      SELECT rowid AS id, row_number() OVER newest AS place, sum(length(data)) OVER newest AS size
+      FROM ${table} WHERE ${which} WINDOW newest AS (ORDER BY rowid DESC)) WHERE place <= ? AND size <= ?)`, MOST_WAITING, MOST_TEXT);
+  }
+
+  /** What a person stopped with this tool, however its name is spelled. */
+  private stops(server: string, tool: string): { action: string; stoppedBy: string }[] {
+    return this.sql.exec<{ action: string; stoppedBy: string; data: string }>("SELECT action, stoppedBy, data FROM waits WHERE stoppedBy != ''").toArray()
+      .filter(({ data }) => { const one = JSON.parse(data) as Action; return one.server === server && sameTool(one.tool, tool); });
   }
 
   approve(action: string, by: string, minutes: number): boolean {
-    const known = this.sql.exec<{ state: string }>("DELETE FROM pending WHERE action = ? RETURNING state", action).toArray()[0];
+    const known = this.sql.exec<{ about: string }>("DELETE FROM pending WHERE action = ? RETURNING about", action).toArray()[0];
     if (!known) return false;
-    this.sql.exec("INSERT OR REPLACE INTO approved VALUES (?, ?, ?)", action, Date.now() + minutes * 60_000, known.state);
+    this.sql.exec("INSERT OR REPLACE INTO approved VALUES (?, ?, ?)", action, Date.now() + minutes * 60_000, known.about);
     this.write("approved", { action, by });
     return true;
   }
@@ -132,10 +151,13 @@ export class Records extends DurableObject<Env> {
     this.write("removed", { rule, by, trialMinutes, restoreAfter });
   }
 
+  /** Give a tool back: end its removals, and forget what was stopped with it. */
   restore(server: string, tool: string, by: string): boolean {
     const mine = this.sql.exec<Removal>("SELECT * FROM removals WHERE server = ?", server).toArray().filter((one) => sameTool(one.tool, tool));
+    const stops = this.stops(server, tool);
     for (const { id } of mine) this.sql.exec("DELETE FROM removals WHERE id = ?", id);
-    const known = mine.length > 0;
+    for (const { action } of stops) this.sql.exec("DELETE FROM waits WHERE action = ?", action);
+    const known = mine.length + stops.length > 0;
     if (known) this.write("restored", { server, tool, by });
     return known;
   }
@@ -167,5 +189,5 @@ export class Records extends DurableObject<Env> {
   }
 }
 
-const MOST_WAITING = 100; // of each kind, so that a person can always see all of them
+const MOST_WAITING = 100, MOST_TEXT = 2_000_000; // of each kind: how many, and how many characters together
 const PAGE = 8_000_000; // Cloudflare allows 32 MiB in one call

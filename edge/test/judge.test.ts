@@ -20,12 +20,12 @@ const runs = (counts: Record<string, number>) =>
 for (const one of cases.fixed) {
   test(`fixed: ${one.name}`, () => {
     const found = judge(runs(one.control), runs(one.removed), one.proven);
-    expect([found.verdict, found.hits, found.runs]).toEqual([one.verdict, one.hits, one.runs]);
+    expect(found).toEqual({ verdict: one.verdict, reason: one.reason, hits: one.hits, runs: one.runs });
   });
 }
 for (const one of cases.random) {
   test(`random: ${one.name}`, () => {
     const found = judgeRandom(runs(one.control), runs(one.removed), one.proven, { looks: one.looks });
-    expect([found.verdict, found.hits, found.runs]).toEqual([one.verdict, one.hits, one.runs]);
+    expect(found).toEqual({ verdict: one.verdict, reason: one.reason, hits: one.hits, runs: one.runs });
   });
 }

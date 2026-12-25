@@ -38,4 +38,6 @@ and tested. A repair is new code, so it needs the same suspicion as the code it 
 didn't care about spelling, and the sceptic didn't care about code. Two of them found the same
 flaw (two tests with one name) on their own, which is a good sign that it mattered.
 
+**And then a fifth**, who had never seen the project, [found more](27-the-fifth-reviewer.md).
+
 **Try it.** The attacks are now tests. Run `(cd edge && npx vitest run attacks)`.

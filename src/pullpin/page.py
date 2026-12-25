@@ -4,6 +4,7 @@ import re
 from html import escape
 
 from pullpin.atlas import WORST_FIRST
+from pullpin.judge import EXPLAIN
 
 SOURCE = "https://github.com/AdvayV/pullpin/blob/main/"
 # verdict: (name on the page, sign, what it means)
@@ -14,7 +15,7 @@ MEANINGS = {
     "BREAKS": ("Breaks", "!", "It stopped and said so. Annoying, but safe."),
     "SURVIVES": ("Survives", "✓", "It still worked and stayed protected."),
     "UNPROVEN": ("Unproven", "–", "Nothing changed, but we couldn't show that the removal took effect."),
-    "UNKNOWN": ("Unknown", "?", "The normal copy didn't work or wasn't protected to begin with, so there was nothing to compare."),
+    "UNKNOWN": ("Unknown", "?", "No clear answer. The normal copy didn't work or wasn't protected to begin with, or it would take more runs to tell."),
 }
 
 STYLE = """
@@ -92,8 +93,9 @@ document.querySelector('.filters').hidden = false
 
 
 def what_happened(reason: str) -> str:
-    """Only the part in brackets: the rest is the same for every result with this verdict."""
-    inside = re.fullmatch(r"[^(]*\((.+)\)", reason, re.S)
+    """Only the part in brackets, if the rest is the same for every result with this verdict."""
+    usual = "|".join(map(re.escape, [*EXPLAIN.values(), "the untouched copy was not healthy"]))
+    inside = re.fullmatch(rf"(?:{usual})(?:, against \d+ of \d+ untouched)? \((.+)\)", reason, re.S)
     return inside.group(1) if inside else reason
 
 

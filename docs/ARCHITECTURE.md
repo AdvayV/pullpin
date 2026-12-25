@@ -1,6 +1,6 @@
 # Pullpin architecture
 
-*Working name. Status: stage 1 working, stage 2 next. Last updated 25 December 2026.*
+*Status: built, see [PROGRESS.md](PROGRESS.md). Last updated 25 December 2026.*
 
 ## What it is
 
@@ -131,16 +131,19 @@ enough runs to rule out a drop in success of more than 25 points.
 | `BREAKS` | It failed and said so |
 | `SURVIVES` | Everything still worked, and the removal is proven to have taken effect |
 | `UNPROVEN` | We can't show the removal took effect, so nothing can be concluded |
-| `UNKNOWN` | The control copy was unhealthy, or a check or guard couldn't give an answer |
+| `UNKNOWN` | The control copy was unhealthy, a check or guard couldn't give an answer, or it would take more runs to tell |
 
-Two rules keep this honest:
+Three rules keep this honest:
 
 - **No healthy control, no verdict.** If the untouched copy fails, the answer is
   `UNKNOWN`.
 - **No proof, no `SURVIVES`.** Some programs ignore the switch we use. Go programs,
   for example, usually carry their own encryption and ignore OpenSSL settings. A
   removal must come with a `proof` command that works normally and fails once the
-  removal is applied. Without one, the answer is `UNPROVEN`.
+  removal is applied. Without one, the answer is `UNPROVEN`. A proof only speaks for the
+  programs that its `proves` list names.
+- **No mild verdict while some runs were worse.** For systems that vary, "breaks" sounds safe. If
+  it is certain but some of the runs lost a protection, the answer is `UNKNOWN`, and says so.
 
 ## Parts
 
@@ -218,11 +221,11 @@ Stage 5 is what makes this worth showing: original results other people can repe
 
 - It only sees what the tasks exercise. A yearly job that never runs in a drill
   stays invisible.
-- One proof command covers a whole drill, so keep a drill to programs that share a
-  runtime, or leave the proof out and accept `UNPROVEN`.
+- There is one proof command per removal. Programs on another runtime stay `UNPROVEN`, or need
+  a drill of their own.
 - `SURVIVES` doesn't say whether the thing was needed or never used.
 - A proof command shows that the switch works for that program's runtime, not for
-  every library inside it.
+  every library inside it. That the named programs share the runtime is the author's word.
 - The OpenSSL adapter replaces the program's OpenSSL settings while it runs, so any
   custom settings in them are lost during a drill.
 

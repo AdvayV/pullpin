@@ -162,6 +162,8 @@ def serve(name, only_groups=None, highest=None):
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(SHARED / f"{name}.pem", SHARED / f"{name}.key")
+    if only_groups and not hasattr(context, "set_groups"):
+        sys.exit("a server that insists on one key exchange needs Python 3.15")
     if only_groups:  # refuse every other key exchange
         context.set_groups(only_groups)
     if highest:

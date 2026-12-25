@@ -62,6 +62,27 @@ class RandomJudgeTest(unittest.TestCase):
         self.assertEqual(self.verdict(mix(good=24), mix(good=24), proven=False), Verdict.UNPROVEN)
         self.assertEqual(self.verdict(mix(good=5, broken=15), mix(broken=20)), Verdict.UNKNOWN)
 
+    def test_a_milder_verdict_is_never_given_while_some_runs_were_worse(self):
+        """"Breaks" reads as "it stopped, so it's safe". In 5 of these 6 runs it wasn't."""
+        finding = judge_random(mix(good=6), mix(open=5, broken=1), proven=True, looks=3)
+        self.assertEqual((finding.verdict, finding.hits, finding.runs), (Verdict.UNKNOWN, 6, 6))
+        self.assertIn("6 of 6, against 0 of 6 untouched", finding.reason)
+        self.assertIn("5 lost a protection", finding.reason)
+        self.assertIn("refunded without a check", finding.reason)
+        self.assertFalse(finding.settled)
+        for removed, words in ((mix(silent=1, broken=23), "1 claimed success without doing the work"),
+                               (mix(open=2, silent=20, broken=2), "2 lost a protection"),
+                               (mix(open=2, silent=3, broken=19), "2 lost a protection, 3 claimed success")):
+            finding = judge_random(mix(good=24), removed, proven=True, looks=3)
+            self.assertEqual(finding.verdict, Verdict.UNKNOWN)
+            self.assertIn(words, finding.reason)
+
+    def test_survives_mentions_the_runs_that_did_go_wrong(self):
+        finding = judge_random(mix(good=24), mix(good=23, silent=1), proven=True)
+        self.assertEqual(finding.verdict, Verdict.SURVIVES)
+        self.assertIn("1 of 24 went wrong, 1 of them without saying so", finding.reason)
+        self.assertNotIn("went wrong", judge_random(mix(good=24), mix(good=24), proven=True).reason)
+
     def test_every_extra_look_raises_the_standard(self):
         """5 of 6 against 0 of 6 has a 0.8% chance of being luck: enough for one look, not for three."""
         control, removed = mix(good=6), mix(good=1, broken=5)

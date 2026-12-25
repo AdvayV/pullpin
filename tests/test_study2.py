@@ -43,11 +43,15 @@ class SecondStudyTest(unittest.TestCase):
             self.assertIn(said, " ".join((ROOT / "docs" / text).read_text().split()))
 
     def check(self, group):
-        numbers = [number for number in sorted(CASES) if int(re.match(r"\d+", number).group()) in group and can_run(CASES[number])]
+        chosen = [number for number in sorted(CASES) if int(re.match(r"\d+", number).group()) in group]
+        numbers = [number for number in chosen if can_run(CASES[number])]
         with ThreadPoolExecutor(3) as pool:
             found = dict(zip(numbers, pool.map(lambda number: run_drill(load_drill(CASES[number]), jobs=2), numbers)))
-        for number, [row] in found.items():
+        for number in chosen:
             with self.subTest(CASES[number].stem):
+                if number not in found:
+                    self.skipTest("this program isn't installed")
+                [row] = found[number]
                 expected = Verdict.FAILS_OPEN if number == "4c" else Verdict(PUBLISHED[number])  # an extra case, not counted
                 self.assertEqual(row.finding.verdict, expected, row.finding.reason)
                 self.assertEqual(row.finding.hits, row.finding.runs, "the rounds disagreed")

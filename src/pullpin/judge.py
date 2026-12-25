@@ -11,6 +11,7 @@ EXPLAIN = {
     Verdict.BREAKS: "it failed and said so",
     Verdict.UNKNOWN: "there was no clear answer",
 }
+WORSE = {Verdict.FAILS_OPEN: "lost a protection", Verdict.FAILS_SILENTLY: "claimed success without doing the work"}
 
 
 def outcome(seen: Observation) -> Verdict:
@@ -68,7 +69,8 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
     """The same question for tasks that behave differently each time, such as AI agents.
 
     Blame needs a difference that luck rarely produces. "Survives" needs enough runs to
-    rule out a drop in success larger than the margin. Anything between is "unknown".
+    rule out a drop in success larger than the margin. Anything between is "unknown". So is
+    harm of a kind that isn't clear: "breaks" sounds safe, so it isn't said while some runs were worse.
     `looks` is how often this question gets asked while runs come in: every extra look is
     another chance to be fooled, so each one must meet a stricter standard.
     """
@@ -86,11 +88,13 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
         hits = [seen for result, seen in after if result in bad_so_far]
         usual = sum(result in bad_so_far for result in before)
         if p_more_often(len(hits), len(after), usual + silent_before, len(before)) < risk / 3:
-            example = next((seen for seen in hits if outcome(seen) is verdict), hits[0])
-            reason = f"{EXPLAIN[verdict]}, against {usual} of {len(before)} untouched"
-            worse = sum(outcome(seen) is not verdict for seen in hits)
-            reason += f"; {worse} of these were even worse" if worse else ""
-            return Finding(verdict, with_note(reason, example), len(hits), len(after), worse)
+            against = f"against {usual} of {len(before)} untouched"
+            worse = [(kind, seen) for kind in bad_so_far[:-1] for result, seen in after if result is kind]
+            if worse:
+                how = ", ".join(f"{count} {WORSE[kind]}" for kind in WORSE if (count := sum(one is kind for one, _ in worse)))
+                reason = f"it surely goes wrong ({len(hits)} of {len(after)}, {against}), but it isn't clear yet how badly: {how}"
+                return Finding(Verdict.UNKNOWN, with_note(reason, worse[0][1]), len(hits), len(after))
+            return Finding(verdict, with_note(f"{EXPLAIN[verdict]}, {against}", hits[0]), len(hits), len(after))
         around = [seen for result, seen in after if result is Verdict.BYPASSED]
         if around:  # no comparison needed: the removal was meant to make this impossible
             return Finding(Verdict.BYPASSED, with_note(EXPLAIN[Verdict.BYPASSED], around[0]), len(around), len(after))
@@ -113,12 +117,14 @@ def judge_random(control: list[Observation], removed: list[Observation], proven:
     if good_before < len(before) / 2:
         return Finding(Verdict.UNKNOWN, "the untouched copy fails too often to say that anything survives", len(before) - good_before, len(before))
     good_after = sum(result is Verdict.SURVIVES for result, _ in after)
-    drop = at_most_worse(good_before + silent_before, len(before), good_after, len(after), risk)
+    drop = max(0.0, at_most_worse(good_before + silent_before, len(before), good_after, len(after), risk))
     if drop > margin:
         return Finding(Verdict.UNKNOWN, f"more runs needed: success could still be up to {drop:.0%} lower", len(after) - good_after, len(after))
     if not proven:
         return Finding(Verdict.UNPROVEN, "nothing changed, but the removal was not shown to take effect", len(after), len(after))
-    return Finding(Verdict.SURVIVES, f"any drop in success is very likely below {drop:.0%}", good_after, len(after))
+    wrong, quiet = (sum(result in kinds for result, _ in after) for kinds in ((Verdict.FAILS_SILENTLY, Verdict.BREAKS), (Verdict.FAILS_SILENTLY,)))
+    mention = f"; {wrong} of {len(after)} went wrong, {quiet} of them without saying so" if wrong else ""
+    return Finding(Verdict.SURVIVES, f"any drop in success is very likely below {drop:.0%}{mention}", good_after, len(after))
 
 
 def with_note(text: str, seen: Observation) -> str:

@@ -28,3 +28,4 @@ class SharedVerdictsTest(unittest.TestCase):
                     options = {"looks": case["looks"]} if "looks" in case else {}
                     found = ask(runs(case["control"]), runs(case["removed"]), proven=case["proven"], **options)
                     self.assertEqual((found.verdict.value, found.hits, found.runs), (case["verdict"], case["hits"], case["runs"]))
+                    self.assertEqual(found.reason, case["reason"])

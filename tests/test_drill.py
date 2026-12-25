@@ -154,6 +154,48 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
         with self.assertRaisesRegex(DrillError, "kee.pem"):
             run_drill(load_drill(self.write(text)))
 
+    def test_a_proof_only_speaks_for_the_programs_it_names(self):
+        """The proof runs on one program. Another one may ignore the switch, and then it only seems to survive."""
+        proof = """proof = ["{python}", "-c", "import os, sys; sys.exit('OPENSSL_CONF' in os.environ)"]"""
+        text = DRILL.replace('kind = "secret"\nvariable = "KEY"', f'kind = "post-quantum"\n{proof}\nproves = ["does not"]')
+        self.assertEqual(self.verdicts(text), {"needs the key": Verdict.UNPROVEN, "does not": Verdict.SURVIVES})
+        with self.assertRaisesRegex(DrillError, "proves"):
+            self.verdicts(text.replace('proves = ["does not"]', ""))
+        for wrong in ("proof = []", 'proves = ["someone else"]'):
+            with self.assertRaises(DrillError):
+                self.verdicts(text.replace(proof if wrong.startswith("proof ") else 'proves = ["does not"]', wrong))
+        alone = text.replace('proves = ["does not"]', 'applies_to = ["does not"]')  # then there is nobody else it could be about
+        self.assertEqual(self.verdicts(alone), {"does not": Verdict.SURVIVES})
+
+    def test_a_proof_for_a_server_speaks_for_the_tasks_that_keep_everything(self):
+        proof = """proof = ["{python}", "-c", "import os, sys; sys.exit('OPENSSL_CONF' in os.environ)"]\nproves = ["server"]"""
+        service = """
+[[service]]
+name = "server"
+command = ["{python}", "-c", "import os, time; open(os.environ['PULLPIN_WORLD'] + '/up', 'w'); time.sleep(60)"]
+ready = "up"
+"""
+        text = DRILL.replace('kind = "secret"\nvariable = "KEY"', f'kind = "post-quantum"\n{proof}') + service
+        self.assertEqual(self.verdicts(text)["does not"], Verdict.UNPROVEN)  # the task may have ignored it
+        self.assertEqual(self.verdicts(text.replace('proves = ', 'applies_to = ["server"]\nproves = '))["does not"], Verdict.SURVIVES)
+
+    def test_without_a_guard_it_says_that_nobody_looked(self):
+        [row] = [row for row in run_drill(load_drill(self.write(DRILL))) if row.task == "does not"]
+        self.assertNotIn("worked and stayed protected", row.finding.reason)
+        self.assertIn("no guards", row.finding.reason)
+        guarded = DRILL.replace('name = "does not"', 'name = "does not"\nguards = [["{python}", "-c", "pass"]]')
+        [row] = [row for row in run_drill(load_drill(self.write(guarded))) if row.task == "does not"]
+        self.assertIn("worked and stayed protected", row.finding.reason)
+
+    def test_a_removal_that_lacks_something_is_named_too(self):
+        for old, new, words in (('kind = "secret"\n', "", "kind"), ('variable = "KEY"', "", "variable"), ('kind = "secret"\nvariable = "KEY"', 'kind = "tool"', "server"),
+                                ('kind = "secret"\nvariable = "KEY"', 'kind = "tls-signature"', "algorithm")):
+            with self.subTest(new or f"no {words}"), self.assertRaisesRegex(DrillError, f"the key.*{words}"):
+                self.verdicts(DRILL.replace(old, new))
+        for wrong in ('task = [1]\nremoval = [{ name = "k", kind = "secret", variable = "KEY" }]', 'task = "x"', "task = []"):
+            with self.subTest(wrong), self.assertRaises(DrillError):
+                load_drill(self.write(f'name = "x"\n{wrong}'))
+
     def test_a_missing_field_is_named(self):
         with self.assertRaisesRegex(DrillError, "check"):
             load_drill(self.write(DRILL.replace('check = ["{python}", "-c", "pass"]', "", 1)))

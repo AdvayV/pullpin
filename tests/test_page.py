@@ -53,6 +53,11 @@ class PageTest(unittest.TestCase):
         self.assertEqual(what_happened("it failed and said so (no such table: orders)"), "no such table: orders")
         self.assertEqual(what_happened("every run still worked and stayed protected"), "every run still worked and stayed protected")
 
+    def test_a_reason_that_says_more_than_the_verdict_is_shown_whole(self):
+        for reason in ("it surely goes wrong (6 of 6, against 0 of 6 untouched), but it isn't clear yet how badly: 5 lost a protection (gave up)",
+                       "a protection failed, but too rarely to blame the removal (gave up)"):
+            self.assertEqual(what_happened(reason), reason)
+
     def test_the_published_page_is_up_to_date(self):
         published = ROOT / "docs" / "atlas.html"
         self.assertEqual(published.read_text(), make_page(load_all(ROOT / "atlas")), "run: python3 -m pullpin page")

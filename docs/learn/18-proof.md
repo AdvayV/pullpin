@@ -17,6 +17,9 @@ own ledger says what happened. Comparing the two finds:
 - *happened, but nobody recorded it*: someone went around the gateway;
 - *asked, but no answer was recorded*: something was cut off halfway.
 
+This part and the next are functions in `src/pullpin/proof.py` (`compare` and `stale_rules`), used by
+the tests. There is no command for them yet.
+
 **4. Which rules can go?** Rules pile up. Pullpin points out the ones that do nothing: the
 tool no longer exists, or another rule already refuses it. A rule that simply never fired
 isn't on that list. A lock nobody has tried is still a lock.

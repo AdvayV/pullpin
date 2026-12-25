@@ -98,6 +98,11 @@ Run on 25 December 2026 on one Mac. In every case all three rounds agreed. What 
 | 19 | our small Node server | `FAILS OPEN` | right |
 | 20 | our small Python server | `BREAKS` | right |
 
+**How far these predictions count.** The pilots below the rules had already shown three of the four
+`FAILS OPEN` results in a closely related program: case 2 (the same PostgreSQL library), case 7 (pip
+runs on the Python of the pilot) and case 12 (sftp uses the same ssh). Case 1b follows almost from
+the setting's name. See [the report](REPORT.md#how-much-the-predictions-say).
+
 ## Changes made after this was committed
 
 1. **Case 1 could never work as written.** With `PGSSLMODE=require` and RSA already gone,
@@ -131,3 +136,5 @@ Found while running:
 7. **Case 1b was recorded twice.** The first recording said `UNKNOWN`, because too many
    PostgreSQL servers were running at once and the computer ran out of shared memory. The
    second, alone, said `FAILS OPEN`, like the tests and the server's own log.
+8. **Rule 4 was never needed.** Pullpin has no verdict called "mixed": if rounds disagree, it reports
+   the worst one with its count, such as 1 of 3. In this study all rounds of every case agreed.

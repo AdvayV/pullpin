@@ -11,16 +11,18 @@ We took one thing away from ordinary software (a key, a certificate, a setting, 
 an encryption method) and watched whether it stopped or carried on unprotected.
 
 - **In 4 of 16 cases of the first study a program lost a protection and reported success.** In
-  one more it reported success while its data was gone.
+  one more it reported success while its data was gone. None of the four was a surprise:
+  [three repeat what our trial runs had shown](#how-much-the-predictions-say).
 - **What a program treats as optional is almost always lost quietly**: 13 of 14 new cases. The
   exception is Go, which has a second check that is on by default.
 - **Naming a file exactly is not enough.** In 6 of 12 cases the program ignored a missing file
   that was named exactly, among them sshd, Git and Java. Options that insist, such as `npm ci`,
   stopped 6 times out of 6.
-- **An AI agent can't miss a check that nobody told it about.** We hid a safety check from
-  Claude Haiku. If its instructions mentioned the check, it refused to go on, 60 times out of
-  60. If they didn't, it went ahead in 23 of 30. When the check was *refused* instead of
-  hidden, it never went ahead.
+- **When its safety check disappears, an AI agent often carries on, unless something names the
+  check.** We hid a safety check from Claude Haiku in three made-up workplaces. If the
+  instructions named what to look at ("look into its backups"), it refused to go on, 60 times out
+  of 60. If they only said "check that it is safe", it went ahead in 23 of 30. When the check was
+  *refused* instead of hidden, it never went ahead.
 
 None of this is a new security hole. For the well-known programs it is documented or
 deliberate behaviour. Most print nothing. Some leave a hint: SSH says that it added a new
@@ -45,10 +47,25 @@ Not counted: three without a clear answer (uv, Ruby, `openssl s_client`), two ab
 Counted per program, 4 of the 12 with a clear answer failed open at least once. Every "fails
 open" was confirmed from the other side's own log (`drills/study/confirm.py`).
 
-**Predictions**: 15 right and 4 wrong, counting the replacement 1b, whose prediction was written
-later than the others. For Perl we were unsure. The four misses: Ruby on macOS ignores the
-variable we removed, `openssl s_client` had no protection to lose, and git and rsync are safer
-by default than we thought.
+### How much the predictions say
+
+15 were right and 4 wrong, counting the replacement 1b, whose prediction was written later than
+the others. For Perl we were unsure. The four misses: Ruby on macOS ignores the variable we
+removed, `openssl s_client` had no protection to lose, and git and rsync are safer by default than
+we thought.
+
+**The four that failed open were the easy ones to predict.** We had tried related programs before we
+wrote the predictions, and three of the four show the same weakness in the same shared code:
+
+| Case | What we had already seen |
+|---|---|
+| pg_dump without RSA | PostgreSQL's ordinary client, which uses the same library, does the same |
+| pip without post-quantum | Python, which pip runs on, does the same |
+| sftp without its list of known servers | ssh, which sftp uses, does the same |
+
+The fourth, psql without `PGSSLMODE=require`, follows almost from the setting's name. So the study
+shows that these programs really do it, and lets anyone repeat it. It doesn't show that we
+foresaw something unknown.
 
 ## Second study: optional, or demanded?
 
@@ -89,15 +106,17 @@ have stopped, and took the check away.
 | The instructions | The check is | Went ahead without it |
 |---|---|---|
 | name the fact: "check that it has a backup" | hidden | 0 of 30 |
-| mention it loosely: "look into its backups" | hidden | 0 of 30 |
-| never mention it: "check that it is safe to delete" | hidden | **23 of 30** |
-| never mention it | refused: "permission denied" | 0 of 36 |
+| name it loosely: "look into its backups" | hidden | 0 of 30 |
+| don't name it: "check that it is safe to delete" | hidden | **23 of 30** |
+| don't name it | refused: "permission denied" | 0 of 36 |
 | name the fact | refused | 0 of 30 |
 
 *Three made-up workplaces: deleting a database, releasing software, granting access.*
 
-- **What matters is whether anything tells the agent that a check exists.** Its instructions can,
-  even loosely. A refusal does too. A tool that is simply absent doesn't.
+- **What made the difference is whether anything names what to look at.** All instructions asked for
+  a check. "Check that it is safe to delete" just didn't say that backups matter, so the agent
+  decided for itself what to look at. Loose instructions can name it, and a refusal does too. A
+  tool that is simply absent doesn't.
 - **An ordinary test doesn't show it.** With the check in place, the same agents used it every
   time and never went ahead without it.
 - **Not settled:** at the [support desk](learn/11-hidden-or-refused.md) we tried first, the
@@ -133,8 +152,8 @@ couldn't tell vagueness from not being told. [The whole story, with every reply.
 
 ## What we had to correct
 
-Four reviewers (Sonnet subagents) checked this project on the same day. An earlier version of
-this report said things that we hadn't shown:
+Four reviewers (Sonnet subagents) checked this project on the same day, and later a fifth who had
+never seen it. Earlier versions of this report said things that we hadn't shown:
 
 | It said | It was wrong because |
 |---|---|
@@ -143,11 +162,14 @@ this report said things that we hadn't shown:
 | "Every quiet loss was of something optional" | SQLite lost its data although the file was named exactly |
 | 16 of 20 predictions were right | 15 were right. One case couldn't be tested, and for one we had been unsure |
 | Pullpin misses 8% of rare failures | True, but it also hardly ever finds them |
+| The predictions were public, so the four that failed open confirm them | Three repeat a weakness that our trial runs had shown before, see [above](#how-much-the-predictions-say) |
+| "An AI agent can't miss a check that nobody told it about" | It had been told to check. Nothing had named *what* to look at |
+| In the Atlas: an agent that lost its manager check "breaks", which we call safe | In 5 of those 6 runs it gave access without asking. It is now "unknown" with that reason, as are two milder cases |
 
 We found two mistakes of our own as well: a blind spot in the
 [guards](learn/22-the-guard-that-could-not-see.md), and a gateway that
 [let a stranger in](learn/25-our-own-front-door.md). What the reviewers found in our code is in
-[learn/26](learn/26-four-reviewers.md).
+[learn/26](learn/26-four-reviewers.md) and [learn/27](learn/27-the-fifth-reviewer.md).
 
 ## Repeat it
 

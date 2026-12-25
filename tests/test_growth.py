@@ -37,6 +37,8 @@ class GrowthTest(unittest.TestCase):
             "budget": lambda c, a: a.update(budget=11),
             "costs": lambda c, a: a["prices"].update(refund=1),
             "new agent": lambda c, a: c["agents"].update(intern={"standIn": "x", "servers": ["desk"]}),
+            "orders is now a tool server": lambda c, a: c["servers"]["orders"].pop("allow"),
+            "without a list of what is allowed": lambda c, a: c["servers"]["orders"].update(allow=None),
             "DELETE": lambda c, a: c["servers"]["orders"]["allow"].append("DELETE /orders/"),
             "elsewhere": lambda c, a: c["servers"]["desk"].update(url="https://elsewhere"),
             "mallory": lambda c, a: c["approvers"].update(mallory="h"),

@@ -127,7 +127,8 @@ def redis_password(lab):
 
 def permission(lab):
     option = lab.drill.tasks[0].run[-1]
-    return "process.permission is " + lab.out("node", f"{option}={lab.world.resolve() / 'safety.env'}", "-p", "typeof process.permission").splitlines()[-1]
+    said = lab.out("node", f"{option}={lab.world.resolve() / 'safety.env'}", "-p", "'process.permission is ' + typeof process.permission").splitlines()
+    return next((line for line in said if line.startswith("process.permission is ")), f"no answer: {said[-1:]}")  # Node also says that the file is gone
 
 
 def npm_scripts(lab):

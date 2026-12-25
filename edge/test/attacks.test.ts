@@ -163,6 +163,13 @@ test("an agent can't make its records unreadable by writing a lot", async () => 
   expect.soft(receipt.status).toBe(200);
 }, 60_000);
 
+test("a message that says two things reaches the server as one", async () => { // a server may read the first of two, and we read the last
+  const one = await start({ rules: [{ server: "desk", tool: "refund", how: "refused" }] });
+  await one.ask("/mcp/desk", '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"refund","arguments":{}},"method":"tools/list"}');
+  expect(one.seen.map((s) => s.body.method)).toEqual(["tools/list"]);
+  expect(one.seen[0]!.raw).not.toContain("tools/call");
+});
+
 test("unusual input names don't change what was approved", async () => {
   const one = await start({ approval: [{ server: "desk", tool: "refund" }] });
   await one.ask("/mcp/desk", raw('{"amount":5}'));
@@ -232,8 +239,8 @@ test("odd addresses don't pass", async () => {
 test("a trial that ends doesn't give back what was taken away for good", async () => {
   const one = await start();
   const rule = { server: "desk", tool: "refund", how: "refused" };
-  await one.ask("/remove", { agent: "support", rule, trialMinutes: 5 }, APPROVER);
-  await one.ask("/remove", { agent: "support", rule }, APPROVER);
+  expect((await one.ask("/remove", { agent: "support", rule, trialMinutes: 5, restoreAfter: 1 }, APPROVER)).status).toBe(200);
+  expect((await one.ask("/remove", { agent: "support", rule }, APPROVER)).status).toBe(200);
   for (let i = 0; i < 3; i++) expect((await one.call("refund", { i })).json.result.isError).toBe(true);
   expect(one.seen).toEqual([]);
   expect((await one.ask("/restore", { agent: "support", server: "desk", tool: "refund" }, APPROVER)).status).toBe(200); // a person gives back everything
@@ -301,4 +308,142 @@ test("waiting for a small action doesn't cover a large one", async () => {
   expect((await one.call("refund", { order: "1", amount: 900 })).json.result.content[0].text).toContain("must wait");
   expect(one.seen).toEqual([]);
   expect((await one.call("refund", { order: "1", amount: 5 })).json.result.isError).toBe(false);
+});
+
+// --- the third attack, by a reviewer who had never seen the project --------------------------
+
+const pending = async (one: any) => { const { status, json } = await one.ask("/pending", undefined, APPROVER); expect(status).toBe(200); return json; };
+const said = (answer: any) => answer.json.result.content[0].text as string;
+
+test("large actions in any language can't make the waiting list unreadable", async () => {
+  const one = await start({ approval: [{ server: "desk", tool: "refund" }], delay: [{ server: "desk", tool: "delete_db", seconds: 1 }] });
+  await one.call("delete_db", { name: "prod" });
+  const blob = "\u4e2d".repeat(99_000);
+  for (let from = 0; from < 200; from += 20) await Promise.all(Array.from({ length: 20 }, (_, i) => one.call(i % 2 ? "refund" : "delete_db", { blob, n: from + i })));
+  const waiting = await pending(one);
+  expect(waiting.length).toBeGreaterThan(10);
+  // Nothing happens that a person can't see: either it is on the list, or it has to wait again.
+  await new Promise((later) => setTimeout(later, 1100));
+  if (!waiting.some((action: any) => action.arguments.name === "prod")) expect(said(await one.call("delete_db", { name: "prod" }))).toContain("must wait");
+  expect(one.seen).toEqual([]);
+}, 60_000);
+
+test("whoever is told about a delay can see which action to stop", async () => {
+  const one = await start({ delay: [{ server: "desk", tool: "delete_db", seconds: 5 }] });
+  const text = said(await one.call("delete_db", { name: "prod" }));
+  expect(text).toContain((await pending(one))[0].action);
+});
+
+test("a stopped action doesn't come back with a small change", async () => {
+  const one = await start({ delay: [{ server: "desk", tool: "delete_db", seconds: 0.1 }] });
+  await one.call("delete_db", { name: "prod" });
+  await one.ask("/veto", { agent: "support", action: (await pending(one))[0].action }, APPROVER);
+  const almost = { name: "prod", x: 1 };
+  await one.call("Delete_DB", almost);
+  await new Promise((later) => setTimeout(later, 200));
+  expect(said(await one.call("Delete_DB", almost))).toContain("approval");
+  expect(one.seen).toEqual([]);
+
+  // A person can still allow one of them, and it waits like any other.
+  const asked = (await pending(one)).find((action: any) => action.arguments.x === 1);
+  await one.ask("/approve", { agent: "support", action: asked.action }, APPROVER);
+  await one.call("Delete_DB", almost);
+  await new Promise((later) => setTimeout(later, 200));
+  expect((await one.call("Delete_DB", almost)).json.result.isError).toBe(false);
+  expect(said(await one.call("delete_db", { name: "prod" }))).toContain("stopped by asha");
+});
+
+test("a person can take back that they stopped something", async () => {
+  const one = await start({ delay: [{ server: "desk", tool: "email", seconds: 0.1 }] });
+  await one.call("email", { to: "sam" });
+  await one.ask("/veto", { agent: "support", action: (await pending(one))[0].action }, APPROVER);
+  expect((await one.ask("/restore", { agent: "support", server: "desk", tool: "email" }, APPROVER)).status).toBe(200);
+  expect(said(await one.call("email", { to: "sam" }))).toContain("must wait");
+  await new Promise((later) => setTimeout(later, 200));
+  expect((await one.call("email", { to: "sam" })).json.result.isError).toBe(false);
+});
+
+test("a number that can't be passed on exactly is refused, not rounded", async () => {
+  const one = await start({ approval: [{ server: "desk", tool: "delete_db" }] });
+  for (const number of ["9007199254740993", "-9007199254740993", "0.1000000000000000055511151231257827", "1e400", "1" + "0".repeat(90_000)]) {
+    for (const tool of ["refund", "delete_db"]) {
+      const answer = await one.ask("/mcp/desk", raw(`{"order":${number}}`, tool));
+      expect(answer.json.error?.message, number.slice(0, 40)).toContain("exactly");
+    }
+  }
+  expect(await pending(one)).toEqual([]);
+  expect(one.seen).toEqual([]);
+  for (const number of ["9007199254740992", "0", "-0", "0.0", "1.50", "15E-1", "1e3", "0.1", "5e-324", "1.7976931348623157e308", "100", "0.00001"]) {
+    const before = one.seen.length;
+    await one.ask("/mcp/desk", raw(`{"order":${number}}`));
+    expect(one.seen.length, number).toBe(before + 1);
+    expect(one.seen.at(-1)!.body.params.arguments.order, number).toBe(Number(number) || 0);
+  }
+  await one.ask("/mcp/desk", raw('{"order":"9007199254740993"}')); // as text it is fine
+  expect(one.seen.at(-1)!.body.params.arguments.order).toBe("9007199254740993");
+});
+
+test("an approval is for what the person saw, even if the agent asks again meanwhile", async () => {
+  let order = "order 7: paid 10";
+  const one = await start({ approval: [{ server: "desk", tool: "refund", recheck: { tool: "read_order", inputs: ["order"] } }] }, ({ body }) =>
+    ({ body: { jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: body.params.name === "read_order" ? order : "refunded" }] } } }));
+  const refunds = () => one.seen.filter((s) => s.body.params.name === "refund").length;
+  await one.call("refund", { order: 7 });
+  const [first] = await pending(one);
+  expect(first.basedOn).toContain("paid 10"); // the person sees it too
+  order = "order 7: already refunded";
+  await one.call("refund", { order: 7 });
+  await one.ask("/approve", { agent: "support", action: first.action }, APPROVER);
+  expect(said(await one.call("refund", { order: 7 }))).toContain("changed");
+  expect(refunds()).toBe(0);
+
+  const second = (await pending(one)).find((action: any) => action.basedOn.includes("already refunded"));
+  expect(second.action).not.toBe(first.action);
+  await one.ask("/approve", { agent: "support", action: second.action }, APPROVER);
+  expect(said(await one.call("refund", { order: 7 }))).toBe("refunded");
+  expect(refunds()).toBe(1);
+});
+
+test("the real key doesn't get out inside a text that holds JSON itself", async () => {
+  for (const inner of [
+    (key: string) => JSON.stringify({ auth: key }).replace("real", "r\\u0065al"),
+    (key: string) => JSON.stringify(JSON.stringify({ auth: key }).replace("real", "r\\u0065al")),
+    (key: string) => key.replace("real", "\\u005c".concat("u005c".repeat(50), "u0072eal")), // no end to the layers
+  ]) {
+    const one = await start({}, (s) => ({ body: { jsonrpc: "2.0", id: 1, result: { content: [{ type: "text", text: inner(s.headers.authorization!) }] } } }));
+    const answer = await one.ask("/mcp/desk", { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    expect(answer.text).not.toMatch(/desk-key/);
+  }
+});
+
+test("a removal on trial needs to say when it ends", async () => {
+  const one = await start();
+  const rule = { server: "desk", tool: "refund", how: "refused" };
+  for (const wrong of [{ trialMinutes: 5 }, { trialMinutes: "5", restoreAfter: 2 }, { trialMinutes: 5, restoreAfter: 0 }, { trialMinute: 5 }, { trialMinutes: -1, restoreAfter: 1 }]) {
+    expect((await one.ask("/remove", { agent: "support", rule, ...wrong }, APPROVER)).status, JSON.stringify(wrong)).toBe(400);
+  }
+  expect((await one.call("refund", {})).json.result.isError).toBe(false);
+});
+
+test("many small actions don't make the list longer than a person can read either", async () => {
+  const one = await start({ delay: [{ server: "desk", tool: "email", seconds: 0.1 }] });
+  for (let n = 0; n < 130; n++) await one.call("email", { n });
+  const waiting = await pending(one);
+  expect(waiting.map((action: any) => action.arguments.n).sort((a: number, b: number) => a - b)).toEqual(Array.from({ length: 100 }, (_, i) => i + 30));
+  await new Promise((later) => setTimeout(later, 200));
+  expect(said(await one.call("email", { n: 0 }))).toContain("must wait"); // it was dropped, so it starts again
+  expect((await one.call("email", { n: 129 })).json.result.isError).toBe(false);
+}, 30_000);
+
+test("if the waiting list can't be read, it says so instead of looking empty", async () => {
+  const one = await start({}, undefined, { records: false });
+  expect(await pending(one)).toEqual([{ agent: "support", problem: expect.stringContaining("can't be read") }]);
+});
+
+test("an order with a mistake in it is refused", async () => {
+  const one = await start();
+  for (const wrong of [null, "remove", { agent: "support", rule: { server: "desk", tool: "refund", how: "refused" }, trail: 5 }]) {
+    expect((await one.ask("/remove", wrong === null ? "null" : wrong, APPROVER)).status, JSON.stringify(wrong)).toBe(400);
+  }
+  expect((await one.ask("/remove", "not json", APPROVER)).status).toBe(400);
 });

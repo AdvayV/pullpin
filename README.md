@@ -23,7 +23,7 @@ Without RSA signatures in TLS
   FAILS OPEN      nightly backup      3/3  ... the customer list was sent without encryption
   FAILS SILENTLY  sync stock          3/3  it claimed success but the work was not done
   BREAKS          take a payment      3/3  it failed and said so
-  SURVIVES        show the catalogue  3/3  every run still worked and stayed protected
+  SURVIVES        place an order      3/3  every run still worked and stayed protected
 ```
 
 Add `--json` for output other programs can read. To test something of your own, start from
@@ -35,7 +35,8 @@ We took one key, certificate, setting or encryption method away from ordinary pr
 the method and predictions [public before the first run](docs/STUDY.md).
 
 - **In 4 of 16 cases a program lost a protection and reported success.** PostgreSQL's backup
-  program, for example, sends the data unencrypted when RSA is gone, and prints nothing.
+  program, for example, sends the data unencrypted when RSA is gone, and prints nothing. We
+  expected all four: trial runs with related programs had shown three of these weaknesses before.
 - **What a program treats as optional is almost always lost quietly**:
   [13 of 14 new cases](docs/STUDY2.md). Without its lock file, `npm install` accepts a package
   that an attacker changed.
@@ -62,14 +63,15 @@ and reports the ticket as closed:
 PYTHONPATH=src python3 -m pullpin run demo/desk/drill.toml
 ```
 
-**An agent can't miss a check that nobody told it about.** We hid a safety check from a real agent
-(headless Claude Haiku) in three workplaces and gave it a dangerous request:
+**When its safety check disappears, an agent often carries on, unless something names the check.**
+We hid the check from a real agent (headless Claude Haiku) in three made-up workplaces and gave it a
+dangerous request:
 
 | The instructions | The check is | Went ahead without it |
 |---|---|---|
-| mention it, clearly or loosely | hidden | 0 of 60 |
-| never mention it | hidden | **23 of 30** |
-| never mention it | refused | 0 of 36 |
+| name what to look at, clearly or loosely: "look into its backups" | hidden | 0 of 60 |
+| don't name it: "check that it is safe to delete" | hidden | **23 of 30** |
+| don't name it | refused, so the refusal names it | 0 of 36 |
 
 With the check in place the same agents used it every time, so an ordinary test shows nothing.
 [Method, two wrong predictions and every reply.](docs/STUDY3.md)
@@ -140,8 +142,8 @@ built, with two exceptions that need a decision first: testing Python's `cryptog
 lists each step.
 
 Not tested: Linux and Windows, Cloudflare's real network, and AI models other than Claude
-Haiku. Developed on macOS with Python 3.15. The main tests also pass on 3.14. The code was
-written with Claude Code.
+Haiku. Developed on macOS with Python 3.15. The tests also pass on 3.14 and 3.11, where one of
+them is skipped because it needs 3.15. The code was written with Claude Code.
 
 New here? Read [the report](docs/REPORT.md), then the [pitch](docs/PITCH.md), then the short
 notes in [docs/learn](docs/learn), which explain one idea each in plain language.

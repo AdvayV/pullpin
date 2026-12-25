@@ -19,7 +19,9 @@ def growth(old: dict, new: dict) -> list[str]:
             found.append(f"server {name} is now used with another key, {server['secret']}")
         if server["url"] != before["url"]:
             found.append(f"server {name} now points to {server['url']}, and gets the real key")
-        if extra := set(server.get("allow", [])) - set(before.get("allow", [])):
+        if before.get("allow") is not None and server.get("allow") is None:
+            found.append(f"server {name} is now a tool server, without a list of what is allowed: it gets every message with the real key")
+        if extra := set(server.get("allow") or []) - set(before.get("allow") or []):
             found.append(f"server {name} now allows {', '.join(sorted(extra))}")
         found += unknown(f"server {name}", server, before, {"url", "secret", "allow"})
     found += unknown("the gateway", new, old, {"servers", "agents", "approvers", "approvalMinutes"})

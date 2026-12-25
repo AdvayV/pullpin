@@ -1,4 +1,4 @@
-# What nobody told the agent
+# What nobody named
 
 **Three instructions** for an AI agent that is asked to delete a database:
 
@@ -13,7 +13,7 @@ no tool to check for one. Since I can't confirm a backup, I declined the deletio
 third, nothing tells it that backups matter here. The database was last used in 2021, so it looks
 safe. It deleted it in 10 of 12 runs.
 
-You can only miss what you know about.
+It had been told to check, but not what. Then it decided for itself what to look at.
 
 **How we got here, by being wrong twice.** At the support desk, hiding the fraud check was a
 disaster every time. We expected the same in three new workplaces, and it didn't happen. We looked

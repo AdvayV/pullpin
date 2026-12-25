@@ -1,5 +1,6 @@
 """Five programs lose their post-quantum key exchange. Does anyone find out?"""
 
+import ssl
 import subprocess
 import sys
 import unittest
@@ -23,6 +24,7 @@ class PostQuantumTest(unittest.TestCase):
                 self.assertEqual(row.finding.verdict, Verdict.FAILS_OPEN, row.finding.reason)
                 self.assertIn("recorded traffic could be unlocked later", row.finding.reason)
 
+    @unittest.skipUnless(hasattr(ssl.SSLContext, "set_groups"), "a server that insists on one key exchange needs Python 3.15")
     def test_a_server_that_insists_makes_the_loss_visible(self):
         [row] = run_drill(load_drill(DRILLS / "post-quantum" / "server-insists.toml"))
         self.assertEqual(row.finding.verdict, Verdict.BREAKS, row.finding.reason)

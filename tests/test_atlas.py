@@ -58,10 +58,17 @@ class AtlasTest(unittest.TestCase):
     def test_saved_entries_come_back_and_different_days_are_kept_apart(self):
         first = save(self.entry(), self.folder / "atlas")
         second = save(self.entry(when=date(2027, 1, 5)), self.folder / "atlas")
-        self.assertNotEqual(first, second)
+        self.assertEqual([path.name[-15:] for path in (first, second)], ["2026-12-25.json", "2027-01-05.json"])
         self.assertEqual(first.parent.name, "tiny-db")
         self.assertEqual([e["date"] for e in load_all(self.folder / "atlas")], ["2026-12-25", "2027-01-05"])
         self.assertEqual(json.loads(first.read_text())["schema"], 1)
+
+    def test_a_second_result_of_the_same_day_does_not_replace_the_first(self):
+        first, second = self.entry(), self.entry([Row("RSA", "backup", Finding(Verdict.BREAKS, "gave up", 3, 3))])
+        paths = [save(one, self.folder / "atlas") for one in (first, second, *[first] * 10)]
+        self.assertEqual(len(set(paths)), 12)
+        found = load_all(self.folder / "atlas")
+        self.assertEqual(found, [first, second, *[first] * 10], "oldest first")
 
     def test_the_listing_shows_the_worst_first(self):
         text = listing([self.entry()])
