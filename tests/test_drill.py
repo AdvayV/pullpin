@@ -144,6 +144,15 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
         self.assertEqual(row.finding.verdict, Verdict.UNKNOWN)
         self.assertIn("ZeroDivisionError", row.finding.reason)
 
+    def test_a_silent_failure_also_says_that_a_bypass_could_not_be_checked(self):
+        made = "os.environ['PULLPIN_WORLD'] + '/made'"
+        text = DRILL.replace("import os; os.environ['KEY']\"]\ncheck = [\"{python}\", \"-c\", \"pass\"]", f"import os; 'KEY' in os.environ and open({made}, 'x')\"]\ncheck = [\"{{python}}\", \"-c\", \"import os; raise SystemExit(0 if os.path.exists({made}) else 3)\"]")
+        text = text.replace('name = "the key"', 'name = "the key"\nprevents = ["{python}", "-c", "1/0"]')
+        [row] = [row for row in run_drill(load_drill(self.write(text))) if row.task == "needs the key"]
+        self.assertEqual(row.finding.verdict, Verdict.FAILS_SILENTLY, row.finding.reason)
+        self.assertIn("couldn't tell whether it was bypassed in 2 of 2 runs", row.finding.reason)
+        self.assertNotIn("never bypassed", row.finding.reason)
+
     def test_ctrl_c_while_a_program_is_just_starting_does_not_leave_it_behind(self):
         """Then nobody holds the new program yet: the call that starts it never returns."""
         class Interrupted(subprocess.Popen):
