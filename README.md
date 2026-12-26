@@ -1,5 +1,7 @@
 # Pullpin
 
+[![Tests on Linux](https://github.com/AdvayV/pullpin/actions/workflows/tests.yml/badge.svg)](https://github.com/AdvayV/pullpin/actions/workflows/tests.yml)
+
 **Remove one thing at a time from a system and find out what really breaks.**
 
 Companies keep old encryption, keys and permissions because nobody knows what

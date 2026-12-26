@@ -43,7 +43,7 @@ system, because macOS hides what such a program carries. Linux doesn't hide it, 
 one let through, and the tests passed even with the first one broken. We found three by reading, and the fourth by planting
 [deliberate mistakes](../../tests/breakages.toml) on Linux as well: 297 of 298 were caught. Now those programs carry
 nothing on either system. A second round missed another one, which the first had caught. That test only worked on a fast enough
-computer. Now it doesn't depend on speed.
+computer. Now it doesn't depend on speed. In the third round, all 304 that can be made on Linux were caught.
 
 **Skipped isn't passed.** A test whose program is missing used to be skipped with one quiet line. Now
 `tools/check.py` lists each one with its reason. On GitHub every exception must be announced, and the run also fails
