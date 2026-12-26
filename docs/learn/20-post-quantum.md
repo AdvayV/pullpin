@@ -33,7 +33,8 @@ key exchange where that matters. Don't rely on "it still works".
 touching the program. For RSA signatures, Java can be reached the same way, but we found no
 such switch in Go, so its RSA result stays `UNPROVEN`.
 
-**Limits.** One computer, one server, default client settings. curl and git on macOS use
+**Limits.** One kind of server, default client settings. The table is from one Mac. On Ubuntu 26.04 all but wget did the
+same, and on 24.04 our server is too old to test it ([more](31-on-linux.md)). curl and git on macOS use
 Apple's own library, and we haven't found a switch for them.
 
 **Try it.** `PYTHONPATH=src python3 -m pullpin run drills/post-quantum/python.toml`

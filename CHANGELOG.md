@@ -5,9 +5,10 @@ and `git diff p1.3 p1.4` shows what changed between two.
 
 ## p10.16 · 26 December 2026 · Linux
 - Every push is tested on Ubuntu 26.04 and 24.04, on GitHub's computers. Any test that is left out must be announced
-  with its reason. A second check plants every deliberate mistake on Linux too.
-- `tools/repeat.py` repeats every recorded result on any computer and says what is different. On Ubuntu 26.04, 104 of 109 are
-  the same, on 24.04 99 of 109, on the Mac all of them. See `docs/learn/31-on-linux.md`.
+  with its reason. A second check, run when the list of deliberate mistakes changes, plants all that can be made
+  on Linux. All were caught.
+- `tools/repeat.py` repeats the 109 recorded results that need no AI model and says what is different. On Ubuntu 26.04,
+  104 are the same, on 24.04 99, on the Mac all of them. See `docs/learn/31-on-linux.md`.
 - Repaired: with OpenSSL older than 3.3, as in Ubuntu 24.04, our switch for removing RSA did nothing. Pullpin had
   said `UNPROVEN` there, not something wrong.
 - Apache drills run on Ubuntu, which names and builds Apache in its own way.

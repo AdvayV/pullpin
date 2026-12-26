@@ -49,8 +49,9 @@ def run(name: str) -> tuple[str, int, str]:
     tests = subprocess.Popen([sys.executable, "-W", "error", "-m", "unittest", "-v", f"tests.{name}"], cwd=ROOT, start_new_session=True,
                              env=os.environ | {"PYTHONPATH": "src:tests"}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     try:
-        _, said = tests.communicate(timeout=PATIENCE)
-        return name, tests.returncode, said
+        said = plain(tests.communicate(timeout=PATIENCE)[1])  # newer Pythons colour these words if FORCE_COLOR is set
+        finished = re.search(r"^Ran [1-9]\d* tests? in .*\n\n(OK|FAILED)", said, re.M)  # something may have ended the whole program without an error
+        return name, tests.returncode or (0 if finished else 1), said
     except subprocess.TimeoutExpired:
         stop_tree(tests)
         return name, 1, f"still running after {PATIENCE} seconds, so it was stopped\n" + tests.communicate()[1]

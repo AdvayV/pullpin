@@ -90,6 +90,20 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("on purpose", said)
 
+    def test_a_file_that_never_finished_isnt_taken_for_success(self):
+        """Something can end the whole program without an error, and Python 3.11 is also content with a file that has no tests."""
+        ends = "import os, unittest\nclass T(unittest.TestCase):\n    def test_a(self): os._exit(0)\n    def test_b(self): self.fail('never seen')\n"
+        for text in (ends, "import sys\nsys.exit(0)\n", "import unittest\n"):
+            code, said = self.check("--no-skips", "some", some=text)
+            self.assertEqual(code, 1, said)
+
+    def test_a_skip_is_noticed_in_colour_too(self):
+        """Newer Pythons colour these words if FORCE_COLOR is set, even in a file."""
+        with mock.patch.dict("os.environ", {"FORCE_COLOR": "1"}):
+            self.assertEqual(self.check("--no-skips", "some", some=SKIPS)[0], 1)
+            code, said = self.check("--may-skip", "Redis isn't installed", "--may-skip", "no Java here", "--may-skip", "this program isn't installed", "some", some=SKIPS)
+        self.assertEqual(code, 0, said)  # it read all three reasons
+
     def test_an_unknown_word_isnt_taken_for_success(self):
         code, said = self.check("nonsense", some=FINE)
         self.assertNotEqual(code, 0, said)

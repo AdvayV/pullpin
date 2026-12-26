@@ -139,7 +139,7 @@ offline. After recording something new, `PYTHONPATH=src python3 -m pullpin page`
 ```bash
 python3 tools/check.py      # every test, in parallel: about a minute
 python3 tools/break_it.py   # makes deliberate mistakes and checks the tests notice
-python3 tools/repeat.py     # repeats every result in the Atlas here, and says what is different
+python3 tools/repeat.py     # repeats the Atlas results that need no AI model, and says what is different here
 ```
 
 `PYTHONPATH=src python3 -m pullpin calibrate` measures how often Pullpin's own judgement is wrong. A

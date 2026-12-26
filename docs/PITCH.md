@@ -128,8 +128,9 @@ real server would also have to accept only the gateway's key.
 [report](REPORT.md#check-that-the-predictions-came-first) lists the commits.
 
 **Does it only happen on your Mac?** No. I repeated the 109 results that need no AI model on Linux. On Ubuntu
-26.04, 104 were the same, among them all sixteen of the first study. The other five come from how a program was built, such as
-wget with another encryption library.
+26.04, 104 were the same, among them all sixteen that count in the first study. The other five come from how a program was
+built, such as wget with another encryption library. On the older 24.04 it was 99, mostly because our own test server
+can't use quantum-safe keys there.
 
 **What is the weakest part?** Two AI models from one company, and a small, hand-picked set of
 programs. The gateway hasn't run on Cloudflare's network, and no human expert has reviewed any of it.

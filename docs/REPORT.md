@@ -159,7 +159,7 @@ couldn't tell vagueness from not being told. For the second model we expected le
   not a rate for software in general.
 - **Other systems and versions.** The studies ran on macOS, with the versions named in the
   [Atlas](../atlas). A day later we repeated the results without an AI model on Linux: 104 of 109 were the same on Ubuntu 26.04, among
-  them all 16 of the first study, and 99 of 109 on the older 24.04. [Where the differences come from.](learn/31-on-linux.md)
+  them all 16 that count in the first study, and 99 of 109 on the older 24.04. [Where the differences come from.](learn/31-on-linux.md)
   Windows is untested. Some defaults are changing: newer versions of npm, for one, no longer run a
   package's own scripts unless you allow it.
 - **Other AI models.** Two models from one company, small made-up workplaces, our own wordings, at most 12 rounds

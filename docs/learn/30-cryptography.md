@@ -39,7 +39,8 @@ RC2 are gone with the variable and back without it.
 **How to avoid it.** Let the program check for itself when it starts: try to open an old bundle, and
 stop if that works.
 
-**Limits.** One version, one Mac, and the ready-made package from PyPI. A package built from source or by a
+**Limits.** One version, and only the ready-made package from PyPI. The three results were the same on one Mac and
+[on Ubuntu](31-on-linux.md). A package built from source or by a
 Linux distribution may use the system's OpenSSL and behave differently.
 
 **Try it.** The package isn't part of Pullpin, so install it in this project's own environment first:

@@ -32,10 +32,12 @@ jobs:
             may-skip: |
               wget was built without OpenSSL here
               this version of wget has no post-quantum key exchange to lose
+              only OpenSSL 4.1 uses these signatures by itself
           - ubuntu: "24.04" # OpenSSL 3.0, still in wide use, and the oldest Python that Pullpin supports
             python: "3.11"
             may-skip: |
               our own server needs OpenSSL 3.5 for this
+              only OpenSSL 4.1 uses these signatures by itself
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

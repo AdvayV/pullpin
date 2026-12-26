@@ -107,6 +107,16 @@ class RealHandshakeTest(unittest.TestCase):
     def test_exactly_the_chosen_family_stops_working(self):
         self.check_each_family()
 
+    def test_signatures_that_belong_to_no_family_stay(self):
+        if ssl.OPENSSL_VERSION_INFO < (4, 1):
+            self.skipTest("only OpenSSL 4.1 uses these signatures by itself")
+        for name, how in {"SLH-DSA": "slh-dsa-sha2-128f", "SM2": "sm2"}.items():
+            subprocess.run(["openssl", "req", "-x509", "-newkey", how, "-nodes", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+                            "-keyout", self.folder / f"{name}.key", "-out", self.folder / f"{name}.pem"], check=True, capture_output=True)
+            for gone in ("RSA", "ECDSA", "EdDSA", "ML-DSA"):
+                with self.subTest(f"{name} certificate without {gone}"):
+                    self.assertTrue(self.connects(name, build_removal({"name": "x", "kind": "tls-signature", "algorithm": gone}, self.folder).apply({})))
+
     def test_also_with_an_openssl_that_refuses_the_question_mark(self):
         """Before version 3.3 it did, as in Ubuntu 24.04. A name that no version knows makes a new OpenSSL behave like 3.2."""
         self.check_each_family(lambda settings: settings.replace("?", "unheard-of-"))

@@ -24,7 +24,7 @@ other one can't be tested there, because it needs a `wget` that uses OpenSSL.
 | curl, RSA removed | `UNPROVEN` | `BREAKS` | Apple's curl uses Apple's library, which ignores our switch. Ubuntu's uses OpenSSL |
 | Ruby, without its list of trusted certificates | `UNKNOWN` | `BREAKS` | Apple's Ruby never read that list, so there was nothing to lose |
 | wget on 26.04, three results | `BREAKS`, `FAILS OPEN` twice | `UNPROVEN`, `UNKNOWN` twice | Ubuntu 26.04 builds it with another library, GnuTLS. It ignores OpenSSL's settings, and agreed on no quantum-safe key with our server |
-| Eight quantum-safe results on 24.04 | mostly `FAILS OPEN` | `UNKNOWN` | Our own test server runs on OpenSSL 3.0, which can't do it yet. Nothing was there to be lost |
+| Eight quantum-safe results on 24.04 | mostly `FAILS OPEN` | `UNKNOWN` | Our own test server runs on OpenSSL 3.0, which can't do it yet. One of the eight also needs Python 3.15. Nothing was there to be lost |
 
 Note the wget row: the same version number, 1.25.0, but built in another way. **A version number doesn't tell you how
 a program protects itself.** No difference went the dangerous way: where Pullpin couldn't tell on Linux, it said so.
@@ -48,8 +48,8 @@ computer. Now it doesn't depend on speed. In the third round, all 304 that can b
 **Skipped isn't passed.** A test whose program is missing used to be skipped with one quiet line. Now
 `tools/check.py` lists each one with its reason. On GitHub every exception must be announced, and the run also fails
 if an announced one is no longer needed. The first version of this check had a hole itself. If a program printed something
-at the wrong moment, a skipped test went unnoticed. An independent reviewer (another Claude) found that, and nine other weak spots.
-All ten are repaired.
+at the wrong moment, a skipped test went unnoticed. Three independent reviewers (other Claudes) found that
+and nine other weak spots. We changed the code or the text for all ten.
 
 **Limits.** Ubuntu only, on ordinary PC processors. No Windows. The [seal](14-replay.md) is weaker on Linux than on macOS. GitHub's
 computers are a fresh installation, not a server that has been changed for years.

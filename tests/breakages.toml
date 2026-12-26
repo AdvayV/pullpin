@@ -2144,3 +2144,25 @@ file = "tools/repeat.py"
 find = "return old[\"verdict\"] != \"UNKNOWN\" or"
 replace = "return True or"
 tests = ["test_repeat"]
+
+[[breakage]]
+name = "removal: signatures that belong to no family go away too"
+file = "src/pullpin/removals.py"
+find = "+ [\"?sm2sig_sm3\"]"
+replace = ""
+only = "darwin"
+tests = ["test_removals"]
+
+[[breakage]]
+name = "check: a file that never finished is fine"
+file = "tools/check.py"
+find = "(0 if finished else 1)"
+replace = "0"
+tests = ["test_check"]
+
+[[breakage]]
+name = "check: coloured words hide a skip"
+file = "tools/check.py"
+find = "said = plain(tests.communicate(timeout=PATIENCE)[1])"
+replace = "said = tests.communicate(timeout=PATIENCE)[1]"
+tests = ["test_check"]

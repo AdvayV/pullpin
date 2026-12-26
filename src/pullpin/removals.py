@@ -153,6 +153,8 @@ def write_openssl_config(algorithm: str, folder: Path) -> Path:
     if algorithm not in SIGNATURES:
         raise UnsupportedRemoval(f"can't remove {algorithm}; choose from {', '.join(SIGNATURES)}")
     kept = [name for family, names in SIGNATURES.items() if family != algorithm for name in names]
+    # OpenSSL 4.1 also offers these by itself. They belong to no family here, so they stay, whichever one goes.
+    kept += [f"?slhdsa_{how}_{size}" for how in ("sha2", "shake") for size in ("128s", "128f", "192s", "192f", "256s", "256f")] + ["?sm2sig_sm3"]
     # Before version 3.3, OpenSSL refuses a whole line because of one "?" or one name it doesn't know, and says nothing. The last line
     # that it can read counts: the first for 1.1.1 to 3.1, the second for 3.2, the third from 3.3 on. (It skips everything up to the dot.)
     known = [name.removeprefix("?") for name in kept if not name.startswith("?") or name.startswith("?rsa_pss_pss")]
