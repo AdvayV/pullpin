@@ -1,0 +1,63 @@
+# Every push is tested on Linux, on a throwaway machine that GitHub deletes afterwards.
+# It gets no keys and may only read this repository. Each action is pinned to one exact version.
+
+name: Tests on Linux
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Ubuntu ${{ matrix.ubuntu }}, Python ${{ matrix.python }}
+    runs-on: ubuntu-${{ matrix.ubuntu }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ubuntu: "26.04", python: "3.15" }
+          - { ubuntu: "24.04", python: "3.11" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "27"
+      - name: Programs that the drills test
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends apache2 apache2-utils redis-server openssh-server
+          pipx install uv==0.14.0
+          python -m venv .venv
+          .venv/bin/pip install -q cryptography==51.0.1
+          (cd edge && npm ci)
+      - name: Which versions
+        run: |
+          set +e
+          for each in "python --version" "node --version" "go version" "java --version" "uv --version" "cargo --version" "apache2 -v" "redis-server --version" "ssh -V" "openssl version" "curl --version" "wget --version" "git --version" "sqlite3 --version" "rsync --version" "ruby --version"; do
+            echo "$each: $($each 2>&1 | head -1)"
+          done
+          ls /usr/lib/postgresql
+      - name: All tests
+        run: python tools/check.py
