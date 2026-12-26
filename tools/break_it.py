@@ -8,6 +8,7 @@ everything, and prove nothing.
 
   python3 tools/break_it.py            all of them
   python3 tools/break_it.py tap atlas  only those whose name contains one of these words
+  python3 tools/break_it.py --part 2/4 the second quarter, to share the work between computers
 """
 
 import os
@@ -23,7 +24,7 @@ from tree import stop_tree
 
 ROOT = Path(__file__).parent.parent
 PATIENCE = 60  # seconds
-PARTS = ["src", "tests", "demo", "drills", "shared", "edge", "atlas", "docs", "pyproject.toml"]
+PARTS = ["src", "tests", "tools", "demo", "drills", "shared", "edge", "atlas", "docs", "pyproject.toml"]
 
 
 def attempt(breakage: dict) -> str:
@@ -55,7 +56,12 @@ def attempt(breakage: dict) -> str:
 
 def main(words: list[str]) -> int:
     breakages = tomllib.loads((ROOT / "tests" / "breakages.toml").read_text())["breakage"]
-    chosen = [b for b in breakages if not words or any(word in b["name"] for word in words)]
+    part, parts = 1, 1
+    if words[:1] == ["--part"]:
+        part, parts = map(int, words[1].split("/"))
+        words = words[2:]
+    chosen = [b for b in breakages if (not words or any(word in b["name"] for word in words)) and b.get("only", sys.platform) == sys.platform]
+    chosen = chosen[part - 1::parts]
     groups = {(b["file"].startswith("edge/"), *b["tests"]): {"file": b["file"], "tests": b["tests"]} for b in chosen}
     with ThreadPoolExecutor(4) as pool:
         healthy = dict(zip(groups, pool.map(attempt, groups.values())))

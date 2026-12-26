@@ -1,5 +1,8 @@
 # Every push is tested on Linux, on a throwaway machine that GitHub deletes afterwards.
 # It gets no keys and may only read this repository. Each action is pinned to one exact version.
+#
+# A test that can't run looks just like one that passed. So every exception is listed here with its
+# reason, and the run fails if anything else is left out, or if an exception is no longer needed.
 
 name: Tests on Linux
 
@@ -24,15 +27,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ubuntu: "26.04", python: "3.15" }
-          - { ubuntu: "24.04", python: "3.11" }
+          - ubuntu: "26.04" # the newest of everything
+            python: "3.15"
+            may-skip: |
+              wget was built without OpenSSL here
+              this version of wget has no post-quantum key exchange to lose
+          - ubuntu: "24.04" # OpenSSL 3.0, still in wide use, and the oldest Python that Pullpin supports
+            python: "3.11"
+            may-skip: |
+              our own server needs OpenSSL 3.5 for this
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ matrix.python }}
+          python-version: | # the first is only there to be told that it is too old
+            3.10
+            ${{ matrix.python }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
@@ -44,10 +56,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
-      - name: Programs that the drills test
+      - name: Install the programs that the drills test
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends apache2 apache2-utils redis-server openssh-server
+          if [ ! -d /usr/lib/postgresql/18 ]; then sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y; else sudo apt-get update -q; fi
+          sudo apt-get install -yq --no-install-recommends postgresql-18 apache2 apache2-utils redis-server openssh-server \
+            rsync sqlite3 ruby perl libio-socket-ssl-perl libnet-ssleay-perl
           pipx install uv==0.14.0
           python -m venv .venv
           .venv/bin/pip install -q cryptography==51.0.1
@@ -55,9 +68,16 @@ jobs:
       - name: Which versions
         run: |
           set +e
-          for each in "python --version" "node --version" "go version" "java --version" "uv --version" "cargo --version" "apache2 -v" "redis-server --version" "ssh -V" "openssl version" "curl --version" "wget --version" "git --version" "sqlite3 --version" "rsync --version" "ruby --version"; do
-            echo "$each: $($each 2>&1 | head -1)"
+          for each in "python --version" "python3.10 --version" "node --version" "npm --version" "go version" "java --version" "uv --version" "cargo --version" \
+            "/usr/lib/postgresql/18/bin/postgres --version" "apache2 -v" "redis-server --version" "ssh -V" "openssl version" "curl --version" "wget --version" \
+            "git --version" "sqlite3 --version" "rsync --version" "/usr/bin/ruby --version" "/usr/bin/perl --version"; do
+            echo "$each: $($each 2>&1 | grep . | head -1)"
           done
-          ls /usr/lib/postgresql
-      - name: All tests
-        run: python tools/check.py
+          python -c "import ssl; print('OpenSSL in Python:', ssl.OPENSSL_VERSION)"
+      - name: Run every test
+        env:
+          MAY_SKIP: ${{ matrix.may-skip }}
+        run: |
+          allowed=()
+          while IFS= read -r reason; do [ -z "$reason" ] || allowed+=(--may-skip "$reason"); done <<< "$MAY_SKIP"
+          python tools/check.py "${allowed[@]}"

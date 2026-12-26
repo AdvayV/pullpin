@@ -152,6 +152,9 @@ def write_openssl_config(algorithm: str, folder: Path) -> Path:
     if algorithm not in SIGNATURES:
         raise UnsupportedRemoval(f"can't remove {algorithm}; choose from {', '.join(SIGNATURES)}")
     kept = [name for family, names in SIGNATURES.items() if family != algorithm for name in names]
+    # Before version 3.3, OpenSSL refuses a whole line because of one "?", and says nothing. So the first line has only names that
+    # every version knows. A newer OpenSSL then takes the second line instead. (It skips everything up to the dot.)
+    known = [name.removeprefix("?") for name in kept if not name.startswith("?") or name.startswith("?rsa_pss_pss")]
     path = folder / f"without-{algorithm}.cnf"
-    path.write_text(OPENSSL_CONFIG.format(line="SignatureAlgorithms = " + ":".join(kept)))
+    path.write_text(OPENSSL_CONFIG.format(line=f"1.SignatureAlgorithms = {':'.join(known)}\n2.SignatureAlgorithms = {':'.join(kept)}"))
     return path

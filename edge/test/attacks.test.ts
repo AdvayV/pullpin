@@ -558,11 +558,11 @@ test("asking again and again doesn't keep an approval alive", async () => {
 }, 30_000);
 
 test("a new approval starts a new delay, so a person has time to stop it", async () => {
-  const one = await start(both, undefined, { minutes: 0.001 });
+  const one = await start(both, undefined, { minutes: 0.02 }); // 1.2 seconds, and once the delay on top
   await one.call("refund", { amount: 5 });
   await approve(one, "refund");
   expect(said(await one.call("refund", { amount: 5 }))).toContain("must wait");
-  await wait(0.8); // the approval has run out, and the wait is over
+  await wait(2); // the approval has run out, and the wait is over
   await one.call("refund", { amount: 5 });
   await approve(one, "refund");
   expect(said(await one.call("refund", { amount: 5 }))).toContain("must wait");

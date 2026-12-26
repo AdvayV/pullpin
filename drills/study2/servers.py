@@ -141,7 +141,9 @@ PidFile {world}/httpd.pid
 ErrorLog /dev/stderr
 Mutex file:{world} default
 LoadModule mpm_prefork_module {modules}/mod_mpm_prefork.so
-LoadModule unixd_module {modules}/mod_unixd.so
+<IfModule !mod_unixd.c>
+    LoadModule unixd_module {modules}/mod_unixd.so
+</IfModule>
 LoadModule authz_core_module {modules}/mod_authz_core.so
 IncludeOptional {world}/mods-enabled/*.load
 DocumentRoot {world}/site

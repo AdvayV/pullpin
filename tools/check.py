@@ -3,8 +3,10 @@
   python3 tools/check.py            everything
   python3 tools/check.py judge tap  only these files
   python3 tools/check.py --no-skips fail if any test was left out, for example because a program isn't installed
+  python3 tools/check.py --may-skip "no old Python"   the same, except for this one, which must then really be left out
 """
 
+import argparse
 import os
 import re
 import subprocess
@@ -14,7 +16,6 @@ from pathlib import Path
 
 from tree import stop_tree
 
-NO_SKIPS = "--no-skips"
 GATEWAY = "edge"  # the TypeScript gateway in edge/, if its packages are installed
 PATIENCE = 180  # seconds for one file, on a busy computer
 ROOT = Path(__file__).parent.parent
@@ -53,8 +54,12 @@ def run(name: str) -> tuple[str, int, str]:
 
 
 def main(words: list[str]) -> int:
-    strict = NO_SKIPS in words
-    words = [word for word in words if word != NO_SKIPS]
+    parser = argparse.ArgumentParser(allow_abbrev=False, description="Run every test file at the same time.")
+    parser.add_argument("words", nargs="*", metavar="file", help="only these, such as judge for tests/test_judge.py")
+    parser.add_argument("--no-skips", action="store_true", help="fail if any test was left out")
+    parser.add_argument("--may-skip", action="append", default=[], metavar="reason", help="allow this one, and fail if it wasn't left out")
+    asked = parser.parse_args(words)
+    words, strict = asked.words, asked.no_skips or asked.may_skip
     names = [*sorted(path.stem for path in (ROOT / "tests").glob("test_*.py")), GATEWAY]
     if unknown := set(words) - {name.removeprefix("test_") for name in names}:
         print(f"no such test file: {', '.join(sorted(unknown))}")
@@ -68,7 +73,7 @@ def main(words: list[str]) -> int:
         results = list(pool.map(run, chosen))
     total = 0
     for name, code, output in results:
-        summary = output.strip().splitlines()[-1] if output.strip() else "no output"
+        summary = next((line for line in reversed(output.splitlines()) if line.startswith(("OK", "FAILED"))), "no result")
         count = next((int(line.split()[1]) for line in output.splitlines() if line.startswith("Ran ")), 0)
         total += count
         left_out += skips(name, output)
@@ -79,7 +84,15 @@ def main(words: list[str]) -> int:
     if left_out:
         print("\nLeft out:", *left_out, sep="\n  ")
     print(f"\n{total} tests, {'all passed' if chosen and not failed else f'{failed} files failed'}{f', {len(left_out)} left out' if left_out else ''}")
-    return 1 if failed or not chosen or (strict and left_out) else 0
+    if not strict:
+        return 1 if failed or not chosen else 0
+    surprises = [test for test in left_out if not any(reason in test for reason in asked.may_skip)]
+    idle = [reason for reason in asked.may_skip if not any(reason in test for test in left_out)]
+    if surprises:
+        print("\nNobody announced that these would be left out:", *surprises, sep="\n  ")
+    if idle:
+        print("\nThese were announced, but nothing was left out for that reason:", *idle, sep="\n  ")
+    return 1 if failed or not chosen or surprises or idle else 0
 
 
 if __name__ == "__main__":

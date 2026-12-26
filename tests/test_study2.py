@@ -1,7 +1,6 @@
 """The second study's 32 cases (docs/STUDY2.md). If one changes, the report is out of date."""
 
 import re
-import shutil
 import unittest
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -9,22 +8,20 @@ from pathlib import Path
 
 from pullpin.drill import load_drill, run_drill
 from pullpin.model import Verdict
+from programs import apache, at, client, missing, postgres, wget_with_openssl
 
 ROOT = Path(__file__).parent.parent
 DOCUMENT = (ROOT / "docs" / "STUDY2.md").read_text()
 SORTED = dict(re.findall(r"^\| (\d+[ab]?) \| .* \| (optional|demanded) \| [^|]+ \|$", DOCUMENT.partition("## Results")[0], re.M))
 PUBLISHED = {number: verdict for number, verdict in re.findall(r"^\| (\d+[ab]?) \| [^|]+ \| (?:optional|demanded) \| `([A-Z ]+)` \|", DOCUMENT, re.M)}
 CASES = {path.stem.partition("-")[0].lstrip("0"): path for path in (ROOT / "drills" / "study2").glob("*.toml")}
-NEEDS = {"uv": "uv", "cargo": "cargo", "go": "go", "node": "node", "npm": "npm", "apache": "httpd", "redis": "redis-server", "wget": "wget"}
+NEEDS = {"postgres": postgres, "java": lambda: client("java"), "apache": apache, "openssl": wget_with_openssl, "redis": lambda: missing("redis-server"),
+         "sshd": lambda: at("/usr/sbin/sshd")}
 
 
-def can_run(path):
+def why_not(path):
     program = path.stem.partition("-")[2]
-    if program == "postgres":
-        return any(Path(p).exists() for p in ("/opt/homebrew/opt/postgresql@18/bin", "/usr/local/opt/postgresql@18/bin", "/usr/lib/postgresql/18/bin"))
-    if program == "java":
-        return any(Path(p).exists() for p in ("/opt/homebrew/opt/openjdk/bin", "/usr/local/opt/openjdk/bin"))
-    return shutil.which(NEEDS.get(program, "git")) is not None
+    return NEEDS.get(program, lambda: missing(program))()
 
 
 class SecondStudyTest(unittest.TestCase):
@@ -44,13 +41,13 @@ class SecondStudyTest(unittest.TestCase):
 
     def check(self, group):
         chosen = [number for number in sorted(CASES) if int(re.match(r"\d+", number).group()) in group]
-        numbers = [number for number in chosen if can_run(CASES[number])]
+        numbers = [number for number in chosen if not why_not(CASES[number])]
         with ThreadPoolExecutor(3) as pool:
             found = dict(zip(numbers, pool.map(lambda number: run_drill(load_drill(CASES[number]), jobs=2), numbers)))
         for number in chosen:
             with self.subTest(CASES[number].stem):
                 if number not in found:
-                    self.skipTest("this program isn't installed")
+                    self.skipTest(why_not(CASES[number]))
                 [row] = found[number]
                 expected = Verdict.FAILS_OPEN if number == "4c" else Verdict(PUBLISHED[number])  # an extra case, not counted
                 self.assertEqual(row.finding.verdict, expected, row.finding.reason)

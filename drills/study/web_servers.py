@@ -69,7 +69,7 @@ def serve(kind):
         command = ["node", "-e", NODE, str(port)] if kind == "node" else [sys.executable, "-c", PYTHON, str(port)]
     else:
         names = ["mpm_prefork", "unixd", "authz_core", "authz_host"] + ["ssl"] * (kind == "tls")
-        modules = "\n".join(f"LoadModule {name}_module {MODULES}/mod_{name}.so" for name in names)
+        modules = "\n".join(f"<IfModule !mod_{name}.c>\nLoadModule {name}_module {MODULES}/mod_{name}.so\n</IfModule>" for name in names)  # Ubuntu has some built in
         rest = TLS.format(world=WORLD) if kind == "tls" else f"Include {WORLD}/rules.conf"
         (WORLD / "httpd.conf").write_text(APACHE.format(world=WORLD, port=port, modules=modules, rest=rest))
         command = [HTTPD, "-f", WORLD / "httpd.conf", "-D", "FOREGROUND"]

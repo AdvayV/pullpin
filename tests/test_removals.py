@@ -1,10 +1,29 @@
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from pullpin.removals import Removal, UnsupportedRemoval, build_removal
 
+HANDSHAKE = """
+import ssl, sys
+certificate, key = sys.argv[1:]
+server_side, client_side = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER), ssl.create_default_context(cafile=certificate)
+server_side.load_cert_chain(certificate, key)
+there, back = ssl.MemoryBIO(), ssl.MemoryBIO()
+waiting = [client_side.wrap_bio(back, there, server_hostname="localhost"), server_side.wrap_bio(there, back, server_side=True)]
+for side in waiting * 5:
+    try:
+        side.do_handshake()
+    except ssl.SSLWantReadError:
+        pass
+    except ssl.SSLError as refused:
+        sys.exit(3 if refused.reason in ("NO_SUITABLE_SIGNATURE_ALGORITHM", "NO_SHARED_CIPHER") else f"not about the signature: {refused}")
+print("connected")
+"""
 
 class SecretRemovalTest(unittest.TestCase):
     def test_takes_the_variable_away_and_leaves_the_rest(self):
@@ -26,7 +45,7 @@ class AlgorithmRemovalTest(unittest.TestCase):
 
     def allowed(self, removal):
         config = Path(removal.apply({})["OPENSSL_CONF"]).read_text()
-        return next(line for line in config.splitlines() if line.startswith("SignatureAlgorithms"))
+        return "\n".join(line for line in config.splitlines() if "SignatureAlgorithms" in line)
 
     def test_removing_rsa_keeps_elliptic_curves(self):
         line = self.allowed(self.build("RSA"))
@@ -44,6 +63,47 @@ class AlgorithmRemovalTest(unittest.TestCase):
     def test_unknown_algorithm_is_refused(self):
         with self.assertRaises(UnsupportedRemoval):
             self.build("ROT13")
+
+
+class RealHandshakeTest(unittest.TestCase):
+    """Names in a settings file prove nothing: one that OpenSSL can't read makes it ignore the line, without a word."""
+
+    KEYS = {"RSA": ["rsa:2048"], "ECDSA": ["ec", "-pkeyopt", "ec_paramgen_curve:P-256"], "EdDSA": ["ed25519"]}
+
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory(prefix="pullpin-test-")
+        cls.addClassCleanup(folder.cleanup)
+        cls.folder = Path(folder.name)
+        for name, how in cls.KEYS.items():
+            subprocess.run(["openssl", "req", "-x509", "-newkey", *how, "-nodes", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+                            "-keyout", cls.folder / f"{name}.key", "-out", cls.folder / f"{name}.pem"], check=True, capture_output=True)
+
+    def connects(self, name, env):
+        command = [sys.executable, "-c", HANDSHAKE, self.folder / f"{name}.pem", self.folder / f"{name}.key"]
+        ran = subprocess.run(command, env=os.environ | env, capture_output=True, text=True)
+        self.assertIn(ran.returncode, (0, 3), ran.stderr)
+        return ran.returncode == 0
+
+    def check_each_family(self, change=lambda settings: settings):
+        for gone in self.KEYS:
+            env = build_removal({"name": "x", "kind": "tls-signature", "algorithm": gone}, self.folder).apply({})
+            settings = Path(env["OPENSSL_CONF"])
+            settings.write_text(change(settings.read_text()))
+            for name in self.KEYS:
+                with self.subTest(f"{name} certificate without {gone}"):
+                    self.assertEqual(self.connects(name, env), name != gone)
+
+    def test_everything_connects_before_anything_is_removed(self):
+        for name in self.KEYS:
+            self.assertTrue(self.connects(name, {"OPENSSL_CONF": os.devnull}), name)
+
+    def test_exactly_the_chosen_family_stops_working(self):
+        self.check_each_family()
+
+    def test_also_with_an_openssl_that_refuses_the_question_mark(self):
+        """Before version 3.3 it did, as in Ubuntu 24.04. A name that no version knows makes a new OpenSSL behave like that."""
+        self.check_each_family(lambda settings: settings.replace("?", "unheard-of-"))
 
 
 class FileRemovalTest(unittest.TestCase):
@@ -157,7 +217,7 @@ class PostQuantumTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             for gone in families:
                 env = build_removal({"name": "x", "kind": "tls-signature", "algorithm": gone}, Path(folder)).apply({})
-                line = next(line for line in Path(env["OPENSSL_CONF"]).read_text().splitlines() if line.startswith("SignatureAlgorithms"))
+                line = Path(env["OPENSSL_CONF"]).read_text()
                 (self.assertNotIn if gone == "ECDSA" else self.assertIn)(brainpool, line, f"without {gone}")
                 for family, name in families.items():
                     (self.assertNotIn if family == gone else self.assertIn)(name, line, f"without {gone}")

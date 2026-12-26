@@ -61,6 +61,16 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
         with self.assertRaisesRegex(DrillError, "no openssl"):
             run_drill(load_drill(path))
 
+    def test_a_seal_that_the_system_forbids_stops_the_drill(self):
+        """Ubuntu may forbid it. Every sealed program would then look broken, for a reason that has nothing to do with it."""
+        sealed = DRILL.replace('name = "does not"\n', 'name = "does not"\nsealed = true\n')
+        self.assertEqual(self.verdicts(sealed)["does not"], Verdict.SURVIVES)
+        for broken, why in ((["sh", "-c", "echo not permitted >&2; exit 1"], "not permitted"), (["no-such-program"], "no-such-program")):
+            with self.subTest(why), mock.patch("pullpin.runner.sealed", lambda command: broken):
+                with self.assertRaisesRegex(DrillError, f"sealed.*{why}"):
+                    run_drill(load_drill(self.write(sealed)))
+                self.assertEqual(self.verdicts(DRILL)["does not"], Verdict.SURVIVES, "a drill without a seal doesn't need one")
+
     def test_a_drill_file_can_ask_what_if(self):
         asks = """what_if = [["{python}", "-c", "import os, sys; sys.exit(0 if 'KEY' in os.environ else 3)"]]\n\n[[removal]]"""
         self.assertEqual(self.verdicts(DRILL.replace("[[removal]]", asks))["does not"], Verdict.FAILS_OPEN)
@@ -177,20 +187,22 @@ run = ["{python}", "-c", "import os; open(os.environ['PULLPIN_SHARED'] + '/made'
                 self.fail("it was left running")
 
     def test_ctrl_c_while_a_program_of_the_system_is_just_starting(self):
-        """macOS hides what its own programs carry, so one that nobody holds can't be found again."""
+        """A program that carries nothing of ours can't be found again if nobody holds it. (macOS hides what its own programs carry.)"""
+        system = ["/usr/bin/env", "-i", "/bin/sleep", "31"]
         started = []
 
         class Interrupted(subprocess.Popen):
             def __init__(self, command, **how):
                 super().__init__(command, **how)
-                if command == ["/bin/sleep", "31"]:
+                if command == system:
                     started.append(self)
+                    time.sleep(0.1)  # until it is the bare program
                     os.kill(os.getpid(), signal.SIGINT)  # a real one, before the caller holds this program
                     time.sleep(0.1)
 
         for number in range(3):
             with mock.patch("pullpin.runner.subprocess.Popen", Interrupted), self.assertRaises(KeyboardInterrupt):
-                run_drill(load_drill(self.write(f'setup = ["/bin/sleep", "31"]\n{DRILL}')))
+                run_drill(load_drill(self.write(f"setup = {json.dumps(system)}\n{DRILL}")))
             program = started.pop()
             try:
                 self.assertIsNotNone(program.poll(), "it was left running")

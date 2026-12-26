@@ -1,18 +1,21 @@
 """The study's cases (docs/STUDY.md). If one changes, the report is out of date."""
 
 import re
-import shutil
+import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from pullpin.drill import load_drill, run_drill
 from pullpin.model import Verdict as V
+from programs import apache, at, client, missing, postgres, quantum_safe_server
 
 STUDY = Path(__file__).parent.parent / "drills" / "study"
-POSTGRES = any(Path(p).exists() for p in ("/opt/homebrew/opt/postgresql@18/bin", "/usr/local/opt/postgresql@18/bin", "/usr/lib/postgresql/18/bin"))
-NEEDS = {"uv": shutil.which("uv"), "redis-cli": shutil.which("redis-server"), "psql": POSTGRES, "pg_dump": POSTGRES,
-         "apache": shutil.which("httpd"), "apache-tls": shutil.which("httpd"), "sshd": Path("/usr/sbin/sshd").exists()}
+SSHD = at("/usr/sbin/sshd")
+NEEDS = {"uv": missing("uv"), "redis-cli": missing("redis-server"), "psql": postgres(), "pg_dump": postgres(), "apache": apache(), "apache-tls": apache(),
+         "sshd": SSHD, "sftp": SSHD, "git": SSHD, "rsync": SSHD or missing("rsync"), "ruby": at("/usr/bin/ruby"), "perl": at("/usr/bin/perl"),
+         "node": client("node"), "sqlite3": missing("sqlite3"), "s_client": missing("openssl")}
+QUANTUM_SAFE = ("05-uv", "07-pip")
 EXPECTED = {
     "01b-psql": [V.FAILS_OPEN], "02-pg_dump": [V.FAILS_OPEN], "03-pg_dump": [V.BREAKS], "03b-pg_dump": [V.FAILS_OPEN],
     "04-uv": [V.BREAKS], "05-uv": [V.UNPROVEN], "06-pip": [V.BREAKS], "07-pip": [V.FAILS_OPEN], "08-ruby": [V.UNKNOWN],
@@ -20,6 +23,14 @@ EXPECTED = {
     "13-git": [V.SURVIVES], "14-rsync": [V.SURVIVES], "15-sshd": [V.BREAKS], "16-apache": [V.BREAKS], "17-apache-tls": [V.BREAKS],
     "18-sqlite3": [V.BREAKS, V.FAILS_SILENTLY], "19-node": [V.FAILS_OPEN], "20-python": [V.BREAKS],
 }
+# The study was made on macOS, and its table stays as it is. Apple's Ruby ignores SSL_CERT_FILE, so there it never worked. Ubuntu's follows it.
+HERE = EXPECTED | ({} if sys.platform == "darwin" else {"08-ruby": [V.BREAKS]})
+# "Unknown" needs its own reason, or any accident would do.
+REASONS = {"08-ruby": "verif", "11-s_client": "accepted a server with an untrusted certificate"}
+
+
+def why_not(name):
+    return NEEDS.get(name.partition("-")[2]) or (quantum_safe_server() if name in QUANTUM_SAFE else None)
 
 
 class StudyTest(unittest.TestCase):
@@ -40,13 +51,15 @@ class StudyTest(unittest.TestCase):
         self.assertEqual(row.finding.verdict, V.BREAKS, row.finding.reason)
 
     def test_verdicts(self):
-        cases = [name for name in EXPECTED if NEEDS.get(name.partition("-")[2], True)]
+        cases = [name for name in EXPECTED if not why_not(name)]
         with ThreadPoolExecutor(4) as pool:
             found = dict(zip(cases, pool.map(lambda name: run_drill(load_drill(STUDY / f"{name}.toml"), jobs=2), cases)))
         for name in EXPECTED:
             with self.subTest(name):
                 if name not in found:
-                    self.skipTest("this program isn't installed")
+                    self.skipTest(why_not(name))
                 rows = sorted(found[name], key=lambda row: row.task)
-                self.assertEqual([row.finding.verdict for row in rows], EXPECTED[name], [row.finding.reason for row in rows])
+                self.assertEqual([row.finding.verdict for row in rows], HERE[name], [row.finding.reason for row in rows])
+                for row in rows if name in REASONS else ():
+                    self.assertIn(REASONS[name], row.finding.reason)
                 self.assertTrue(all(row.finding.hits == row.finding.runs for row in rows), "the rounds disagreed")

@@ -2,6 +2,7 @@ import copy
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from hashlib import sha256
@@ -85,9 +86,12 @@ class ReceiptTest(unittest.TestCase):
         receipt = self.receipt(RECORDS)
         with self.assertRaisesRegex(CannotTell, "key"):
             check_receipt(RECORDS, receipt, self.folder / "no-such-key.pem")
-        if "LibreSSL" in subprocess.run(["/usr/bin/openssl", "version"], capture_output=True, text=True).stdout:
-            with mock.patch.dict(os.environ, {"PATH": "/usr/bin"}), self.assertRaisesRegex(CannotTell, "OpenSSL 3"):
-                self.check(RECORDS, receipt)
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "openssl").write_text('#!/bin/sh\n[ "$1" = version ] && echo "LibreSSL 3.3.6" && exit\necho "unknown option" >&2; exit 1\n')
+            (Path(folder) / "openssl").chmod(0o755)
+            for place in [folder, *(["/usr/bin"] if sys.platform == "darwin" else [])]:  # a pretend one everywhere, and the real one where it exists
+                with self.subTest(place), mock.patch.dict(os.environ, {"PATH": place}), self.assertRaisesRegex(CannotTell, "OpenSSL 3.*LibreSSL"):
+                    self.check(RECORDS, receipt)
 
     def test_a_forged_receipt_is_noticed(self):
         receipt = self.receipt(RECORDS)

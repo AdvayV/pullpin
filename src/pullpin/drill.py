@@ -12,7 +12,7 @@ from pullpin.judge import judge, judge_random
 from pullpin.model import Finding, Verdict
 from pullpin.removals import Removal, UnsupportedRemoval, build_removal
 from pullpin.report import Row
-from pullpin.runner import Runner, Service, Task, nothing_left_behind
+from pullpin.runner import Runner, Service, Task, nothing_left_behind, why_no_seal
 
 
 class DrillError(Exception):
@@ -181,6 +181,8 @@ def read_task(fields: dict) -> Task:
 
 def run_drill(drill: Drill, jobs: int | None = None) -> list[Row]:
     jobs = jobs or min(6, os.cpu_count() or 1)
+    if any(task.sealed for task in drill.tasks) and (why := why_no_seal()):
+        raise DrillError(f"a task is sealed, but this computer doesn't let us take the network away from a program: {why}")
     with tempfile.TemporaryDirectory(prefix="pullpin-shared-") as folder, nothing_left_behind(folder), ThreadPoolExecutor(jobs) as pool:
         shared = Path(folder)
         runner = Runner(drill.folder, shared, drill.services, drill.timeout, environment(drill), drill.prepare)

@@ -71,7 +71,7 @@ def serve():
     with socket.create_server(("127.0.0.1", 0)) as probe:
         port = probe.getsockname()[1]
     names = ["mpm_prefork", "unixd", "authn_core", "authn_file", "authz_core", "authz_user", "authz_groupfile", "auth_basic"]
-    modules = "\n".join(f"LoadModule {name}_module {MODULES}/mod_{name}.so" for name in names)
+    modules = "\n".join(f"<IfModule !mod_{name}.c>\nLoadModule {name}_module {MODULES}/mod_{name}.so\n</IfModule>" for name in names)  # Ubuntu has some built in
     login = LOGIN.format(world=WORLD).replace("\n", "\n    ")
     (WORLD / "httpd.conf").write_text(CONFIG.format(world=WORLD, port=port, modules=modules, login=login))
     server = subprocess.Popen([HTTPD, "-f", WORLD / "httpd.conf", "-D", "FOREGROUND"])

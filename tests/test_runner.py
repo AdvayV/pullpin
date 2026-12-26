@@ -1,4 +1,6 @@
+import contextlib
 import os
+import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +17,15 @@ def py(code):
 
 def without(variable, **extra):
     return build_removal({"name": variable, "kind": "secret", "variable": variable, **extra}, Path("/unused"))
+
+
+@contextlib.contextmanager
+def outside():
+    """A server outside any seal, and a program that tries to reach it."""
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        yield py("import socket, sys\n"
+                 f"try: socket.create_connection(('127.0.0.1', {listener.getsockname()[1]}), timeout=2)\n"
+                 "except OSError: print(\"couldn't reach it\"); sys.exit(3)")
 
 
 class RunnerTest(unittest.TestCase):
@@ -190,8 +201,9 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(seen.note, "a guard gave no answer")
 
     def test_a_what_if_for_a_sealed_task_is_sealed_too(self):
-        reach = py("import socket; socket.create_server(('127.0.0.1', 0))")
-        self.assertIsNone(self.runner().observe(Task("t", run=OK, check=OK, sealed=True, what_if=[reach])).protected)
+        with outside() as reach:
+            self.assertIs(self.runner().observe(Task("t", run=OK, check=OK, what_if=[reach])).protected, True)
+            self.assertIs(self.runner().observe(Task("t", run=OK, check=OK, sealed=True, what_if=[reach])).protected, False)
 
     def test_a_removal_reaches_the_task_but_never_the_check_or_guards(self):
         needs_key = py("import os; os.environ['KEY']")
@@ -232,10 +244,10 @@ class RunnerTest(unittest.TestCase):
         self.assertTrue((self.shared / "child").exists())
 
     def test_a_program_of_the_system_that_refuses_to_leave_is_forced_out(self):
-        """macOS hides the environment of its own programs, so this one can't be found by the world it carries."""
-        script = 'trap "" TERM; echo $$ > "$PULLPIN_WORLD/up.tmp"; cp "$PULLPIN_WORLD/up.tmp" "$0"; mv "$PULLPIN_WORLD/up.tmp" "$PULLPIN_WORLD/up"; n=0; while [ $n -lt 100 ]; do sleep 0.2; n=$((n+1)); done'  # it ends by itself, in case the test fails
+        """This one carries nothing of ours, so it can't be found by that. (macOS hides what its own programs carry.)"""
+        script = 'trap "" TERM; echo $$ > "$w/up.tmp"; cp "$w/up.tmp" "$0"; mv "$w/up.tmp" "$w/up"; n=0; while [ $n -lt 100 ]; do sleep 0.2; n=$((n+1)); done'  # it ends by itself, in case the test fails
         left = self.shared / "pid"
-        runner = self.runner([Service("stubborn", ["/bin/sh", "-c", script, str(left)], "up")])
+        runner = self.runner([Service("stubborn", ["/bin/sh", "-c", 'exec /usr/bin/env -i PATH=/usr/bin:/bin "w=$PULLPIN_WORLD" /bin/sh -c "$1" "$0"', str(left), script], "up")])
         runner.patience = 0.3
         runner.observe(Task("t", run=OK, check=OK))
         with self.assertRaises(ProcessLookupError):
@@ -318,9 +330,11 @@ class RunnerTest(unittest.TestCase):
         self.assertTrue(self.runner().observe(Task("t", run=OK, check=OK)).sure)
 
     def test_a_sealed_task_cannot_reach_the_network(self):
-        reach = py("import socket; socket.create_server(('127.0.0.1', 0))")
-        self.assertTrue(self.runner().observe(Task("t", run=reach, check=OK)).claimed)
-        self.assertFalse(self.runner().observe(Task("t", run=reach, check=OK, sealed=True)).claimed)
+        with outside() as reach:
+            self.assertTrue(self.runner().observe(Task("t", run=reach, check=OK)).claimed)
+            seen = self.runner().observe(Task("t", run=reach, check=OK, sealed=True))
+        self.assertFalse(seen.claimed)
+        self.assertEqual(seen.note, "couldn't reach it", "it must fail because of the seal, not because of something else")
 
 
     def test_counts_how_often_each_tool_was_used(self):

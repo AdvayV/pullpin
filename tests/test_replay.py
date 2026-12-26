@@ -84,6 +84,7 @@ class SealedTest(unittest.TestCase):
     ESCAPES = {
         "a website": "socket.create_connection(('127.0.0.1', PORT), timeout=2)",
         "a message without a connection": "socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b'x', ('127.0.0.1', PORT))",
+        "a message to a name": "socket.create_connection(('localhost', PORT), timeout=2)",
         "a child program": "subprocess.run([sys.executable, '-c', \"import socket; socket.create_connection(('127.0.0.1', PORT), timeout=2)\"], check=True, stderr=-3)",
     }
 
@@ -91,6 +92,7 @@ class SealedTest(unittest.TestCase):
         import socket
 
         from pullpin.runner import sealed
+        self.assertEqual(subprocess.run(sealed([sys.executable, "-c", "import socket, subprocess, sys"])).returncode, 0, "without this, the seal itself may be what fails")
         with socket.create_server(("127.0.0.1", 0)) as listener:
             port = str(listener.getsockname()[1])
             for name, code in self.ESCAPES.items():
@@ -102,3 +104,22 @@ class SealedTest(unittest.TestCase):
     def test_a_sealed_program_can_still_work(self):
         from pullpin.runner import sealed
         self.assertEqual(subprocess.run(sealed([sys.executable, "-c", "print(1 + 1)"]), capture_output=True, text=True).stdout, "2\n")
+
+    def test_a_sealed_program_is_still_the_same_user(self):
+        """Linux would otherwise run it as "nobody", and it might fail for that reason alone."""
+        from pullpin.runner import sealed
+        who = subprocess.run(sealed([sys.executable, "-c", "import os; print(os.getuid(), os.getgid())"]), capture_output=True, text=True)
+        self.assertEqual(who.stdout, f"{os.getuid()} {os.getgid()}\n", who.stderr)
+
+    def test_a_socket_file_is_closed_on_macos_but_not_on_linux(self):
+        """A known limit, written down in docs/learn/14-replay.md. If this fails on Linux, the limit is gone: say so there."""
+        import socket
+
+        from pullpin.runner import sealed
+        with tempfile.TemporaryDirectory(prefix="pullpin-") as folder, socket.socket(socket.AF_UNIX) as listener:
+            listener.bind(f"{folder}/s")
+            listener.listen()
+            command = [sys.executable, "-c", f"import socket; socket.socket(socket.AF_UNIX).connect('{folder}/s')"]
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0, "it works when open")
+            reached = subprocess.run(sealed(command), capture_output=True).returncode == 0
+            self.assertEqual(reached, sys.platform != "darwin")

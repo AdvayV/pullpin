@@ -34,8 +34,11 @@ class CheckTest(unittest.TestCase):
             for name, text in files.items():
                 (Path(folder) / "tests" / f"test_{name}.py").write_text(text)
             said = io.StringIO()
-            with mock.patch.object(check, "ROOT", Path(folder)), contextlib.redirect_stdout(said):
-                return check.main(list(words)), said.getvalue()
+            with mock.patch.object(check, "ROOT", Path(folder)), contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                try:
+                    return check.main(list(words)), said.getvalue()
+                except SystemExit as refused:
+                    return refused.code, said.getvalue()
 
     def test_every_skipped_test_is_named_with_its_reason(self):
         code, said = self.check(some=SKIPS)
@@ -57,6 +60,22 @@ class CheckTest(unittest.TestCase):
     def test_when_nothing_may_be_skipped_the_gateway_may_not_be_missing(self):
         code, said = self.check("--no-skips", some=FINE)
         self.assertEqual(code, 1, said)
+
+    def test_only_the_skips_that_were_announced_are_allowed(self):
+        known = ["--may-skip", "Redis isn't installed", "--may-skip", "no Java here", "--may-skip", "this program isn't installed"]
+        code, said = self.check(*known, "some", some=SKIPS)
+        self.assertEqual(code, 0, said)
+        code, said = self.check(*known[2:], "some", some=SKIPS)
+        self.assertEqual(code, 1, "Redis was skipped, and nobody had announced that")
+        code, said = self.check(*known, "--may-skip", "no Ruby", "some", some=SKIPS)
+        self.assertEqual(code, 1, "an exception that nothing needs any more would hide the next problem")
+        self.assertIn("no Ruby", said)
+
+    def test_a_warning_after_the_result_doesnt_hide_it(self):
+        late = FINE + "import atexit, sys\natexit.register(lambda: print('a late warning', file=sys.stderr))\n"
+        code, said = self.check("some", some=late)
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("a late warning", said)
 
     def test_a_failure_is_still_a_failure(self):
         code, said = self.check("some", some=FINE.replace("pass", "self.fail('on purpose')"))

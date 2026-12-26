@@ -277,12 +277,22 @@ class Runner:
 
 
 def sealed(command: list[str]) -> list[str]:
-    """The same command, but the system itself refuses it any network."""
+    """The same command, but the system itself refuses it any network. Known limit: on Linux it can still reach
+    a program on this computer that listens on a socket file."""
     if sys.platform == "darwin":
         return ["sandbox-exec", "-p", "(version 1)(allow default)(deny network*)", *command]
     if shutil.which("unshare"):
-        return ["unshare", "--user", "--net", *command]
-    raise RuntimeError("this system has no known way to run a program without network")
+        return ["unshare", "--user", "--map-current-user", "--net", *command]
+    raise OSError("there is no known way to do it here")
+
+
+def why_no_seal() -> str | None:
+    """Some systems forbid it. Then every sealed program would seem to fail, so we find out first."""
+    try:
+        tried = subprocess.run(sealed(["true"]), stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace")
+    except OSError as problem:
+        return str(problem)
+    return None if tried.returncode == 0 else last_line(tried.stderr) or "it gave no reason"
 
 
 def stop(process: subprocess.Popen, patience: float) -> None:

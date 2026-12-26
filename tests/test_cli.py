@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -153,7 +154,7 @@ variable = "KEY"
 class StoppedEarlyTest(unittest.TestCase):
     SLOW = "import os, pathlib, sys, time; pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)"
 
-    SYSTEM = """["/bin/sh", "-c", "echo $$ > '{started}.tmp'; mv '{started}.tmp' '{started}'; exec /bin/sleep 30"]"""
+    SYSTEM = """["/bin/sh", "-c", "echo $$ > '{started}.tmp'; mv '{started}.tmp' '{started}'; exec /usr/bin/env -i /bin/sleep 30"]"""
 
     def stop(self, drill, number=signal.SIGTERM, before=None):
         with tempfile.TemporaryDirectory() as folder:
@@ -184,7 +185,7 @@ class StoppedEarlyTest(unittest.TestCase):
             return ended, alive
 
     def test_during_the_setup_or_a_proof(self):
-        # The last one is a program of the system. macOS hides its environment, so it can't be found by what it carries.
+        # SYSTEM is a program that carries nothing of ours, so it can't be found by that.
         for extra in ("setup = SLOW\n" + DRILL, "setup = SYSTEM\n" + DRILL, DRILL.replace('kind = "secret"\nvariable = "KEY"', 'kind = "post-quantum"\nproof = SLOW\nproves = ["does not"]')):
             with self.subTest(extra[:12]):
                 self.assertEqual(self.stop(extra), (True, False))
@@ -199,9 +200,10 @@ class StoppedEarlyTest(unittest.TestCase):
 class OldPythonTest(unittest.TestCase):
     def test_an_old_python_is_told_what_it_needs(self):
         """macOS still comes with Python 3.9. A stack trace would be an unfriendly first impression."""
-        old = "/usr/bin/python3"
-        found = subprocess.run([old, "-c", "import sys; print(sys.version_info >= (3, 11))"], capture_output=True, text=True) if Path(old).exists() else None
-        if found is None or found.stdout.strip() != "False":
+        def is_old(python):
+            return python and subprocess.run([python, "-c", "import sys; print(sys.version_info < (3, 11))"], capture_output=True, text=True).stdout.strip() == "True"
+        old = next(filter(is_old, map(shutil.which, ["/usr/bin/python3", "python3.10", "python3.9"])), None)
+        if not old:
             self.skipTest("no old Python here")
         ran = subprocess.run([old, "-m", "pullpin", "atlas"], cwd=ROOT, env=os.environ | {"PYTHONPATH": "src"}, capture_output=True, text=True)
         self.assertEqual(ran.returncode, 1)

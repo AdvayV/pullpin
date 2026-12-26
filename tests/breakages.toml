@@ -516,7 +516,73 @@ name = "runner: the seal leaks"
 file = "src/pullpin/runner.py"
 find = "(deny network*)"
 replace = "(deny network-bind)"
+only = "darwin"
 tests = ["test_replay"]
+
+[[breakage]]
+name = "runner: the seal leaks on Linux"
+file = "src/pullpin/runner.py"
+find = "\"--map-current-user\", \"--net\", *command"
+replace = "\"--map-current-user\", *command"
+only = "linux"
+tests = ["test_replay", "test_runner"]
+
+[[breakage]]
+name = "runner: a sealed program becomes somebody else on Linux"
+file = "src/pullpin/runner.py"
+find = "\"--user\", \"--map-current-user\""
+replace = "\"--user\""
+only = "linux"
+tests = ["test_replay"]
+
+[[breakage]]
+name = "drill: nobody finds out whether the seal works"
+file = "src/pullpin/drill.py"
+find = "any(task.sealed for task in drill.tasks) and"
+replace = "False and"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "runner: a seal that is refused counts as one"
+file = "src/pullpin/runner.py"
+find = "return None if tried.returncode == 0 else last_line(tried.stderr) or \"it gave no reason\""
+replace = "return None"
+tests = ["test_drill"]
+
+[[breakage]]
+name = "removal: an older OpenSSL can't read any line"
+file = "src/pullpin/removals.py"
+find = "1.SignatureAlgorithms = {':'.join(known)}"
+replace = "1.SignatureAlgorithms = {':'.join(kept)}"
+tests = ["test_removals"]
+
+[[breakage]]
+name = "removal: a newer OpenSSL gets the shorter list"
+file = "src/pullpin/removals.py"
+find = "2.SignatureAlgorithms = {':'.join(kept)}"
+replace = "2.SignatureAlgorithms = {':'.join(known)}"
+tests = ["test_removals"]
+
+[[breakage]]
+name = "check: a skipped test isn't mentioned"
+file = "tools/check.py"
+find = "left_out += skips(name, output)"
+replace = "pass"
+tests = ["test_check"]
+
+[[breakage]]
+name = "check: an unannounced skip is fine"
+file = "tools/check.py"
+find = "or surprises or idle"
+replace = "or idle"
+tests = ["test_check"]
+
+[[breakage]]
+name = "check: an exception that nothing needs is fine"
+file = "tools/check.py"
+find = "or surprises or idle"
+replace = "or surprises"
+tests = ["test_check"]
 
 [[breakage]]
 name = "relay: refuses every use instead of one"
