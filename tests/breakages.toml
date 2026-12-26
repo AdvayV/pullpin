@@ -2166,3 +2166,10 @@ file = "tools/check.py"
 find = "said = plain(tests.communicate(timeout=PATIENCE)[1])"
 replace = "said = tests.communicate(timeout=PATIENCE)[1]"
 tests = ["test_check"]
+
+[[breakage]]
+name = "runner: a program that ends while we look stops the clean-up"
+file = "src/pullpin/runner.py"
+find = "with contextlib.suppress(OSError):  # it belongs to someone else"
+replace = "with contextlib.suppress(KeyError):  # it belongs to someone else"
+tests = ["test_runner"]

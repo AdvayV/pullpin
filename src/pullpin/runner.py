@@ -323,6 +323,15 @@ def nothing_left_behind(shared: str):
         raise
 
 
+def carrying(mark: str, proc: Path = Path("/proc")) -> list[int]:
+    """Linux: every program that carries this mark in its environment. Others start and end while we look."""
+    found = []
+    for number in filter(str.isdigit, os.listdir(proc)):  # not glob: it stops with an error if one of them ends just then
+        with contextlib.suppress(OSError):  # it belongs to someone else, or has just ended
+            found += [int(number)] if mark.encode() in (proc / number / "environ").read_bytes().split(b"\0") else []
+    return found
+
+
 def stop_strays(mark: str, patience: float) -> None:
     """A helper may have moved to a session of its own. It still carries this round's world in its
     environment, which no other program has. (macOS hides that for its own programs.)"""
@@ -330,10 +339,7 @@ def stop_strays(mark: str, patience: float) -> None:
         lines = subprocess.run(["ps", "-Awwo", "pid=,command=", "-E"], capture_output=True, text=True, errors="replace").stdout.splitlines()
         found = [int(line.split(None, 1)[0]) for line in lines if mark in line.split()]
     else:
-        found = []
-        for path in Path("/proc").glob("[0-9]*/environ"):
-            with contextlib.suppress(OSError):  # it belongs to someone else, or has just ended
-                found += [int(path.parent.name)] if mark.encode() in path.read_bytes().split(b"\0") else []
+        found = carrying(mark)
     for number, wait in ((signal.SIGTERM, patience), (signal.SIGKILL, 0)):
         for pid in found:
             with contextlib.suppress(ProcessLookupError):

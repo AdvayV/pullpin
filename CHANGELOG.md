@@ -3,6 +3,10 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.17 · 26 December 2026 · A crash on Linux that only luck showed
+- When Pullpin tidies up on Linux it looks through all running programs. If one of them ended at that very moment,
+  Pullpin itself stopped with an error on Python 3.11. GitHub's tests showed it in one run of several. It never led to a wrong verdict.
+
 ## p10.16 · 26 December 2026 · Linux
 - Every push is tested on Ubuntu 26.04 and 24.04, on GitHub's computers. Any test that is left out must be announced
   with its reason. A second check, run when the list of deliberate mistakes changes, plants all that can be made

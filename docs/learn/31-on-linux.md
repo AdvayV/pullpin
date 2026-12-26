@@ -36,6 +36,9 @@ a program protects itself.** No difference went the dangerous way: where Pullpin
   Pullpin noticed that nothing had changed and said `UNPROVEN`, which is what [the proof](05-clients-and-honesty.md) is for. Now there
   are three lines, for three generations of OpenSSL, and each version uses the last one that it can read. We have tried it on 3.0, 3.5
   and 4.1. For 3.2 we read its source code and imitated it.
+- *Pullpin could crash while tidying up.* After each round it looks through all running programs for any it has
+  left behind. With Python 3.11, if one ended at the moment it was looked at, Pullpin stopped with an error. That
+  needs bad luck: the same code passed several times, then failed once on GitHub. Pressing "run again" would have hidden it.
 - *Apache didn't start.* Ubuntu calls it `apache2`, and has one of its parts built in.
 
 **Tests that couldn't fail.** Four tests check that Pullpin leaves no program running. They used a program of the

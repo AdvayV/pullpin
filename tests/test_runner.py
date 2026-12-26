@@ -1,12 +1,17 @@
 import contextlib
 import os
 import socket
+import subprocess
+import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pullpin.removals import build_removal
-from pullpin.runner import NOTHING, Runner, Service, Task
+from pullpin.runner import NOTHING, Runner, Service, Task, carrying
 
 OK = ["{python}", "-c", "pass"]
 
@@ -340,6 +345,47 @@ class RunnerTest(unittest.TestCase):
     def test_counts_how_often_each_tool_was_used(self):
         used = py("import os; open(os.environ['PULLPIN_WORLD'] + '/desk.calls', 'w').write('{\"tool\": \"a\"}\\n' * 2 + '{\"tool\": \"b\"}\\n')")
         self.assertEqual(self.runner().observe(Task("t", run=used, check=OK)).uses, {("desk", "a"): 2, ("desk", "b"): 1})
+
+
+class CarryingTest(unittest.TestCase):
+    """On Linux, Pullpin looks through all running programs for those that carry its mark. They come and go while it looks."""
+
+    def test_finds_those_with_the_mark_and_ignores_those_that_are_gone(self):
+        with tempfile.TemporaryDirectory(prefix="pullpin-test-") as folder:
+            proc = Path(folder)
+            for number, carries in {"11": b"A=1\0MARK=x\0", "12": b"MARK=xy\0", "13": b"", "self": b"MARK=x\0", "14": b"MARK=x\0", "15": None}.items():
+                (proc / number).mkdir()
+                if carries is not None:
+                    (proc / number / "environ").write_bytes(carries)
+            look = Path.read_bytes
+
+            def ends_just_now(path):
+                if path.parent.name == "14":
+                    raise ProcessLookupError
+                return look(path)
+            with mock.patch("os.stat", side_effect=ProcessLookupError), mock.patch.object(Path, "read_bytes", ends_just_now):
+                found = carrying("MARK=x", proc)
+            self.assertEqual(found, [11])
+
+    @unittest.skipIf(sys.platform == "darwin", "macOS has no /proc, and Pullpin asks ps there")
+    def test_programs_that_end_at_that_moment_do_no_harm(self):
+        """Seen once in many runs on GitHub: a program ended between being listed and being looked at."""
+        over = threading.Event()
+
+        def come_and_go():
+            while not over.is_set():
+                subprocess.run(["true"], check=True)
+        crowd = [threading.Thread(target=come_and_go) for _ in range(6)]
+        for one in crowd:
+            one.start()
+        try:
+            until = time.monotonic() + 3
+            while time.monotonic() < until:
+                self.assertEqual(carrying("PULLPIN_WORLD=nobody has this one"), [])
+        finally:
+            over.set()
+            for one in crowd:
+                one.join()
 
 
 class ProofTest(unittest.TestCase):
