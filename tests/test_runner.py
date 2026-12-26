@@ -78,8 +78,8 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("disk full", seen.note)
 
     def test_a_helper_left_behind_cannot_serve_the_next_round(self):
-        """Like a password agent that keeps running and remembers the key that was taken away."""
-        helper = "import pathlib, subprocess, sys; pathlib.Path(sys.argv[1]).write_text(str(subprocess.Popen(['sleep', '60'], stdin=-3, stdout=-3, stderr=-3).pid))"
+        """Like a password agent that keeps running and remembers the key that was taken away. It carries nothing of ours, so only its group gives it away."""
+        helper = "import pathlib, subprocess, sys; pathlib.Path(sys.argv[1]).write_text(str(subprocess.Popen(['/bin/sleep', '60'], env={}, stdin=-3, stdout=-3, stderr=-3).pid))"
         left = self.shared / "helper"
         for where in ("run", "check", "prepare"):
             commands = {"run": OK, "check": OK, "prepare": None} | {where: [*py(helper), str(left)]}
