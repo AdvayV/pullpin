@@ -6,6 +6,7 @@ name: Planted mistakes on Linux
 
 on:
   push:
+    branches: ["**"]
     paths: [tests/breakages.toml, tools/break_it.py, .github/workflows/planted-mistakes.yml]
   workflow_dispatch:
 

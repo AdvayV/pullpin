@@ -8,6 +8,7 @@ name: Tests on Linux
 
 on:
   push:
+    branches: ["**"] # not for tags: their commit has been tested already
   pull_request:
   workflow_dispatch:
 
