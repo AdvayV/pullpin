@@ -277,12 +277,12 @@ class Runner:
 
 
 def sealed(command: list[str]) -> list[str]:
-    """The same command, but the system itself refuses it any network. Known limit: on Linux it can still reach
-    a program on this computer that listens on a socket file."""
+    """The same command, but the system itself refuses it any network. Known limits on Linux: it can still reach a program on
+    this computer that listens on a socket file, and it sees itself as the user "nobody". (Ubuntu forbids giving it its name back.)"""
     if sys.platform == "darwin":
         return ["sandbox-exec", "-p", "(version 1)(allow default)(deny network*)", *command]
     if shutil.which("unshare"):
-        return ["unshare", "--user", "--map-current-user", "--net", *command]
+        return ["unshare", "--user", "--net", *command]
     raise OSError("there is no known way to do it here")
 
 

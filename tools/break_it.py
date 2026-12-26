@@ -23,7 +23,7 @@ from pathlib import Path
 from tree import stop_tree
 
 ROOT = Path(__file__).parent.parent
-PATIENCE = 60  # seconds
+PATIENCE = 180  # seconds, as in check.py
 PARTS = ["src", "tests", "tools", "demo", "drills", "shared", "edge", "atlas", "docs", "pyproject.toml"]
 
 

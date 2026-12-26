@@ -522,18 +522,10 @@ tests = ["test_replay"]
 [[breakage]]
 name = "runner: the seal leaks on Linux"
 file = "src/pullpin/runner.py"
-find = "\"--map-current-user\", \"--net\", *command"
-replace = "\"--map-current-user\", *command"
+find = "\"--user\", \"--net\", *command"
+replace = "\"--user\", *command"
 only = "linux"
 tests = ["test_replay", "test_runner"]
-
-[[breakage]]
-name = "runner: a sealed program becomes somebody else on Linux"
-file = "src/pullpin/runner.py"
-find = "\"--user\", \"--map-current-user\""
-replace = "\"--user\""
-only = "linux"
-tests = ["test_replay"]
 
 [[breakage]]
 name = "drill: nobody finds out whether the seal works"

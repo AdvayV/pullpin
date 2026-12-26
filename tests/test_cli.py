@@ -126,7 +126,7 @@ name = "r"
 kind = "secret"
 variable = "KEY"
 """)
-                run = subprocess.Popen([sys.executable, "-m", "pullpin", "run", str(Path(folder) / "slow.toml")], env=os.environ | {"PYTHONPATH": str(ROOT / "src")},
+                run = subprocess.Popen([sys.executable, "-m", "pullpin", "run", str(Path(folder) / "slow.toml")], env=os.environ | {"PYTHONPATH": str(ROOT / "src"), "TMPDIR": folder},
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True,
                                        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))  # a script's `&` switches it off
                 deadline = time.monotonic() + 20
@@ -161,7 +161,7 @@ class StoppedEarlyTest(unittest.TestCase):
             started = Path(folder) / "started"
             (Path(folder) / "slow.py").write_text(self.SLOW)
             (Path(folder) / "drill.toml").write_text(drill.replace("SYSTEM", self.SYSTEM.replace("{started}", str(started))).replace("SLOW", f'["{{python}}", "slow.py", "{started}"]'))
-            run = subprocess.Popen([sys.executable, "-m", "pullpin", "run", str(Path(folder) / "drill.toml")], env=os.environ | {"PYTHONPATH": str(ROOT / "src")},
+            run = subprocess.Popen([sys.executable, "-m", "pullpin", "run", str(Path(folder) / "drill.toml")], env=os.environ | {"PYTHONPATH": str(ROOT / "src"), "TMPDIR": folder},
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True, preexec_fn=before)
             deadline = time.monotonic() + 15
             while not (started.exists() and started.read_text()) and time.monotonic() < deadline:

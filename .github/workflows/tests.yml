@@ -40,40 +40,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/programs
         with:
-          python-version: | # the first is only there to be told that it is too old
-            3.10
-            ${{ matrix.python }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22"
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27"
-          cache: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "27"
-      - name: Install the programs that the drills test
-        run: |
-          if [ ! -d /usr/lib/postgresql/18 ]; then sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y; else sudo apt-get update -q; fi
-          sudo apt-get install -yq --no-install-recommends postgresql-18 apache2 apache2-utils redis-server openssh-server \
-            rsync sqlite3 ruby perl libio-socket-ssl-perl libnet-ssleay-perl
-          pipx install uv==0.14.0
-          python -m venv .venv
-          .venv/bin/pip install -q cryptography==51.0.1
-          (cd edge && npm ci)
-      - name: Which versions
-        run: |
-          set +e
-          for each in "python --version" "python3.10 --version" "node --version" "npm --version" "go version" "java --version" "uv --version" "cargo --version" \
-            "/usr/lib/postgresql/18/bin/postgres --version" "apache2 -v" "redis-server --version" "ssh -V" "openssl version" "curl --version" "wget --version" \
-            "git --version" "sqlite3 --version" "rsync --version" "/usr/bin/ruby --version" "/usr/bin/perl --version"; do
-            echo "$each: $($each 2>&1 | grep . | head -1)"
-          done
-          python -c "import ssl; print('OpenSSL in Python:', ssl.OPENSSL_VERSION)"
+          python: ${{ matrix.python }}
       - name: Run every test
         env:
           MAY_SKIP: ${{ matrix.may-skip }}

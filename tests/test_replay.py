@@ -105,11 +105,16 @@ class SealedTest(unittest.TestCase):
         from pullpin.runner import sealed
         self.assertEqual(subprocess.run(sealed([sys.executable, "-c", "print(1 + 1)"]), capture_output=True, text=True).stdout, "2\n")
 
-    def test_a_sealed_program_is_still_the_same_user(self):
-        """Linux would otherwise run it as "nobody", and it might fail for that reason alone."""
+    def test_a_sealed_program_can_still_use_your_files(self):
+        """On Linux it sees itself as "nobody". What it may read and write must stay the same."""
         from pullpin.runner import sealed
-        who = subprocess.run(sealed([sys.executable, "-c", "import os; print(os.getuid(), os.getgid())"]), capture_output=True, text=True)
-        self.assertEqual(who.stdout, f"{os.getuid()} {os.getgid()}\n", who.stderr)
+        with tempfile.TemporaryDirectory(prefix="pullpin-") as folder:
+            Path(folder, "private").write_text("mine")
+            Path(folder, "private").chmod(0o600)
+            code = "import pathlib, sys; there = pathlib.Path(sys.argv[1]); (there / 'made').write_text((there / 'private').read_text())"
+            ran = subprocess.run(sealed([sys.executable, "-c", code, folder]), capture_output=True, text=True)
+            self.assertEqual(ran.returncode, 0, ran.stderr)
+            self.assertEqual((Path(folder, "made").read_text(), Path(folder, "made").stat().st_uid), ("mine", os.getuid()))
 
     def test_a_socket_file_is_closed_on_macos_but_not_on_linux(self):
         """A known limit, written down in docs/learn/14-replay.md. If this fails on Linux, the limit is gone: say so there."""
