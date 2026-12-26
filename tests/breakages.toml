@@ -2094,3 +2094,17 @@ file = "drills/cryptography/bundles.py"
 find = "if how == \"file\" else {}"
 replace = "if False else {}"
 tests = ["test_cryptography_drill"]
+
+[[breakage]]
+name = "repeat: a drill that can't run here counts as the same"
+file = "tools/repeat.py"
+find = "if new and new[\"verdict\"] == old[\"verdict\"]:"
+replace = "if not new or new[\"verdict\"] == old[\"verdict\"]:"
+tests = ["test_repeat"]
+
+[[breakage]]
+name = "repeat: a difference goes unnoticed"
+file = "tools/repeat.py"
+find = "return 0 if total and same == total else 1"
+replace = "return 0"
+tests = ["test_repeat"]

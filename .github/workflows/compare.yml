@@ -1,0 +1,41 @@
+# Repeats every recorded result (atlas/) on Linux and lists what is different there. A difference isn't
+# a mistake by itself: another version, or another way of building a program, may behave differently.
+# So this only reports. The table is on the page of each run.
+
+name: Compare Linux with the Atlas
+
+on:
+  push:
+    paths: ["atlas/**", "drills/**", tools/repeat.py, .github/workflows/compare.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Ubuntu ${{ matrix.ubuntu }}
+    runs-on: ubuntu-${{ matrix.ubuntu }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ubuntu: "26.04", python: "3.15" }
+          - { ubuntu: "24.04", python: "3.11" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/programs
+        with:
+          python: ${{ matrix.python }}
+      - name: Repeat every result
+        run: |
+          python tools/repeat.py > differences.txt || echo "Something is different here, or couldn't run. See the list."
+          grep -q "results are the same here" differences.txt # the tool itself must have finished
+          { echo '```'; cat differences.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
