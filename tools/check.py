@@ -35,7 +35,10 @@ def skips(name: str, output: str) -> list[str]:
     """What was left out, and why. A skipped test looks just like a passed one unless somebody says so."""
     if name == GATEWAY:
         return [f"{count} gateway tests"] if (count := gateway_skips(output)) else []
-    return [f"{test.strip()}: {reason}" for test, _, reason in SKIPPED.findall(output)]
+    named = [f"{test.strip()}: {reason}" for test, _, reason in SKIPPED.findall(output)]
+    counted = re.search(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", output, re.M)
+    unread = (int(counted.group(1)) if counted else 0) - len(named)  # something was printed in the middle of the line
+    return named + ([f"{unread} tests in {name}, and the reason couldn't be read"] if unread > 0 else [])
 
 
 def run(name: str) -> tuple[str, int, str]:

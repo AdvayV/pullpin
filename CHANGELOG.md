@@ -3,6 +3,18 @@
 Newest first. Each heading is a Git tag: `git checkout p1.3` goes back to that version,
 and `git diff p1.3 p1.4` shows what changed between two.
 
+## p10.16 · 26 December 2026 · Linux
+- Every push is tested on Ubuntu 26.04 and 24.04, on GitHub's computers. Any test that is left out must be announced
+  with its reason. A second check plants every deliberate mistake on Linux too.
+- `tools/repeat.py` repeats every recorded result on any computer and says what is different. On Ubuntu 26.04, 104 of 109 are
+  the same, on 24.04 99 of 109, on the Mac all of them. See `docs/learn/31-on-linux.md`.
+- Repaired: with OpenSSL older than 3.3, as in Ubuntu 24.04, our switch for removing RSA did nothing. Pullpin had
+  said `UNPROVEN` there, not something wrong.
+- Apache drills run on Ubuntu, which names and builds Apache in its own way.
+- If a computer forbids taking the network away from a program, a sealed drill stops and says so. On Linux
+  a sealed program can still reach a socket file. That is a known limit, and a test watches it.
+- Four tests couldn't fail on Linux. `tools/check.py` names every test it leaves out, and refuses a misspelled name.
+
 ## p9.4 · 25 December 2026 · Python's cryptography package
 - Three new results. Without the variable, or without the rules file, that switches obsolete encryption off,
   the package opens a bundle locked with 40-bit RC2 again and says nothing. Its documentation describes this

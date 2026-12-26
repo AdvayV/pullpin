@@ -1,6 +1,6 @@
 # Getting ready for the real network
 
-**The problem.** The gateway has only run in Cloudflare's simulator, on one computer. A simulator is
+**The problem.** The gateway has only run in Cloudflare's simulator, never on its network. A simulator is
 friendly: nothing is slow, nobody else is connected, and nothing stands between the two programs. On
 the real network, Cloudflare looks at every request before our program does.
 

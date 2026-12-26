@@ -1,5 +1,6 @@
 import json
 import os
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -15,14 +16,15 @@ server_side, client_side = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER), ssl.create_d
 server_side.load_cert_chain(certificate, key)
 there, back = ssl.MemoryBIO(), ssl.MemoryBIO()
 waiting = [client_side.wrap_bio(back, there, server_hostname="localhost"), server_side.wrap_bio(there, back, server_side=True)]
-for side in waiting * 5:
+for side in waiting * 5:  # one more each, below, must find nothing left to do
     try:
         side.do_handshake()
     except ssl.SSLWantReadError:
         pass
     except ssl.SSLError as refused:
         sys.exit(3 if refused.reason in ("NO_SUITABLE_SIGNATURE_ALGORITHM", "NO_SHARED_CIPHER") else f"not about the signature: {refused}")
-print("connected")
+for side in waiting:
+    side.do_handshake()
 """
 
 class SecretRemovalTest(unittest.TestCase):
@@ -68,7 +70,8 @@ class AlgorithmRemovalTest(unittest.TestCase):
 class RealHandshakeTest(unittest.TestCase):
     """Names in a settings file prove nothing: one that OpenSSL can't read makes it ignore the line, without a word."""
 
-    KEYS = {"RSA": ["rsa:2048"], "ECDSA": ["ec", "-pkeyopt", "ec_paramgen_curve:P-256"], "EdDSA": ["ed25519"]}
+    KEYS = {"RSA": ["rsa:2048"], "RSA, PSS only": ["rsa-pss", "-pkeyopt", "rsa_keygen_bits:2048"], "ECDSA": ["ec", "-pkeyopt", "ec_paramgen_curve:P-256"],
+            "ECDSA, brainpool": ["ec", "-pkeyopt", "ec_paramgen_curve:brainpoolP256r1"], "EdDSA": ["ed25519"]}
 
     @classmethod
     def setUpClass(cls):
@@ -86,24 +89,34 @@ class RealHandshakeTest(unittest.TestCase):
         return ran.returncode == 0
 
     def check_each_family(self, change=lambda settings: settings):
-        for gone in self.KEYS:
+        possible = [name for name in self.KEYS if self.connects(name, {"OPENSSL_CONF": os.devnull})]
+        for gone in ("RSA", "ECDSA", "EdDSA", "ML-DSA"):
             env = build_removal({"name": "x", "kind": "tls-signature", "algorithm": gone}, self.folder).apply({})
             settings = Path(env["OPENSSL_CONF"])
             settings.write_text(change(settings.read_text()))
-            for name in self.KEYS:
+            for name in possible:
                 with self.subTest(f"{name} certificate without {gone}"):
-                    self.assertEqual(self.connects(name, env), name != gone)
+                    self.assertEqual(self.connects(name, env), name.partition(",")[0] != gone)
 
     def test_everything_connects_before_anything_is_removed(self):
         for name in self.KEYS:
+            if name == "ECDSA, brainpool" and ssl.OPENSSL_VERSION_INFO < (3, 2):
+                continue  # these versions can't use it by themselves
             self.assertTrue(self.connects(name, {"OPENSSL_CONF": os.devnull}), name)
 
     def test_exactly_the_chosen_family_stops_working(self):
         self.check_each_family()
 
     def test_also_with_an_openssl_that_refuses_the_question_mark(self):
-        """Before version 3.3 it did, as in Ubuntu 24.04. A name that no version knows makes a new OpenSSL behave like that."""
+        """Before version 3.3 it did, as in Ubuntu 24.04. A name that no version knows makes a new OpenSSL behave like 3.2."""
         self.check_each_family(lambda settings: settings.replace("?", "unheard-of-"))
+
+    def test_the_line_for_the_oldest_versions_keeps_every_other_family_too(self):
+        env = build_removal({"name": "x", "kind": "tls-signature", "algorithm": "EdDSA"}, self.folder).apply({})
+        [first, *_] = [line for line in Path(env["OPENSSL_CONF"]).read_text().splitlines() if "SignatureAlgorithms" in line]
+        Path(env["OPENSSL_CONF"]).write_text("openssl_conf = a\n[a]\nssl_conf = b\n[b]\nsystem_default = c\n[c]\n" + first)
+        for name, connects in {"RSA": True, "RSA, PSS only": True, "ECDSA": True, "EdDSA": False}.items():
+            self.assertEqual(self.connects(name, env), connects, name)
 
 
 class FileRemovalTest(unittest.TestCase):

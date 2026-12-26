@@ -6,6 +6,7 @@
 A difference isn't a mistake by itself: another version, or another way of building a program, may behave differently.
 """
 
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -26,6 +27,13 @@ def repeat(entry: dict, root: Path) -> dict | str:
         return str(problem)
 
 
+def is_same(old: dict, new: dict | None) -> bool:
+    """Any program that doesn't work here ends in UNKNOWN, so that one also needs the same reason. (Port numbers always change.)"""
+    if not new or new["verdict"] != old["verdict"]:
+        return False
+    return old["verdict"] != "UNKNOWN" or re.sub(r"\d+", "", old["reason"]) == re.sub(r"\d+", "", new["reason"])
+
+
 def path_of(entry: dict) -> str:
     return entry["repeat"].split()[-1]
 
@@ -42,7 +50,7 @@ def main(words: list[str], root: Path = ROOT) -> int:
         for old in before["findings"]:
             total += 1
             new = found.get((old["removal"], old["task"]))
-            if new and new["verdict"] == old["verdict"]:
+            if is_same(old, new):
                 same += 1
                 continue
             print(f"\n{path_of(before)}: without {old['removal']}: {old['task']}")

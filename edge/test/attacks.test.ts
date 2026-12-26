@@ -543,16 +543,20 @@ const approve = async (one: any, tool: string) => {
 const both = { approval: [{ server: "desk", tool: "refund" }], delay: [{ server: "desk", tool: "refund", seconds: 0.5 }, { server: "desk", tool: "email", seconds: 60 }] };
 
 test("asking again and again doesn't keep an approval alive", async () => {
-  const one = await start(both, undefined, { minutes: 0.01 }); // 0.6 seconds, and once the delay on top
+  // The approval lasts 4 seconds, and once the delay of 2 on top: 6. If every new wait added 2 more, it would last 12.
+  const delay = [{ server: "desk", tool: "refund", seconds: 2 }, { server: "desk", tool: "email", seconds: 60 }];
+  const one = await start({ ...both, delay }, undefined, { minutes: 4 / 60 });
   await one.call("refund", { amount: 5 });
   await approve(one, "refund");
+  const approved = Date.now();
   for (let round = 0; round < 3; round++) { // each flood pushes the refund's wait off the list, so it starts again
     await one.call("refund", { amount: 5 });
     await Promise.all(Array.from({ length: 101 }, (_, n) => one.call("email", { n, round })));
-    await wait(0.3);
   }
-  await one.call("refund", { amount: 5 });
-  await wait(0.6);
+  expect(said(await one.call("refund", { amount: 5 }))).toContain("must wait"); // still approved, so this computer was fast enough for the test
+  const waiting = Date.now();
+  await wait(Math.max(approved + 6300 - Date.now(), waiting + 2300 - Date.now()) / 1000); // both have run out by now
+  expect(Date.now() - approved).toBeLessThan(11_500);
   expect((await one.call("refund", { amount: 5 })).json.result.isError).toBe(true);
   expect(one.seen).toEqual([]);
 }, 30_000);

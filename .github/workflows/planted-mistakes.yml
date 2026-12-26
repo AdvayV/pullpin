@@ -1,5 +1,5 @@
-# Do the tests notice anything on Linux? This plants every mistake from tests/breakages.toml, one at a
-# time, in a copy, and checks that a test fails. It takes long, so it runs when the list or the tool
+# Do the tests notice anything on Linux? This plants every mistake from tests/breakages.toml that can be
+# made on Linux, one at a time, in a copy, and checks that a test fails. It takes long, so it runs when the list or the tool
 # changes, or when somebody starts it by hand (Actions, this workflow, "Run workflow").
 
 name: Planted mistakes on Linux

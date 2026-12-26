@@ -60,6 +60,18 @@ class RepeatTest(unittest.TestCase):
         self.assertIn("0 of 2 results are the same", said)
         self.assertIn("no-such-program", said)
 
+    def test_unknown_for_another_reason_is_not_the_same(self):
+        """Any program that doesn't work here ends in UNKNOWN. That repeats nothing."""
+        healthy = self.path.read_text()
+        for reason in ("it can't be tested", "another accident"):
+            self.path.write_text(healthy.replace('run = ["{python}", "-c", "pass"]', f"""run = ["{{python}}", "-c", "raise SystemExit(\\"{reason}\\")"]"""))
+            if reason == "it can't be tested":
+                self.save()
+                self.assertIn("2 of 2", self.repeat()[1])
+        code, said = self.repeat()
+        self.assertEqual(code, 1, said)
+        self.assertIn("another accident", said)
+
     def test_results_with_an_ai_are_left_out_and_it_says_so(self):
         entry = self.save()
         saved = json.loads(entry.read_text())

@@ -121,14 +121,18 @@ each quiet loss in a second way, such as the server's own log.
 had AI reviewers attack it again and again, and had what they found repaired. The value isn't the count of four. It's a
 method that anyone can repeat on their own system with one command, and that says "I can't tell" when it can't.
 
-**Would you deploy the gateway?** Not yet. It has run on one computer, and no human expert has reviewed it. The
+**Would you deploy the gateway?** Not yet. It has only run in Cloudflare's simulator, and no human expert has reviewed it. The
 real server would also have to accept only the gateway's key.
 
 **How do I know that your predictions came first?** Each was pushed to GitHub before its runs. The
 [report](REPORT.md#check-that-the-predictions-came-first) lists the commits.
 
-**What is the weakest part?** One computer, two AI models from one company, and a small, hand-picked set of
-programs. The gateway hasn't run on Cloudflare's network.
+**Does it only happen on your Mac?** No. I repeated the 109 results that need no AI model on Linux. On Ubuntu
+26.04, 104 were the same, among them all sixteen of the first study. The other five come from how a program was built, such as
+wget with another encryption library.
+
+**What is the weakest part?** Two AI models from one company, and a small, hand-picked set of
+programs. The gateway hasn't run on Cloudflare's network, and no human expert has reviewed any of it.
 
 ## Where every number comes from
 
@@ -136,6 +140,7 @@ programs. The gateway hasn't run on Cloudflare's network.
 |---|---|---|
 | 2 | The two log lines | `drills/study/confirm.py`, and `atlas/pg-dump/case-2-…json` |
 | 4 | 20 planned, 16 results, 4 / 1 / 9 / 2 | [STUDY.md](STUDY.md), results table. `tests/test_study.py` compares it with the drills |
+| Questions | 104 of 109 on Linux | [learn/31-on-linux.md](learn/31-on-linux.md), or `python3 tools/repeat.py` on such a computer |
 | 5 | 13 of 14, 6 of 12, 0 of 6 | [STUDY2.md](STUDY2.md), results table. `tests/test_study2.py` compares it with the drills |
 | 6 | 0 of 60, 23 of 30, 0 of 36; Sonnet 16 of 30; the check that never ran | [STUDY3.md](STUDY3.md), every reply in [evidence](evidence) |
 | 8 | Under 0.5% (at most 0.4% in the table, 0.47% at other rates the fifth reviewer tried), and 92% "can't tell" | [learn/10-calibration.md](learn/10-calibration.md), or `python3 -m pullpin calibrate` |

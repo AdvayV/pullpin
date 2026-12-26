@@ -81,8 +81,8 @@ security hole. The point is that nobody is told when it happens.
 
 ## What it doesn't show
 
-We chose the programs ourselves, all on one Mac, and tried two AI models from one company. So "4 of 16" is not a rate
-for all software. The gateway has not run on Cloudflare's network yet. The code was written with
+We chose the programs ourselves, all from one Mac, and tried two AI models from one company. So "4 of 16" is not a rate
+for all software. On Ubuntu Linux [most results were the same](learn/31-on-linux.md). The gateway has not run on Cloudflare's network yet. The code was written with
 Claude Code. The [report](REPORT.md) lists everything we had to correct along the way.
 
 ## See it yourself

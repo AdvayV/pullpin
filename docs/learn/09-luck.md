@@ -19,8 +19,8 @@ with "more runs needed".
 
 **Two traps we avoid**
 
-- *Peeking.* We look after 6, 12 and 24 rounds and stop early when the answer is clear.
-  But every look is another chance to be fooled, so each must meet a stricter standard.
+- *Peeking.* We look after 6, 12 and 24 rounds, and stop early only when a protection was surely
+  lost. But every look is another chance to be fooled, so each must meet a stricter standard.
 - *Bad timing.* If all untouched runs came first, a slow hour could hit one side only. So
   each round mixes both sides in random order.
 

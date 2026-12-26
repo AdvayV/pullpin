@@ -46,6 +46,14 @@ class CheckTest(unittest.TestCase):
         for reason in ("Redis isn't installed", "no Java here", "[wget]", "this program isn't installed"):
             self.assertIn(reason, said)
 
+    def test_a_skip_is_noticed_even_if_something_was_printed_before_it(self):
+        """The runner writes a test's name first and the result later. What a program prints in between tears the line apart."""
+        noisy = "import sys, unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        print('a warning', file=sys.stderr); self.skipTest('no Java here')\n"
+        code, said = self.check("--no-skips", "some", some=noisy)
+        self.assertEqual(code, 1, said)
+        code, said = self.check("--may-skip", "no Java here", "some", some=noisy)
+        self.assertEqual(code, 1, "it can't be sure that this was the announced one")
+
     def test_a_missing_gateway_is_named_too(self):
         code, said = self.check(some=FINE)
         self.assertEqual(code, 0, said)

@@ -60,7 +60,14 @@ def main(words: list[str]) -> int:
     if words[:1] == ["--part"]:
         part, parts = map(int, words[1].split("/"))
         words = words[2:]
-    chosen = [b for b in breakages if (not words or any(word in b["name"] for word in words)) and b.get("only", sys.platform) == sys.platform]
+    if wrong := {b.get("only", "linux") for b in breakages} - {"linux", "darwin"}:
+        print(f"only = {wrong} is no system that we know")
+        return 2
+    wanted = [b for b in breakages if not words or any(word in b["name"] for word in words)]
+    chosen = [b for b in wanted if b.get("only", sys.platform) == sys.platform]
+    for breakage in wanted:
+        if breakage not in chosen:
+            print(f"not here     {breakage['name']} (only on {breakage['only']})")
     chosen = chosen[part - 1::parts]
     groups = {(b["file"].startswith("edge/"), *b["tests"]): {"file": b["file"], "tests": b["tests"]} for b in chosen}
     with ThreadPoolExecutor(4) as pool:

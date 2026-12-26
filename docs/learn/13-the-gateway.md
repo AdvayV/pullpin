@@ -46,8 +46,8 @@ page at a time, and its last item says where to read on.
 
 **What it doesn't do yet.** Prices and budgets count tool calls, not web requests. Only actions are recorded: tool calls and web requests. Asking for the
 list of tools isn't. It keeps the real key out of answers that repeat it by accident, but a server
-that wants to give its key away always can. It has run on one computer
-only, never on Cloudflare's network ([the test for that is ready](28-ready-for-the-real-network.md)). It can't stop an agent that has another way to reach
+that wants to give its key away always can. It has run in Cloudflare's simulator
+only, on a Mac and on Linux, never on Cloudflare's network ([the test for that is ready](28-ready-for-the-real-network.md)). It can't stop an agent that has another way to reach
 the server, so the real server should accept the gateway's key only.
 
 **Try it.** `python3 -m pullpin run demo/desk/gateway.toml` (first `npm install` in

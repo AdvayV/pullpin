@@ -19,11 +19,14 @@ the real system would have answered is a guess. But that the agent *tried* is a 
 
 **The seal.** Being careful isn't enough: a program could still open a connection of its
 own. A sealed task runs without any network, enforced by the operating system
-(`sandbox-exec` on macOS, `unshare` on Linux). The tests try three ways out: a connection,
-a loose packet and a child program. All three work when open and fail when sealed.
+(`sandbox-exec` on macOS, `unshare` on Linux). The tests try four ways out: a connection to an address, one to a
+name, a loose packet and a child program. All four work when open and fail when sealed. If a computer forbids the
+seal, the drill stops and says so.
 
 **Limits.** A real AI agent needs the network to reach its model, so it can't be sealed
-this way. The Linux seal hasn't been tried yet; all of this ran on macOS. And a recording
+this way. On Linux the seal has a gap: programs on the same computer can also talk through a *socket
+file*, as databases often do. macOS blocks that, `unshare` doesn't, and a test keeps this sentence true. A
+sealed program on Linux also sees itself as the user "nobody", though it can still use your files. And a recording
 only knows the questions that were asked.
 
 **Try it.** `python3 -m pullpin run demo/desk/replay.toml`. Then open `demo/desk/agent.py`,

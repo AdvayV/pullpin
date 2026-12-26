@@ -79,7 +79,10 @@ class ReplayTest(unittest.TestCase):
 
 
 class SealedTest(unittest.TestCase):
-    """A sealed program can't reach anything, so a copy can never act for real."""
+    """A sealed program can't use any network, so a copy can't act for real through one."""
+
+    ANSWERS = ("import pathlib, socket, sys; there = pathlib.Path(sys.argv[1]); server = socket.create_server(('127.0.0.1', 0)); server.settimeout(5); "
+               "there.with_suffix('.new').write_text(str(server.getsockname()[1])); there.with_suffix('.new').rename(there); server.accept()[0].sendall(b'answer')")
 
     ESCAPES = {
         "a website": "socket.create_connection(('127.0.0.1', PORT), timeout=2)",
@@ -100,6 +103,31 @@ class SealedTest(unittest.TestCase):
                 with self.subTest(name):
                     self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0, "it works when open")
                     self.assertNotEqual(subprocess.run(sealed(command), capture_output=True).returncode, 0, "and not when sealed")
+
+    def test_nobody_outside_can_reach_a_sealed_program_either(self):
+        """macOS refuses the port. On Linux the program gets one, in a small network of its own."""
+        from pullpin.runner import sealed
+        self.assertTrue(self.answers([sys.executable, "-c", self.ANSWERS]), "it works when open")
+        self.assertFalse(self.answers(sealed([sys.executable, "-c", self.ANSWERS])), "and not when sealed")
+
+    def answers(self, command):
+        import socket
+        import time
+        with tempfile.TemporaryDirectory(prefix="pullpin-") as folder:
+            port = Path(folder, "port")
+            with subprocess.Popen([*command, port], stderr=subprocess.DEVNULL) as program:
+                try:
+                    deadline = time.monotonic() + 20
+                    while not port.exists():
+                        if program.poll() is not None or time.monotonic() > deadline:
+                            return False
+                        time.sleep(0.01)
+                    with socket.create_connection(("127.0.0.1", int(port.read_text())), timeout=2) as line:
+                        return line.recv(9) == b"answer"
+                except OSError:
+                    return False
+                finally:
+                    program.kill()
 
     def test_a_sealed_program_can_still_work(self):
         from pullpin.runner import sealed

@@ -104,8 +104,8 @@ def version(client):
 
 def installed(client):
     if client == "java":  # macOS has a java command even when Java isn't installed
-        sys.exit(0 if JAVA and subprocess.run([JAVA, "--version"], capture_output=True).returncode == 0 else 1)
-    sys.exit(0 if client == "python" or shutil.which(client) else 1)
+        sys.exit(0 if JAVA and subprocess.run([JAVA, "--version"], capture_output=True).returncode == 0 else 3)
+    sys.exit(0 if client == "python" or shutil.which(client) else 3)  # not 1: that also means that this script crashed
 
 
 def make_certificates(name):

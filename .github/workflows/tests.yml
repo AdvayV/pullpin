@@ -49,4 +49,4 @@ jobs:
         run: |
           allowed=()
           while IFS= read -r reason; do [ -z "$reason" ] || allowed+=(--may-skip "$reason"); done <<< "$MAY_SKIP"
-          python tools/check.py "${allowed[@]}"
+          python tools/check.py --no-skips "${allowed[@]}"

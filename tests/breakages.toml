@@ -544,15 +544,15 @@ tests = ["test_drill"]
 [[breakage]]
 name = "removal: an older OpenSSL can't read any line"
 file = "src/pullpin/removals.py"
-find = "1.SignatureAlgorithms = {':'.join(known)}"
-replace = "1.SignatureAlgorithms = {':'.join(kept)}"
+find = "enumerate((known, in_3_2, kept), 1)"
+replace = "enumerate((kept, kept, kept), 1)"
 tests = ["test_removals"]
 
 [[breakage]]
 name = "removal: a newer OpenSSL gets the shorter list"
 file = "src/pullpin/removals.py"
-find = "2.SignatureAlgorithms = {':'.join(kept)}"
-replace = "2.SignatureAlgorithms = {':'.join(known)}"
+find = "enumerate((known, in_3_2, kept), 1)"
+replace = "enumerate((known, in_3_2, known), 1)"
 tests = ["test_removals"]
 
 [[breakage]]
@@ -2098,8 +2098,8 @@ tests = ["test_cryptography_drill"]
 [[breakage]]
 name = "repeat: a drill that can't run here counts as the same"
 file = "tools/repeat.py"
-find = "if new and new[\"verdict\"] == old[\"verdict\"]:"
-replace = "if not new or new[\"verdict\"] == old[\"verdict\"]:"
+find = "if is_same(old, new):"
+replace = "if not new or is_same(old, new):"
 tests = ["test_repeat"]
 
 [[breakage]]
@@ -2107,4 +2107,40 @@ name = "repeat: a difference goes unnoticed"
 file = "tools/repeat.py"
 find = "return 0 if total and same == total else 1"
 replace = "return 0"
+tests = ["test_repeat"]
+
+[[breakage]]
+name = "removal: OpenSSL 3.2 also loses brainpool"
+file = "src/pullpin/removals.py"
+find = "enumerate((known, in_3_2, kept), 1)"
+replace = "enumerate((known, known, kept), 1)"
+tests = ["test_removals"]
+
+[[breakage]]
+name = "removal: an older OpenSSL also loses keys that only sign with PSS"
+file = "src/pullpin/removals.py"
+find = " or name.startswith(\"?rsa_pss_pss\")]"
+replace = "]"
+tests = ["test_removals"]
+
+[[breakage]]
+name = "runner: a sealed program can still be reached on a Mac"
+file = "src/pullpin/runner.py"
+find = "(deny network*)"
+replace = "(deny network-outbound)"
+only = "darwin"
+tests = ["test_replay"]
+
+[[breakage]]
+name = "check: a skip whose line was torn apart isn't mentioned"
+file = "tools/check.py"
+find = "if unread > 0 else []"
+replace = "if False else []"
+tests = ["test_check"]
+
+[[breakage]]
+name = "repeat: unknown is the same, whatever the reason"
+file = "tools/repeat.py"
+find = "return old[\"verdict\"] != \"UNKNOWN\" or"
+replace = "return True or"
 tests = ["test_repeat"]

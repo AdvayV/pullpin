@@ -14,7 +14,8 @@ SIGNATURES = {
     "RSA": ["RSA-PSS+SHA256", "RSA-PSS+SHA384", "RSA-PSS+SHA512", "RSA+SHA256", "RSA+SHA384", "RSA+SHA512",
             "?rsa_pss_pss_sha256", "?rsa_pss_pss_sha384", "?rsa_pss_pss_sha512"],  # ? means: skip it if you don't know it
     "ECDSA": ["ECDSA+SHA256", "ECDSA+SHA384", "ECDSA+SHA512", "?ecdsa_brainpoolP256r1tls13_sha256", "?ecdsa_brainpoolP384r1tls13_sha384",
-              "?ecdsa_brainpoolP512r1tls13_sha512"],
+              "?ecdsa_brainpoolP512r1tls13_sha512",  # OpenSSL 3.2 and 3.3 call the same three:
+              "?ecdsa_brainpoolP256r1_sha256", "?ecdsa_brainpoolP384r1_sha384", "?ecdsa_brainpoolP512r1_sha512"],
     "EdDSA": ["ed25519", "ed448"],
     "ML-DSA": ["?mldsa44", "?mldsa65", "?mldsa87"],
 }
@@ -152,9 +153,11 @@ def write_openssl_config(algorithm: str, folder: Path) -> Path:
     if algorithm not in SIGNATURES:
         raise UnsupportedRemoval(f"can't remove {algorithm}; choose from {', '.join(SIGNATURES)}")
     kept = [name for family, names in SIGNATURES.items() if family != algorithm for name in names]
-    # Before version 3.3, OpenSSL refuses a whole line because of one "?", and says nothing. So the first line has only names that
-    # every version knows. A newer OpenSSL then takes the second line instead. (It skips everything up to the dot.)
+    # Before version 3.3, OpenSSL refuses a whole line because of one "?" or one name it doesn't know, and says nothing. The last line
+    # that it can read counts: the first for 1.1.1 to 3.1, the second for 3.2, the third from 3.3 on. (It skips everything up to the dot.)
     known = [name.removeprefix("?") for name in kept if not name.startswith("?") or name.startswith("?rsa_pss_pss")]
+    in_3_2 = known + [name.removeprefix("?") for name in kept if name.startswith("?ecdsa_brainpool") and "tls13" not in name]
+    lines = [f"{number}.SignatureAlgorithms = {':'.join(names)}" for number, names in enumerate((known, in_3_2, kept), 1)]
     path = folder / f"without-{algorithm}.cnf"
-    path.write_text(OPENSSL_CONFIG.format(line=f"1.SignatureAlgorithms = {':'.join(known)}\n2.SignatureAlgorithms = {':'.join(kept)}"))
+    path.write_text(OPENSSL_CONFIG.format(line="\n".join(lines)))
     return path

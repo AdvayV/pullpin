@@ -28,6 +28,9 @@ Without RSA signatures in TLS
   SURVIVES        place an order      3/3  every run still worked and stayed protected
 ```
 
+To have `pullpin` as a command of its own, run `pip install .` in this folder, best in a
+[virtual environment](https://docs.python.org/3/library/venv.html). Then `pullpin run demo/shop/drill.toml` does the same.
+
 Add `--json` for output other programs can read. To test something of your own, start from
 [this short guide](docs/WRITE_A_DRILL.md).
 
@@ -134,6 +137,7 @@ offline. After recording something new, `PYTHONPATH=src python3 -m pullpin page`
 ```bash
 python3 tools/check.py      # every test, in parallel: about a minute
 python3 tools/break_it.py   # makes deliberate mistakes and checks the tests notice
+python3 tools/repeat.py     # repeats every result in the Atlas here, and says what is different
 ```
 
 `PYTHONPATH=src python3 -m pullpin calibrate` measures how often Pullpin's own judgement is wrong. A
@@ -159,9 +163,9 @@ A research project, not a product. Every phase of the [plan](docs/MASTER_PLAN.md
 built. Only publishing beyond this repository is left, and that needs a decision first. The [changelog](CHANGELOG.md)
 lists each step.
 
-Not tested: Linux and Windows, Cloudflare's real network, and AI models from other
-companies than Anthropic. Developed on macOS with Python 3.15. The tests also pass on 3.14 and 3.11, where one of
-them is skipped because it needs 3.15. The code was written with Claude Code.
+Developed on macOS with Python 3.15. Every push is also [tested on Linux](docs/learn/31-on-linux.md): Ubuntu 26.04
+with Python 3.15, and Ubuntu 24.04 with Python 3.11. Not tested: Windows, Cloudflare's real network, and AI models from
+other companies than Anthropic. The code was written with Claude Code.
 
 New here? Read [Pullpin explained](docs/EXPLAINED.md), then [the report](docs/REPORT.md). The short
 notes in [docs/learn](docs/learn) explain one idea each in plain language.

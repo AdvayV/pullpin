@@ -157,8 +157,10 @@ couldn't tell vagueness from not being told. For the second model we expected le
 
 - **How common this is.** The programs are what was on one Mac, not a random sample. 4 of 16 is
   not a rate for software in general.
-- **Other systems and versions.** Everything ran on macOS, with the versions named in the
-  [Atlas](../atlas). Some defaults are changing: newer versions of npm, for one, no longer run a
+- **Other systems and versions.** The studies ran on macOS, with the versions named in the
+  [Atlas](../atlas). A day later we repeated the results without an AI model on Linux: 104 of 109 were the same on Ubuntu 26.04, among
+  them all 16 of the first study, and 99 of 109 on the older 24.04. [Where the differences come from.](learn/31-on-linux.md)
+  Windows is untested. Some defaults are changing: newer versions of npm, for one, no longer run a
   package's own scripts unless you allow it.
 - **Other AI models.** Two models from one company, small made-up workplaces, our own wordings, at most 12 rounds
   each. With 95% confidence, 23 of 30 means between 58% and 90%, 16 of 30 between 34% and 72%, and 0 of 60

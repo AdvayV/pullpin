@@ -27,7 +27,10 @@ def postgres() -> str | None:
 
 def client(name: str) -> str | None:
     """One of the programs in drills/https-clients. That lab knows where to look."""
-    return f"{name} isn't installed" if subprocess.run([sys.executable, HTTPS / "lab.py", "installed", name]).returncode else None
+    asked = subprocess.run([sys.executable, HTTPS / "lab.py", "installed", name], capture_output=True, text=True)
+    if asked.returncode not in (0, 3):
+        raise RuntimeError(f"can't tell whether {name} is installed: {asked.stderr}")
+    return f"{name} isn't installed" if asked.returncode else None
 
 
 def at(path: str) -> str | None:
